@@ -5171,11 +5171,25 @@ function setQuality(q,save){
 const IS_TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const scene=new THREE.Scene();
 let motes=null;
-scene.background=new THREE.Color(0x1b1713);
-scene.fog=new THREE.Fog(0x1b1713,170,360);
-const camera=new THREE.PerspectiveCamera(42,1,2,700);
-scene.add(new THREE.HemisphereLight(0xdde6ff,0x7a5c3c,.52));
-const sun=new THREE.DirectionalLight(0xffd9b0,.88);
+/* v172: AMBIENTE de dia claro, como os mapas do CS2 — céu com gradiente,
+   névoa na cor do horizonte, sol forte e luz do céu azulada. Paleta por mapa
+   (Dust2: meio-dia seco e branco; Mirage: sol um pouco mais quente). */
+const SKY=IS_MIR?{zen:0x5f93c9,hor:0xd9dcd2,gnd:0x9c8a6c,fog:0xcfcfc4,sun:0xffe2b8,sunI:1.38,hs:0xb6cdec,hg:0x7a5d3e,hI:.46}
+                :{zen:0x6aa0d6,hor:0xe2ddcc,gnd:0xa48d66,fog:0xd8d2c0,sun:0xffeccc,sunI:1.42,hs:0xbcd2ee,hg:0x7e5f3c,hI:.44};
+scene.background=new THREE.Color(SKY.hor);
+scene.fog=new THREE.Fog(SKY.fog,190,520);
+const camera=new THREE.PerspectiveCamera(42,1,2,900);
+if(!NOGL){try{
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
+  const skyM=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+    uniforms:{zen:{value:new THREE.Color(SKY.zen)},hor:{value:new THREE.Color(SKY.hor)},gnd:{value:new THREE.Color(SKY.gnd)}},
+    vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'uniform vec3 zen;uniform vec3 hor;uniform vec3 gnd;varying vec3 vD;void main(){float h=vD.y;vec3 c=h>0.0?mix(hor,zen,pow(clamp(h*1.6,0.0,1.0),0.6)):mix(hor,gnd,clamp(-h*6.0,0.0,1.0));gl_FragColor=vec4(c,1.0);}'});
+  skyM.toneMapped=false;
+  const skyD=new THREE.Mesh(new THREE.SphereGeometry(780,32,16),skyM);skyD.renderOrder=-10;skyD.frustumCulled=false;scene.add(skyD);
+}catch(e){}}
+scene.add(new THREE.HemisphereLight(SKY.hs,SKY.hg,SKY.hI));
+const sun=new THREE.DirectionalLight(SKY.sun,SKY.sunI);
 sun.position.set(55,120,70);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:20,far:320});
@@ -5247,7 +5261,7 @@ const floorGeo=new THREE.PlaneGeometry(N*CELL,N*CELL,N,N); // 256×256 vértices
 if(!NOGL){floorGeo.rotateX(-Math.PI/2);const pa=floorGeo.attributes.position;for(let i=0;i<pa.count;i++)pa.setY(i,hAtGround(pa.getX(i),pa.getZ(i)));pa.needsUpdate=true;floorGeo.computeVertexNormals();}
 const floor=new THREE.Mesh(floorGeo,new THREE.MeshStandardMaterial({map:makeFloor(),roughness:1,metalness:0}));
 if(NOGL)floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshBasicMaterial({color:0x0b1017}));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshBasicMaterial({color:IS_MIR?0x8c7b5e:0x8f7a58}));
 ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
 /* T5: captura tudo que a construção estática do mundo adiciona à cena,
    para trocar pela malha real do CS2 quando ela carregar. */
@@ -5548,7 +5562,8 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
             if(nv)sv=nv;
           }
         }
-        if(dk<=K_SHELL&&(sv===2||sv===3||sv===4)&&dhf>=-3&&dhf<=1.4&&!inCar(ec,er))(sv===2?iEW:sv===3?iEM:iES).push(a,b,c);
+        const extH=Math.max(Math.abs(pos[b*3]-ax),Math.abs(pos[c*3]-ax),Math.abs(pos[b*3]-pos[c*3]),Math.abs(pos[b*3+2]-az),Math.abs(pos[c*3+2]-az),Math.abs(pos[b*3+2]-pos[c*3+2]));
+        if(dk<=K_SHELL&&(sv===2||sv===3||sv===4)&&dhf>=-3&&dhf<=1.4&&!inCar(ec,er)&&extH<=7)(sv===2?iEW:sv===3?iEM:iES).push(a,b,c);
         else if(rua&&dk<=K_SHELL)iF.push(a,b,c);
         else if(dk>K_SHELL)iO.push(a,b,c);
         else if(flutua){
@@ -5576,7 +5591,10 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
              É a lateral da Varanda/Bomb/Pit/degrau, não uma parede que tapa
              o combate — fica abaixo do piso onde o bot está. */
           if(yTop<=hMax+.4&&yBot<=hMax+.2)iR.push(a,b,c);
-          else if(cy3>=hg-.8&&cy3<=hg+4.5){
+          else if(cy3>=hg-.8&&cy3<=hg+4.5&&yTop-hMin<=3.2&&Math.max(Math.abs(pos[b*3]-ax),Math.abs(pos[c*3]-ax),Math.abs(pos[b*3]-pos[c*3]),Math.abs(pos[b*3+2]-az),Math.abs(pos[c*3+2]-az),Math.abs(pos[b*3+2]-pos[c*3+2]))<=4.5){
+            /* v172: só triângulo BAIXO e CURTO é lateral de caixa. Parede alta
+               ou comprida perto de uma caixa virava "lâmina" de madeira
+               atravessando o mapa na visão limpa. */
             /* lateral de elemento: usa o tipo de caixa marcado na grade ao
                redor (2 madeira, 3 metal, 4 pedra). A parede alta continua
                escondida; a caixa vira bloco 3D completo. */
@@ -5632,6 +5650,8 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
            andares: o recorte simples criaria um espigão. Só a faixa realmente
            baixa vira rodapé; o andar de cima volta a ser parede escondida. */
         if(mx>1.6)continue;
+        {const xs=[pos[ia*3],pos[ib*3],pos[ic*3]],zs=[pos[ia*3+2],pos[ib*3+2],pos[ic*3+2]];
+         if(Math.max(...xs)-Math.min(...xs)>8||Math.max(...zs)-Math.min(...zs)>8)continue;}
         clipTri(ia,ib,ic);
       }
       gLS.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));
@@ -5764,13 +5784,13 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     const makeWallTex=()=>{
       const S=256,cvW=document.createElement('canvas');cvW.width=cvW.height=S;
       const x=cvW.getContext('2d');
-      x.fillStyle='#cbb794';x.fillRect(0,0,S,S);
+      x.fillStyle=IS_MIR?'#cdb48c':'#d3b283';x.fillRect(0,0,S,S);
       const rnd=(a,b)=>a+Math.random()*(b-a);
       for(let ry=0;ry<4;ry++){
         const off=(ry%2)*64;
         for(let bx=-1;bx<3;bx++){
           const v=rnd(-13,13);
-          x.fillStyle='rgb('+(203+v|0)+','+(184+v*.9|0)+','+(149+v*.75|0)+')';
+          x.fillStyle=IS_MIR?'rgb('+(206+v|0)+','+(182+v*.9|0)+','+(142+v*.75|0)+')':'rgb('+(212+v|0)+','+(181+v*.9|0)+','+(132+v*.75|0)+')';
           x.fillRect(bx*128+off+2,ry*64+2,124,60);
         }
       }
@@ -5809,9 +5829,10 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
              A base vira material de jogo (areia/pedra), não minimapa. */
           const tom=.44+.19*Math.pow(L,.55);
           const nz=(Math.random()-.5)*18; // grão fino: mata o "pintado chapado"
-          dd[i]=Math.max(0,Math.min(255,142*tom+112+nz));
-          dd[i+1]=Math.max(0,Math.min(255,123*tom+92+nz));
-          dd[i+2]=Math.max(0,Math.min(255,98*tom+68+nz*.8));
+          /* v172: tons mais QUENTES e saturados (areia/arenito do CS2) */
+          dd[i]=Math.max(0,Math.min(255,(IS_MIR?150:158)*tom+(IS_MIR?108:112)+nz));
+          dd[i+1]=Math.max(0,Math.min(255,(IS_MIR?126:124)*tom+(IS_MIR?86:82)+nz));
+          dd[i+2]=Math.max(0,Math.min(255,(IS_MIR?94:80)*tom+(IS_MIR?58:46)+nz*.8));
           dd[i+3]=255;
         }
         cxT.putImageData(imT,0,0);
@@ -5836,6 +5857,21 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
           cxT.beginPath();cxT.moveTo(px,py);cxT.lineTo(px+Lx,py+(Math.random()-.5)*8);cxT.stroke();
           cxT.beginPath();cxT.moveTo(px+Lx*.55,py-5);cxT.lineTo(px+Lx*.55,py+6);cxT.stroke();
         }
+        /* v172: OCLUSÃO de canto pintada no chão — o pé de cada parede e os
+           cantos escurecem (o que dá volume ao mapa visto de cima). Máscara
+           da grade (célula = 4 px) desfocada em duas escalas e MULTIPLICADA. */
+        try{
+          const mk=document.createElement('canvas');mk.width=mk.height=S;const mx_=mk.getContext('2d');
+          mx_.fillStyle='#fff';mx_.fillRect(0,0,S,S);
+          const px=S/N;
+          for(const [blur,shade] of [[14,'#b9b0a4'],[4,'#8d8274']]){
+            const mm=document.createElement('canvas');mm.width=mm.height=S;const m2=mm.getContext('2d');
+            m2.fillStyle='#fff';m2.fillRect(0,0,S,S);m2.fillStyle=shade;
+            for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(solid[r*N+c]===1||solid[r*N+c]===3)m2.fillRect(c*px,r*px,px,px);
+            mx_.globalCompositeOperation='multiply';mx_.filter='blur('+blur+'px)';mx_.drawImage(mm,0,0);mx_.filter='none';
+          }
+          cxT.globalCompositeOperation='multiply';cxT.drawImage(mk,0,0);cxT.globalCompositeOperation='source-over';
+        }catch(e){}
         tex=new THREE.CanvasTexture(cvT);
         tex.anisotropy=8;
       }catch(e){await new Promise(r2=>setTimeout(r2,400));}
@@ -5890,10 +5926,46 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       g.setIndex(vi);g.computeVertexNormals();
       /* o piso local não tem o atributo de cor das faces da malha; usa o
          MESMO material/textura, mas sem vertexColors (senão vira preto). */
-      const mp=mF.material.clone();mp.vertexColors=false;
+      const mp=mF.material.clone();mp.vertexColors=false;floorDetail(mp);
       return new THREE.Mesh(g,mp);
     };
     const mF=new THREE.Mesh(gF,new THREE.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.92,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip},tex?{map:tex}:{})));
+    /* v172: DETALHE de piso em coordenada de mundo — lajotas/pedras de
+       ~1.2 m com rejunte e variação por pedra, numa segunda escala maior que
+       quebra a repetição. O radar (1 px = 15 cm) dá só a cor de cada área;
+       o detalhe dá o material de perto, como o chão do jogo. */
+    const detTex=(()=>{
+      const S=512,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+      let sd=777;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+      x.fillStyle='rgb(128,128,128)';x.fillRect(0,0,S,S);
+      /* pedras irregulares: linhas de altura variável, larguras variáveis */
+      let y=0;
+      while(y<S){const h=48+rn()*40|0,hh=Math.min(h,S-y);let xx=-(rn()*60|0);
+        while(xx<S){const w=56+rn()*70|0,v=(rn()-.5)*34;
+          x.fillStyle='rgb('+(128+v|0)+','+(128+v*.95|0)+','+(128+v*.85|0)+')';
+          x.fillRect(xx+2,y+2,w-4,hh-4);
+          x.fillStyle='rgba(0,0,0,.10)';x.fillRect(xx+2,y+hh-6,w-4,4);       // borda gasta embaixo
+          x.fillStyle='rgba(255,255,255,.07)';x.fillRect(xx+2,y+2,w-4,3);
+          xx+=w;}
+        y+=h;}
+      /* rejunte com areia */
+      const im=x.getImageData(0,0,S,S),d=im.data;
+      for(let i=0;i<d.length;i+=4){const n=(rn()-.5)*22;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}
+      x.putImageData(im,0,0);
+      for(let k=0;k<160;k++){x.fillStyle='rgba(60,50,36,'+(.05+rn()*.12).toFixed(3)+')';x.beginPath();x.arc(rn()*S,rn()*S,2+rn()*9,0,7);x.fill();}
+      for(let k=0;k<60;k++){x.strokeStyle='rgba(40,32,22,'+(.10+rn()*.18).toFixed(3)+')';x.lineWidth=1;x.beginPath();let a=rn()*S,b=rn()*S;x.moveTo(a,b);for(let g=0;g<3;g++){a+=(rn()-.5)*26;b+=(rn()-.5)*26;x.lineTo(a,b);}x.stroke();}
+      const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
+    function floorDetail(mat){
+      mat.onBeforeCompile=(sh)=>{
+        sh.uniforms.uDet={value:detTex};
+        sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPd;')
+          .replace('#include <begin_vertex>','#include <begin_vertex>\nvWPd=(modelMatrix*vec4(transformed,1.0)).xyz;');
+        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPd;\nuniform sampler2D uDet;')
+          .replace('#include <map_fragment>','#include <map_fragment>\n{vec3 d1=texture2D(uDet,vWPd.xz*0.17).rgb;vec3 d2=texture2D(uDet,vWPd.zx*0.043+0.31).rgb;diffuseColor.rgb*=mix(vec3(1.0),d1*2.0,0.40)*mix(vec3(1.0),d2*2.0,0.28);}');
+      };
+      mat.customProgramCacheKey=()=>'floorDet';mat.needsUpdate=true;
+    }
+    floorDetail(mF.material);
     const mW=new THREE.Mesh(gW,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip,map:wallTex,transparent:true}));
     /* lajes/patamares planos altos (telhados): com "Paredes: on" aparecem como
        piso (comportamento antigo); na visão limpa ficam escondidos e o piso
@@ -5977,7 +6049,10 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     mOut.visible=false;mOut.castShadow=mOut.receiveShadow=false;
 
     /* LATERAIS 3D visíveis na visão limpa */
-    const mR=new THREE.Mesh(gR,mF.material); // contenção de piso: material do chão
+    /* contenção de piso (lateral de degrau/plataforma/Varanda): v172 usa o
+       ARENITO das paredes — o chão projetado de cima esticava em listras
+       verticais marrons ("madeira") nessas faces. */
+    const mR=new THREE.Mesh(gR,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip,map:wallTex}));
     /* Sombra de contato no rodapé: o material de parede escurece o pé da
        caixa; nas laterais usamos textura limpa (sem vertexColors) para a
        caixa ficar marrom/cinza de verdade, não um bloco preto. */
@@ -5999,11 +6074,93 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     mU.rotation.x=-Math.PI/2;mU.position.y=-2.05;mU.renderOrder=-1;mU.visible=false;
     const mPatch=mkFloorPatch();mPatch.receiveShadow=true;mPatch.castShadow=false;
 
+    /* v172: TOPO DOS QUARTEIRÕES na visão limpa. Sem paredes, o miolo de
+       cada bloco de prédios era um buraco escuro; agora é uma tampa de
+       arenito na altura do rodapé (chão + 0.38), como uma maquete cortada:
+       o mapa ganha corpo e as ruas ficam legíveis de cima. Some com
+       "Paredes: on" (aí os telhados reais assumem). */
+    /* telhado: reboco liso com manchas de tempo e remendos — de cima ele tem
+       que ler como PRÉDIO, diferente da rua de pedra */
+    const roofTex=(()=>{
+      const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+      let sd=4242;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+      x.fillStyle=IS_MIR?'#b8987a':'#bd9466';x.fillRect(0,0,S,S);
+      for(let k=0;k<70;k++){x.fillStyle=(rn()<.6?'rgba(90,66,40,':'rgba(245,228,196,')+(.04+rn()*.08).toFixed(3)+')';x.beginPath();x.arc(rn()*S,rn()*S,8+rn()*40,0,7);x.fill();}
+      for(let k=0;k<6;k++){x.fillStyle='rgba(120,92,60,'+(.08+rn()*.1).toFixed(3)+')';x.fillRect(rn()*S,rn()*S,20+rn()*50,14+rn()*40);} // remendos
+      const im=x.getImageData(0,0,S,S),d=im.data;for(let i=0;i<d.length;i+=4){const n=(rn()-.5)*16;d[i]+=n;d[i+1]+=n;d[i+2]+=n*.9;}x.putImageData(im,0,0);
+      for(let k=0;k<14;k++){x.strokeStyle='rgba(70,52,30,'+(.10+rn()*.15).toFixed(3)+')';x.lineWidth=1;x.beginPath();let a=rn()*S,b=rn()*S;x.moveTo(a,b);for(let g=0;g<4;g++){a+=(rn()-.5)*30;b+=(rn()-.5)*30;x.lineTo(a,b);}x.stroke();}
+      const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
+    const mkCaps=()=>{
+      const vp=[],vc=[],vu=[],vi=[];
+      /* miolo de quarteirão = parede que NÃO se liga à borda da grade por
+         parede funda (DIST>6). O entorno do mapa só ganha uma faixa de muro
+         (6 células); dali pra fora é o deserto, não um planalto. */
+      const OUT=new Uint8Array(N*N),oq=[];
+      for(let i=0;i<N;i++)for(const k of [i,(N-1)*N+i,i*N,i*N+N-1])if(solid[k]===1&&DIST[k]>6&&!OUT[k]){OUT[k]=1;oq.push(k);}
+      for(let h=0;h<oq.length;h++){const k=oq[h],cc=k%N,rr=(k/N)|0;
+        for(const nk of [cc>0?k-1:-1,cc<N-1?k+1:-1,rr>0?k-N:-1,rr<N-1?k+N:-1])if(nk>=0&&!OUT[nk]&&solid[nk]===1&&DIST[nk]>6){OUT[nk]=1;oq.push(nk);}}
+      /* altura da tampa: a HT dentro da parede guarda o TOPO da malha (vira
+         tenda torta); usa a altura da rua mais próxima, propagada em BFS
+         (empate = a mais alta) e suavizada só dentro do bloco */
+      const H2=new Float32Array(N*N).fill(-1e9),hq=[],hd=new Int16Array(N*N).fill(-1);
+      for(let k=0;k<N*N;k++)if(solid[k]===0){H2[k]=HT[k];hd[k]=0;hq.push(k);} // só RUA (caixa guarda a altura do topo)
+      for(let h=0;h<hq.length;h++){const k=hq[h],cc=k%N,rr=(k/N)|0;
+        for(const nk of [cc>0?k-1:-1,cc<N-1?k+1:-1,rr>0?k-N:-1,rr<N-1?k+N:-1]){if(nk<0)continue;
+          if(hd[nk]<0){hd[nk]=hd[k]+1;H2[nk]=H2[k];hq.push(nk);}else if(hd[nk]===hd[k]+1&&H2[k]>H2[nk])H2[nk]=H2[k];}}
+      /* suavização BILATERAL: rampa de rua vira telhado inclinado liso, mas
+         desnível grande (rua alta x rua baixa) vira DEGRAU com lateral —
+         telhados em níveis, como prédios de verdade, sem "tenda" torta */
+      const isCap=k=>solid[k]===1&&DIST[k]>=1&&!OUT[k];
+      for(let it=0;it<6;it++){const T=H2.slice();
+        for(let r=1;r<N-1;r++)for(let c=1;c<N-1;c++){const k=r*N+c;if(solid[k]!==1)continue;let sm=0,n=0;
+          for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const q=k+dr*N+dc;if(solid[q]===1&&Math.abs(T[q]-T[k])<1.0){sm+=T[q];n++;}}H2[k]=sm/n;}}
+      /* canto (r,c) da célula k: média das células do canto no MESMO nível */
+      const cornerH=(k,r,c)=>{let sm=0,n=0;
+        for(const [rr,cc] of [[r-1,c-1],[r-1,c],[r,c-1],[r,c]]){if(rr<0||cc<0||rr>=N||cc>=N)continue;const q=rr*N+cc;
+          if(solid[q]===1&&Math.abs(H2[q]-H2[k])<1.0){sm+=H2[q];n++;}}
+        return (n?sm/n:H2[k])+.38;};
+      const ch=new Float32Array(N*N*4); // alturas dos 4 cantos por célula: 00,10,11,01
+      const wallQ=(xa,za,ya0,ya1,xb,zb,yb0,yb1,f)=>{const base=vp.length/3;
+        vp.push(xa,ya0,za,xb,yb0,zb,xb,yb1,zb,xa,ya1,za);
+        const L=Math.hypot(xb-xa,zb-za);vu.push(0,ya0*.5,L*.25,yb0*.5,L*.25,yb1*.5,0,ya1*.5);
+        for(let j=0;j<4;j++)vc.push(f*.78,f*.78*.985,f*.78*.955);
+        vi.push(base,base+1,base+2,base,base+2,base+3);};
+      for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+        const k=r*N+c;if(!isCap(k))continue;const dd=DIST[k];
+        const x0=c*CELL-HALF,z0=r*CELL-HALF,x1=x0+CELL,z1=z0+CELL,base=vp.length/3;
+        const ed=Math.min(1,(dd-1)/3);           // borda (topo do muro) clara, miolo do telhado mais escuro
+        const n=.95+.05*hash(c*3+1,r*7+2);
+        const f=(1.0-.28*ed)*n;
+        const hs=[cornerH(k,r,c),cornerH(k,r,c+1),cornerH(k,r+1,c+1),cornerH(k,r+1,c)];
+        ch.set(hs,k*4);
+        [[x0,z0],[x1,z0],[x1,z1],[x0,z1]].forEach(([x,z],j)=>{
+          vp.push(x,hs[j],z);vu.push(x*.12,z*.12);
+          vc.push(f,f*.985,f*.955);
+        });
+        vi.push(base,base+2,base+1,base,base+3,base+2);
+      }
+      /* laterais dos degraus entre telhados vizinhos de níveis diferentes */
+      for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=r*N+c;if(!isCap(k))continue;
+        const x0=c*CELL-HALF,z0=r*CELL-HALF,x1=x0+CELL,z1=z0+CELL;
+        if(c+1<N&&isCap(k+1)){const a0=ch[k*4+1],a1=ch[k*4+2],b0=ch[(k+1)*4],b1=ch[(k+1)*4+3];
+          if(Math.abs(a0-b0)>.05||Math.abs(a1-b1)>.05)wallQ(x1,z0,Math.min(a0,b0),Math.max(a0,b0),x1,z1,Math.min(a1,b1),Math.max(a1,b1),.95);}
+        if(r+1<N&&isCap(k+N)){const a0=ch[k*4+3],a1=ch[k*4+2],b0=ch[(k+N)*4],b1=ch[(k+N)*4+1];
+          if(Math.abs(a0-b0)>.05||Math.abs(a1-b1)>.05)wallQ(x0,z1,Math.min(a0,b0),Math.max(a0,b0),x1,z1,Math.min(a1,b1),Math.max(a1,b1),.95);}
+      }
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(vp,3));
+      g.setAttribute('uv',new THREE.Float32BufferAttribute(vu,2));
+      g.setAttribute('color',new THREE.Float32BufferAttribute(vc,3));
+      g.setIndex(vi);g.computeVertexNormals();
+      const mm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:roofTex,roughness:.95,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
+      mm.receiveShadow=true;mm.castShadow=false;return mm;
+    };
+    const mCap=mkCaps();
     /* filhos 0..8 preservados: o botão e probes antigos continuam válidos.
        9=piso local | 10=contenção | 11..13=laterais caixa | 14=rodapé */
     const m=new THREE.Group();
     m.add(mF);m.add(mW);m.add(mC);m.add(mOut);m.add(mU);m.add(mS);m.add(mEW);m.add(mEM);m.add(mES);
-    m.add(mPatch);m.add(mR);m.add(mSW2);m.add(mSW3);m.add(mSW4);m.add(mLow);
+    m.add(mPatch);m.add(mR);m.add(mSW2);m.add(mSW3);m.add(mSW4);m.add(mLow);m.add(mCap); // 15=topo dos quarteirões
     sceneAddReal(m);
     REAL.floor.visible=false; // piso antigo fora: senao ele atravessa a malha por dentro
     /* Objetos 3D do cenário que a malha NÃO contém: barris (4/5), paletes (6),
@@ -6012,11 +6169,11 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     for(const o of REAL.extras)o.visible=(o===REAL.ground);
     for(const i of [4,5,6,7,9,10,11,12])if(REAL.extras[i])REAL.extras[i].visible=true;
     REAL.ground.position.y=-2.2;
-    REAL.ground.material.color.setHex(0x342a20); // vazio marrom-escuro, não buraco preto
+    REAL.ground.material.color.setHex(IS_MIR?0x8c7b5e:0x8f7a58); // v172: deserto em volta do mapa (some na névoa do horizonte)
     REAL.mesh=m;REAL.ceil=mC;REAL.shell=mOut;
     REAL.applyWallsVisual=()=>{
       const w=REAL.walls!==false;
-      mW.visible=w;mC.visible=w;mS.visible=w;mLow.visible=!w;
+      mW.visible=w;mC.visible=w;mS.visible=w;mLow.visible=!w;mCap.visible=!w;
     };
     /* VISÃO LIMPA (padrão do dono): paredes/tetos NÃO são desenhados — só
        chão + elementos + laterais/rodapé. A simulação não muda. */
