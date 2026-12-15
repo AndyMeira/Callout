@@ -1041,7 +1041,24 @@ function hAtUpper(x,z){
   const g=(c,r)=>HTU[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))];
   return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;
 }
-function hAtPlayer(p,x,z){return p&&p.upper?hAtUpper(x,z):hAt(x,z);}
+function hAtPlayer(p,x,z){
+  if(!IS_MIR&&REAL.ctSlabGrid&&x>2&&x<38&&z>-66&&z<-28)return hAtLayer(x,z,!!(p&&p.upper));
+  return p&&p.upper?hAtUpper(x,z):hAt(x,z);
+}
+/* altura de quem está perto da Varanda, por camada: a interpolação não
+   mistura o piso de cima com o chão do CT embaixo dele (antes o bot afundava
+   ~3 m na beira da laje e "pulava" de volta) */
+function hAtLayer(x,z,up){
+  const SG=REAL.ctSlabGrid,k=Math.max(0,Math.min(N-1,z2r(z)))*N+Math.max(0,Math.min(N-1,x2c(x)));
+  const base=up&&SG[k]>0?SG[k]:HT[k];
+  const v=kk=>{
+    if(up)return SG[kk]>0?SG[kk]:HT[kk];
+    return SG[kk]>0&&SG[kk]-HT[kk]>2&&Math.abs(SG[kk]-base)<1.6?SG[kk]:HT[kk];
+  };
+  const fc=(x+HALF)/CELL-.5,fr=(z+HALF)/CELL-.5,c0=Math.floor(fc),r0=Math.floor(fr),tc=fc-c0,tr=fr-r0;
+  const g=(c,r)=>{const kk=Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c));const h=v(kk);return Math.abs(h-base)>1.35?base:h;};
+  return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;
+}
 function hAt(x,z){
   let h=hAtGround(x,z);
   if(!IS_MIR&&x>-46&&x<-27&&z>-62&&z<-52){ // só perto da janela (Dust2)
@@ -1201,6 +1218,8 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper){
       if(CLIMB[nr*N+nc]&&!win)continue; // degraus/peitoril da janela só em rotas marcadas (win)
       if(!win&&!hopC&&H[nr*N+nc]-H[cur]>1.35)continue; // despenhado não é escada: só sobe rampa/escada de verdade (descer sempre pode)
       let edgeJ=false;
+      if(!upper&&!hopC&&H[cur]-H[nr*N+nc]>1.35){const SGa=REAL.ctSlabGrid,ni_=nr*N+nc;
+        if(SGa&&SGa[ni_]>0&&SGa[ni_]-HT[ni_]>2)continue;} // não cai para baixo da laje pela lateral dela
       if(upper&&!hopC&&H[cur]-H[nr*N+nc]>1.35){
         /* na Varanda: atravessar o próprio piso é proibido; pular para o
            spawn CT só pela BORDA (célula de laje -> célula fora da laje) */
@@ -1235,6 +1254,7 @@ function walkable(ax,az,bx,bz,upper){
     if(ph!==null&&h-ph>1)return false; // não escala despenhado em linha reta (descer pode)
     const ci=z2r(z)*N+x2c(x);
     if(upper&&ph!==null&&ph-h>1.35&&!slabEdge(pc,ci))return false; // não corta da Varanda para o CT (só pula pela borda)
+    if(!upper&&ph!==null&&ph-h>1.35){const SGa=REAL.ctSlabGrid;if(SGa&&SGa[ci]>0&&SGa[ci]-HT[ci]>2)return false;}
     ph=h;pc=ci;
   }
   return true;
@@ -2267,19 +2287,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     // waypoint colado em quina de parede: perto o bastante, considera alcançado
     if(blocked&&d<2.6){this.pi++;this.stuckT=0;this.lastX=this.x;this.lastZ=this.z;return this.pi>=this.path.length;}
     this.moving=true;this.walking=mode==='walk';this.moveAng=Math.atan2(dx,dz);
-    /* camada vertical: dentro da laje usa o piso de cima; ao sair por uma
-       rampa/escada real volta ao chão normal. Nunca usa o fundo do CT como
-       piso de quem estava na Varanda. */
-    {const cc=x2c(this.x),rr=z2r(this.z),sl=cc>=0&&rr>=0&&cc<N&&rr<N&&REAL.ctSlabGrid?REAL.ctSlabGrid[rr*N+cc]:-1;
-      /* altura do pé no passo anterior (se o bot foi teleportado, usa o chão atual) */
-      const fy=(this.footY!=null&&Math.hypot(this.x-this.footX,this.z-this.footZ)<3)?this.footY:hAtGround(this.x,this.z);
-      /* sobe para a camada da Varanda só quando o pé JÁ está na altura da laje
-         (chegou pelo lado do A). Andando no chão do CT por baixo da laje,
-         continua no chão — antes ele "subia" e flutuava a 4-7 m. */
-      if(!this.upper&&sl>0&&hAtUpper(this.x,this.z)-hAtGround(this.x,this.z)>2&&Math.abs(sl-fy)<1.6)this.upper=true;
-      else if(this.upper&&hAtUpper(this.x,this.z)-hAtGround(this.x,this.z)<1.2&&hAtGround(this.x,this.z)<6)this.upper=false;
-      this.footY=hAtPlayer(this,this.x,this.z);this.footX=this.x;this.footZ=this.z;
-    }
+    /* a camada (chão do CT x Varanda) é decidida por layerGuard() a cada passo */
     this.stuckT+=dt;
     // engarrafamento: parado perto do waypoint (colegas na frente) -> considera alcançado e segue
     if(this.stuckT>.8&&d<2.8&&Math.hypot(this.x-this.lastX,this.z-this.lastZ)<.4){
@@ -4922,6 +4930,52 @@ function startDemo(){
   beginBuy();
 }
 
+/* GUARDA DE CAMADA da Varanda (Dust2). Todo deslocamento do passo —
+   rota, desvio de colega, contorno de quina, recuo no tiroteio,
+   destravamento — passa por aqui, comparando a célula anterior com a nova:
+   - entra na camada de cima só chegando na ALTURA da laje (lado do A);
+     andando no chão do CT por baixo dela, continua no chão;
+   - de cima, só desce pulando pela BORDA aberta da Varanda (slabEdge);
+     atravessar o piso ou entrar no prédio sobre o spawn é desfeito;
+   - no chão, subida de mais de 1,35 m entre células é desfeita (parede não
+     é escada), exceto caixotes/janela/pulo já tratados pelo jogo. */
+const LG_BOX=[4,36,-64,-30]; // região da Varanda (x0,x1,z0,z1)
+/* refaz a rota até o mesmo destino na camada atual (no máximo 2x por segundo) */
+function lgReplan(pl){
+  if(!pl.path||!pl.path.length||G.now-(pl._lgT||-9)<.5)return;
+  pl._lgT=G.now;const e=pl.path[pl.path.length-1];
+  try{pl.setPath(e.x,e.z,true);}catch(er){}
+}
+function layerGuard(pl){
+  const SG=REAL.ctSlabGrid,CB=REAL.ctCeilGrid;if(IS_MIR||!SG||!CB)return;
+  const inB=(x,z)=>x>LG_BOX[0]&&x<LG_BOX[1]&&z>LG_BOX[2]&&z<LG_BOX[3];
+  const g=pl._lg;
+  if(!g||g.r!==G.roundNo||Math.hypot(pl.x-g.x,pl.z-g.z)>3){ // início de round ou teleporte
+    const k1=z2r(pl.z)*N+x2c(pl.x);
+    if(!(SG[k1]>0))pl.upper=false; // fora da laje não há "andar de cima"
+    pl._lg={r:G.roundNo,x:pl.x,z:pl.z,k:k1};return;}
+  if(!inB(pl.x,pl.z)&&!inB(g.x,g.z)){g.x=pl.x;g.z=pl.z;g.k=z2r(pl.z)*N+x2c(pl.x);return;}
+  const k=z2r(pl.z)*N+x2c(pl.x),k0=g.k;
+  if(k===k0){g.x=pl.x;g.z=pl.z;return;}
+  const lay=(kk,up)=>up&&SG[kk]>0?SG[kk]:HT[kk]; // altura do piso da célula na camada
+  const h0=lay(k0,pl.upper);
+  const exempt=pl.airT>0||pl.climbT>0||CLIMB[k]||CLIMB[k0]||solid[k]===2||solid[k0]===2;
+  let up=pl.upper,ok=true;
+  if(up){
+    if(SG[k]>0){ if(SG[k]-h0>1.35&&!exempt)ok=false; }                  // em cima: degrau para baixo pode, para cima não
+    else if(h0-HT[k]>1.35){ if(slabEdge(k0,k))up=false; else ok=false; } // queda: só pela borda aberta
+    else if(HT[k]-h0>1.35&&!exempt)ok=false;
+    else up=false;                                                        // saiu andando pelo lado do A
+  }else{
+    if(SG[k]>0&&SG[k]-HT[k]>2&&Math.abs(SG[k]-h0)<1.6)up=true;           // chegou na altura da laje: sobe de camada
+    else if(SG[k]>0&&SG[k]-HT[k]>2&&h0-HT[k]>1.35&&!exempt)ok=false;     // não cai para baixo da laje atravessando a lateral dela
+    else if(HT[k]-h0>1.35&&!exempt&&(SG[k]>0||SG[k0]>0||CB[k]>0))ok=false; // na laje/prédio: parede não é escada
+  }
+  if(!ok){pl.x=g.x;pl.z=g.z;lgReplan(pl);return;}
+  if(up!==pl.upper){pl.upper=up;lgReplan(pl);} // trocou de camada: a rota antiga era da outra camada
+  g.x=pl.x;g.z=pl.z;g.k=k;
+  pl.footY=hAtPlayer(pl,pl.x,pl.z);pl.footX=pl.x;pl.footZ=pl.z;
+}
 function stepSim(dt){
   G.now+=dt;
   const R=G.R;if(!R)return;
@@ -4933,6 +4987,7 @@ function stepSim(dt){
     case 'live':
       updateDoors(dt,G.teams.flatMap(t=>t.players));
       R.update(dt);
+      for(const t of G.teams)for(const p of t.players)if(p.alive)layerGuard(p);
       // fotografia para o aprendizado do rival
       if(!R.snapZ&&R.clock>=26&&G.human&&G.human.side==='CT'){R.snapZ={A:0,B:0,M:0};for(const p of G.human.alive())R.snapZ[zoneOf(p.x,p.z)]++;}
       if(!R.execSeen&&G.human&&G.human.side==='T'){
