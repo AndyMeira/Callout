@@ -1803,7 +1803,7 @@ class Player{
     }
     const wasPl=this.planting,wasDef=this.defusing;
     this.planting=false;this.defusing=false;this.moving=false;this.walking=false;
-    const fz=R.fireAt(this.x,this.z);
+    const fz=R.fireAt(this.x,this.z,this);
     if(fz){
       this.burn(dt,fz.by);
       if(!this.alive)return;
@@ -2458,8 +2458,14 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           if(TAC.ph){
             const T0=clamp(d/20,s.kind==='he'?.9:.7,2);let okk=false;
             for(let a_=0;a_<(TAC.fs?5:1);a_++){
-              pl_=planNade(s.kind,this.x,this.z,tg.x+rnd(-1.2,1.2),tg.z+rnd(-1.2,1.2),T0);
+              pl_=planNade(s.kind,this.x,this.z,tg.x+rnd(-1.2,1.2),tg.z+rnd(-1.2,1.2),T0,hAtPlayer(this,this.x,this.z)+1.7);
               if(!TAC.fs||!this.team.landUnsafe(this,s.kind,pl_.x,pl_.z,pl_.T)){okk=true;break;}
+            }
+            if(pl_&&lgNear(this.x,this.z,tg.x,tg.z)&&(Math.hypot(pl_.x-tg.x,pl_.z-tg.z)>6||lgWrongFloor(pl_,tg,this))){
+              G.lrc=G.lrc||{};G.lrc.lg_noangle=(G.lrc.lg_noangle||0)+1;
+              this.say='Sem ângulo para a '+UNAME[s.kind];
+              if(this.manual&&this.team.isHuman)comm(this.team,this.name,'Não joguei a '+UNAME[s.kind].toLowerCase()+': daqui não tem ângulo (laje/prédio no caminho).','warn');
+              this.next();break;
             }
             if(!okk&&TAC.fs&&(s.kind==='he'||s.kind==='molly')){
               G.lrc=G.lrc||{};G.lrc.fs_abort=(G.lrc.fs_abort||0)+1;
@@ -2471,7 +2477,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           if(TAC.cr&&!(this.airT>0)&&(s.kind==='smoke'||s.kind==='molly')&&d>18)this.airT=.5; // jump-throw dos lineups
           st.thrown=true;this.nades[s.kind]--;G.nth=(G.nth||0)+1;if(s.kind==='smoke'){const _k='sm_'+this.team.side+'_'+(s.src||'script');G.lrc=G.lrc||{};G.lrc[_k]=(G.lrc[_k]||0)+1;const _n=nearestPlace(tg.x,tg.z);G.smp=G.smp||{};const _q=this.team.side+':'+_n;G.smp[_q]=(G.smp[_q]||0)+1;}
           const T=clamp(d/20,s.kind==='he'?.9:.7,2);
-          if(TAC.ph){if(TAC.fw&&s.kind==='flash')this.team.flashWarn(this,pl_.x,pl_.z,pl_.T);R.projs.push({kind:s.kind,x0:this.x,z0:this.z,x1:pl_.x,z1:pl_.z,t:0,T:pl_.T,path:pl_.path,bn:pl_.bn,bi:0,side:this.team.side,by:this,src:s.src||'script',org:s.org,org:s.org});}
+          if(TAC.ph){if(TAC.fw&&s.kind==='flash')this.team.flashWarn(this,pl_.x,pl_.z,pl_.T);R.projs.push({kind:s.kind,x0:this.x,z0:this.z,x1:pl_.x,z1:pl_.z,y1:pl_.y,t:0,T:pl_.T,path:pl_.path,bn:pl_.bn,bi:0,side:this.team.side,by:this,src:s.src||'script',org:s.org,org:s.org});}
           else R.projs.push({kind:s.kind,x0:this.x,z0:this.z,x1:tg.x+rnd(-1.2,1.2),z1:tg.z+rnd(-1.2,1.2),t:0,T,side:this.team.side,by:this,src:s.src||'script',org:s.org});
           G.fx.push({k:'throw',x:this.x,z:this.z});this.utilCool=R.clock+(TAC.ag?1.2:2.5);
           if(s.kind==='flash'&&((this.team.side==='T'&&this.team.execd)||(this.team.side==='CT'&&R.planted))){this.team.flashAt=R.clock;if(this.team.isHuman&&Math.random()<.85)comm(this.team,this.name,pick(['Flash saindo, entrem!','Flash! Vai vai vai!','Flash no '+(typeof s.at==='string'?s.at:'site')+', entra!']),'you');}
@@ -4681,9 +4687,9 @@ function newRound(){
           {const L=G.lrc=G.lrc||{},en=(q.by&&q.by.team?q.by.team.enemy:G.teams.find(t=>t.side!==q.side)).players,rr=q.kind==='smoke'?32:q.kind==='flash'?20:14,k='n_'+q.kind+'_'+(q.src||'?')+(q.org?'@'+q.org:'');
            L[k]=(L[k]||0)+1;if(!en.some(e=>e.alive&&Math.hypot(e.x-x,e.z-z)<rr))L['w'+k.slice(1)]=(L['w'+k.slice(1)]||0)+1;}
           if(q.kind==='smoke'){R.smokes.push({x,z,r:0,maxR:6,t:0,life:18,side:q.side});G.fx.push({k:'smoke',x,z});R.fires=R.fires.filter(f=>Math.hypot(f.x-x,f.z-z)>7);}
-          else if(q.kind==='molly'){R.fires.push({x,z,r:4.4,t:0,life:7,by:q.by});G.fx.push({k:'molly',x,z});}
+          else if(q.kind==='molly'){R.fires.push({x,z,y:q.y1,r:4.4,t:0,life:7,by:q.by});G.fx.push({k:'molly',x,z});}
           else if(q.kind==='he')R.heBlast(x,z,q.by,q.src,q);
-          else R.flashPop(x,z,q.by);
+          else R.flashPop(x,z,q.by,q.y1);
         }
       }
       for(let i=R.fires.length-1;i>=0;i--){const f=R.fires[i];f.t+=dt;if(f.t>f.life)R.fires.splice(i,1);}FIREZ=R.fires;
@@ -4714,7 +4720,7 @@ function newRound(){
       for(const k of ['smoke','flash','molly','he'])for(let n=0;n<(p.nades[k]||0);n++)R.addDrop({type:'nade',key:k,...off()});
       if(p.kit)R.addDrop({type:'kit',key:'kit',...off()});
     },
-    fireAt(x,z){for(const f of this.fires)if(Math.hypot(f.x-x,f.z-z)<f.r)return f;return null;},
+    fireAt(x,z,p){for(const f of this.fires)if(Math.hypot(f.x-x,f.z-z)<f.r&&!(p&&f.y!=null&&lgSep(f.x,f.z,f.y,p)))return f;return null;},
     heBlast(x,z,by,src,pr){
       const R=this;G.fx.push({k:'he',x,z});
       // HE abre buraco na smoke: ela encolhe e some mais rápido
@@ -4724,6 +4730,7 @@ function newRound(){
         const d=Math.hypot(q.x-x,q.z-z);if(d>=HE_R)continue;
         // a explosão contorna só o que for parede de verdade (a fresta da porta deixa passar)
         if(d>1.2&&!gridLOS(x,z,q.x,q.z))continue;
+        if(pr&&pr.y1!=null&&lgSep(x,z,pr.y1,q))continue; // outro andar (Varanda x chão do CT): a laje protege
         const dmg=HE_DMG*Math.pow(1-d/HE_R,1.15);
         if(dmg<4)continue;
         const h0=q.hp;
@@ -4734,11 +4741,12 @@ function newRound(){
         q.target=null;q.stuckT=0;
       }
     },
-    flashPop(x,z,by){
+    flashPop(x,z,by,y){
       const R=this;G.fx.push({k:'flash',x,z});if(by&&by.team)by.team.flashPop=R.clock;(R.flog=R.flog||[]).push({t:R.clock,x,z,side:by&&by.team?by.team.side:'?'});
       for(const q of G.teams[0].players.concat(G.teams[1].players)){
         if(!q.alive||(by&&q===by))continue;
         const d=Math.hypot(q.x-x,q.z-z);if(d>44||!gridLOS(x,z,q.x,q.z))continue;
+        if(y!=null&&lgSep(x,z,y,q))continue; // laje/prédio entre o flash e o olho
         const df=Math.abs(angDiff(q.face,Math.atan2(x-q.x,z-q.z)));if(df>1.9)continue;
         const dur=.45+(1-d/44)*2.4*(1-df/2.2);
         if(TAC.fw&&by&&q.team===by.team&&q.flWarn>R.clock){if(d>6)continue;}
@@ -4940,6 +4948,25 @@ function startDemo(){
    - no chão, subida de mais de 1,35 m entre células é desfeita (parede não
      é escada), exceto caixotes/janela/pulo já tratados pelo jogo. */
 const LG_BOX=[4,36,-64,-30]; // região da Varanda (x0,x1,z0,z1)
+const lgIn=(x,z)=>!IS_MIR&&x>LG_BOX[0]&&x<LG_BOX[1]&&z>LG_BOX[2]&&z<LG_BOX[3];
+const lgNear=(ax,az,bx,bz)=>lgIn(ax,az)||lgIn(bx,bz);
+/* a granada cai num andar diferente do alvo (ex.: telhado do prédio ou piso
+   da Varanda quando o alvo está no chão do CT)? */
+function lgWrongFloor(pl_,tg,thr){
+  const sb=nadeSlab(pl_.x,pl_.z);
+  const surf=sb&&pl_.y>=(sb.solid?sb.top-.3:sb.bot+.7)?sb.top:hAt(pl_.x,pl_.z);
+  const SG=REAL.ctSlabGrid,k=z2r(tg.z)*N+x2c(tg.x);
+  const ty=SG&&SG[k]>0&&SG[k]-HT[k]>2&&thr.upper?SG[k]:hAtGround(tg.x,tg.z);
+  return Math.abs(surf-ty)>3.5;
+}
+/* efeito de granada em (x,z,y) não chega em q se estão em andares diferentes
+   da Varanda ou se a laje/prédio fica no meio (só na região da Varanda) */
+function lgSep(x,z,y,q){
+  if(IS_MIR||!REAL.ctSlabGrid||!lgNear(x,z,q.x,q.z))return false;
+  const qy=hAtPlayer(q,q.x,q.z);
+  if(Math.abs(qy-y)>3.5)return true;
+  return rayBlock(x,z,y+.3,q.x,q.z,qy+1.4)<1e8;
+}
 /* refaz a rota até o mesmo destino na camada atual (no máximo 2x por segundo) */
 function lgReplan(pl){
   if(!pl.path||!pl.path.length||G.now-(pl._lgT||-9)<.5)return;
@@ -5024,6 +5051,16 @@ function nadeWall(x,y,z){
   if(c<0||r<0||c>=N||r>=N)return true;
   return y<(HT[r*N+c]||0)+(IS_MIR?12.8711:15.4216); // altura de parede em escala REAL (antes 4.5 do mundo achatado)
 }
+/* Varanda (Dust2): a laje é um andar sólido (piso em cima, teto embaixo,
+   lateral) e o prédio sobre o spawn CT é um bloco sólido. Granada não passa. */
+function nadeSlab(x,z){
+  const SG=REAL.ctSlabGrid,CB=REAL.ctCeilGrid;if(IS_MIR||!SG||!CB)return null;
+  const c=Math.floor((x+HALF)/CELL),r=Math.floor((z+HALF)/CELL);if(c<0||r<0||c>=N||r>=N)return null;
+  const k=r*N+c;
+  if(SG[k]>0&&SG[k]-HT[k]>2)return {top:SG[k],bot:SG[k]-1.4,solid:false};
+  if(CB[k]>0&&CB[k]-HT[k]>2)return {top:CB[k]+CT_BLOCK_H,bot:CB[k],solid:true};
+  return null;
+}
 function simNade(kind,x0,z0,y0,vx,vy,vz){
   const dt=1/60,path=[{t:0,x:x0,y:y0,z:z0}],bn=[];
   let x=x0,y=y0,z=z0,t=0,landed=null,bounces=0,k=0;
@@ -5035,7 +5072,15 @@ function simNade(kind,x0,z0,y0,vx,vy,vz){
       if(sx&&!sz){vx=-vx*.34;nx=x;}else if(sz&&!sx){vz=-vz*.34;nz=z;}else{vx=-vx*.34;vz=-vz*.34;nx=x;nz=z;}
       vy*=.7;if(Math.hypot(vx,vz)>1.2)bn.push({t,x:nx,z:nz,w:1});
     }
-    const gh=hAt(nx,nz)+NADE_R;
+    { // lateral da laje / do prédio sobre o spawn: bate e volta
+      const sb=nadeSlab(nx,nz),pb=nadeSlab(x,z),inB=(q,yy)=>yy>q.bot&&yy<q.top-.05;
+      if(sb&&inB(sb,ny)&&inB(sb,y)&&(sb.solid||!pb||pb.solid)){ // entrou de lado, na altura do bloco
+        vx=-vx*.34;vz=-vz*.34;nx=x;nz=z;vy*=.7;if(Math.hypot(vx,vz)>1.2)bn.push({t,x:nx,z:nz,w:1});
+      }
+    }
+    const sb_=nadeSlab(nx,nz),upL=sb_&&y>=(sb_.solid?sb_.top-.3:sb_.bot+.7); // em cima da laje ou do telhado do prédio
+    if(sb_&&!upL&&ny>sb_.bot-NADE_R){ny=sb_.bot-NADE_R;if(vy>0)vy=-vy*.3;} // teto do CT: bate embaixo da laje
+    const gh=(upL?sb_.top:hAt(nx,nz))+NADE_R;
     let onG=false;
     if(ny<=gh){
       ny=gh;
@@ -5053,8 +5098,8 @@ function simNade(kind,x0,z0,y0,vx,vy,vz){
   path.push({t,x,y,z});
   return {path,bn,T:t,x,z,y,bounces};
 }
-function planNade(kind,x0,z0,tx,tz,T0){
-  const y0=hAt(x0,z0)+1.7,cap=kind==='flash'||kind==='he'?1.5:3;
+function planNade(kind,x0,z0,tx,tz,T0,yEye){
+  const y0=yEye!=null?yEye:hAt(x0,z0)+1.7,cap=kind==='flash'||kind==='he'?1.5:3;
   let best=null,be=1e9;
   for(const m of [1,1.25,.82,1.55,.66]){
     const T=Math.min(cap,Math.max(.45,T0*m));
