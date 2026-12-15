@@ -1314,12 +1314,15 @@ function segCircle(ax,az,bx,bz,cx,cz,r){
 /* raio 3D (T3): distância do primeiro bloqueio de um segmento — parede alta bloqueia sempre,
    mureta bloqueia passagem abaixo de 1.05 do chão local, terreno bloqueia o que passa sob o relevo.
    Visão (canSee) e balas (shoot) usam a MESMA geometria: você vê o que sua bala alcança. */
+const CT_BLOCK_H=9.5; // altura da estrutura sobre o spawn CT (fundo ~8 m até o topo ~17 m)
 function rayBlock(ax,az,ay,bx,bz,by){
   const dx=bx-ax,dz=bz-az,d=Math.hypot(dx,dz);
   if(d<1e-4){
     const c=Math.floor((ax+HALF)/CELL),r=Math.floor((az+HALF)/CELL);
     const slab=(c>=0&&r>=0&&c<N&&r<N&&REAL.ctSlabGrid)?REAL.ctSlabGrid[r*N+c]:-1;
     if(slab>0&&Math.min(ay,by)<slab+.18&&Math.max(ay,by)>slab-1.25)return .01;
+    const cb0=(c>=0&&r>=0&&c<N&&r<N&&REAL.ctCeilGrid&&!(slab>0))?REAL.ctCeilGrid[r*N+c]:-1;
+    if(cb0>0&&Math.min(ay,by)<cb0+CT_BLOCK_H&&Math.max(ay,by)>cb0)return .01;
     return 1e9;
   }
   const ux=dx/d,uz=dz/d,slope=(by-ay)/d;
@@ -1336,6 +1339,11 @@ function rayBlock(ax,az,ay,bx,bz,by){
        (fundo ~8.1, topo ~9.1), bloqueia nos dois sentidos. */
     const slab=REAL.ctSlabGrid?REAL.ctSlabGrid[r*N+c]:-1;
     if(slab>0&&Math.min(prevY,y)<slab+.18&&Math.max(prevY,y)>slab-1.25)return q;
+    /* estrutura sobre o spawn CT (fundo a ~8 m, topo a ~17 m, sem piso
+       andável): é sólida — quem está no A/Varanda não enxerga através dela
+       (nem até o B, como no mapa real) */
+    const cb=!(slab>0)&&REAL.ctCeilGrid?REAL.ctCeilGrid[r*N+c]:-1;
+    if(cb>0&&cb-hAt(x,z)>2&&Math.min(prevY,y)<cb+CT_BLOCK_H&&Math.max(prevY,y)>cb)return q;
     prevY=y;
   }
   return 1e9;
@@ -5618,11 +5626,11 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         }
       }
       REAL.ctSlabGrid=SG;
-      /* FUNDO da laje por célula (face de baixo mais baixa). Também marca o
-         volume sobre o spawn CT: a malha tem ali só um fundo a ~8 m e um topo
-         a ~17 m, sem piso andável no nav oficial — um bloqueio invisível do
-         mapa (clip). Ninguém pula da Varanda para dentro dele; visão e tiro
-         continuam livres (clip não para bala). */
+      /* FUNDO da laje por célula (face de baixo mais baixa). Também marca a
+         estrutura sobre o spawn CT ("o spawn fica embaixo do Short"): a malha
+         tem ali um fundo a ~8 m e um topo a ~17 m, sem piso andável no nav.
+         Ninguém pula da Varanda para dentro dela, e ela bloqueia visão e tiro
+         (no mapa real não há visão do A para o B por cima do spawn). */
       const CB=new Float32Array(N*N).fill(-1);
       for(let f=0;f<iCTd.length;f+=3){
         const ia=iCTd[f]*3,ib=iCTd[f+1]*3,ic=iCTd[f+2]*3;
