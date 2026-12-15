@@ -1182,7 +1182,10 @@ const G_=new Float32Array(N*N),PAR=new Int32Array(N*N),CLOSED=new Uint8Array(N*N
 let FIREZ=[],HOPM=false;
 function fireCost(c,r){const x=c2x(c),z=r2z(r);let k=0;for(const f of FIREZ){if(Math.hypot(f.x-x,f.z-z)<f.r+1.2)k+=12;}return k;}
 /* borda da laje CT/Varanda: sai de uma célula da laje para uma fora dela */
-function slabEdge(a,b){const SG=REAL.ctSlabGrid;return !!SG&&SG[a]>0&&!(SG[b]>0);}
+function slabEdge(a,b){const SG=REAL.ctSlabGrid,CB=REAL.ctCeilGrid;
+  /* só é borda de verdade se o destino não está sob a laje nem dentro do
+     bloqueio sobre o spawn CT (fundo a ~8 m): pular "através" do piso não vale */
+  return !!SG&&SG[a]>0&&!(SG[b]>0)&&!(CB&&CB[b]>0&&CB[b]-HT[b]>2);}
 function astarCells(sc,sr,ec,er,seed,strict,win,upper){
   G_.fill(1e9);CLOSED.fill(0);PAR.fill(-1);
   const h=new Heap(),si=sr*N+sc,ei=er*N+ec,H=upper&&HTU?HTU:HT;
@@ -5368,7 +5371,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     /* Laje real do CT/Varanda (Dust2): o mesmo plano que é teto do spawn
        embaixo é PISO andável da Varanda em cima. Fica visível na visão limpa
        e também vira oclusão vertical na simulação. */
-    const iCT=[];
+    const iCT=[],iCTd=[]; // topo (piso da Varanda) e fundo (teto do spawn) da laje
     /* LATERAIS 3D que continuam visíveis na visão limpa: contenção de piso
        (degraus/plataformas) e laterais de caixa/mureta/container. Sem elas,
        caixa vira tampa flutuando e plataforma vira folha solta no ar. */
@@ -5454,7 +5457,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
            aparece como teto quando "Paredes: on"; na visão limpa o piso de
            cima já mostra a espessura do andar. */
         const ctSlab=!IS_MIR&&cx3>=8&&cx3<=32&&cz3>=-60&&cz3<=-34&&cy3>=7.4&&cy3<=9.6;
-        if(ctSlab&&dk<=K_SHELL)iC.push(a,b,c);
+        if(ctSlab&&dk<=K_SHELL){iC.push(a,b,c);iCTd.push(a,b,c);}
         else if(dk>K_SHELL)iO.push(a,b,c);            // casca externa: invisível
         else{
           const yTop=Math.max(ay,pos[b*3+1],pos[c*3+1]),yBot=Math.min(ay,pos[b*3+1],pos[c*3+1]);
@@ -5615,6 +5618,30 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         }
       }
       REAL.ctSlabGrid=SG;
+      /* FUNDO da laje por célula (face de baixo mais baixa). Também marca o
+         volume sobre o spawn CT: a malha tem ali só um fundo a ~8 m e um topo
+         a ~17 m, sem piso andável no nav oficial — um bloqueio invisível do
+         mapa (clip). Ninguém pula da Varanda para dentro dele; visão e tiro
+         continuam livres (clip não para bala). */
+      const CB=new Float32Array(N*N).fill(-1);
+      for(let f=0;f<iCTd.length;f+=3){
+        const ia=iCTd[f]*3,ib=iCTd[f+1]*3,ic=iCTd[f+2]*3;
+        const ax=pos[ia],az=pos[ia+2],bx=pos[ib],bz=pos[ib+2],cx2=pos[ic],cz2=pos[ic+2];
+        const my=(pos[ia+1]+pos[ib+1]+pos[ic+1])/3;
+        const cA=(ax+HALF)/CELL,cB=(bx+HALF)/CELL,cC=(cx2+HALF)/CELL;
+        const rA=(az+HALF)/CELL,rB=(bz+HALF)/CELL,rC=(cz2+HALF)/CELL;
+        const cLo=Math.max(0,Math.floor(Math.min(cA,cB,cC))),cHi=Math.min(N-1,Math.ceil(Math.max(cA,cB,cC)));
+        const rLo=Math.max(0,Math.floor(Math.min(rA,rB,rC))),rHi=Math.min(N-1,Math.ceil(Math.max(rA,rB,rC)));
+        for(let r=rLo;r<=rHi;r++)for(let c=cLo;c<=cHi;c++){
+          const px=(c+.5)*CELL-HALF,pz=(r+.5)*CELL-HALF;
+          const s1=(px-ax)*(bz-az)-(pz-az)*(bx-ax);
+          const s2=(px-bx)*(cz2-bz)-(pz-bz)*(cx2-bx);
+          const s3=(px-cx2)*(az-cz2)-(pz-cz2)*(ax-cx2);
+          if((s1<0||s2<0||s3<0)&&(s1>0||s2>0||s3>0))continue;
+          const k=r*N+c;if(CB[k]<0||my<CB[k])CB[k]=my;
+        }
+      }
+      REAL.ctCeilGrid=CB;
       HTU=HT.slice();
       for(let k=0;k<HTU.length;k++)if(SG[k]>0)HTU[k]=SG[k];
       REAL.ctUpperGrid=HTU;
