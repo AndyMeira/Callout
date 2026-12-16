@@ -5842,69 +5842,66 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        assim, o mundo parece um mapa cinza. Mantemos o DESENHO (caixas,
        faixas, limites de site — detalhe de onde se anda) mas a cor vira
        terra/areia: chão escuro e quente, coerente com a pedra das paredes. */
-    let tex=null;
-    for(let tent=0;tent<3&&!tex;tent++){
+    /* v180: CHÃO PINTADO PELA GRADE (sem o radar oficial). Cada célula
+       livre recebe uma ÁREA — lajota de pedra (sites e trechos calçados),
+       areia batida (ruas, rampas) ou ladrilho (cobertos/túneis) — e a
+       mistura é desfocada para as transições ficarem suaves. A cor base vai
+       na textura do piso; os pesos das áreas vão em outra textura, lida pelo
+       shader para misturar o DETALHE de cada material de perto. */
+    let tex=null,areaTex=null;
+    try{
+      const S=1024,px=S/N;
+      const nz=(x,z,f)=>{let v=0,a=1,t=0;for(let o=0;o<3;o++){v+=a*hash(Math.floor(x*f)+o*31,Math.floor(z*f)+o*17);t+=a;a*=.5;f*=2;}return v/t;}; // ruído em blocos
+      const smoothN=(c,r)=>{const f=.035;const x=c*f,z=r*f,i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,s_=t=>t*t*(3-2*t);
+        const h00=hash(i,j),h10=hash(i+1,j),h01=hash(i,j+1),h11=hash(i+1,j+1);return (h00*(1-s_(u))+h10*s_(u))*(1-s_(v))+(h01*(1-s_(u))+h11*s_(u))*s_(v);};
+      const CGv=REAL.coverGrid;
+      const cvA=document.createElement('canvas');cvA.width=cvA.height=N;const xa=cvA.getContext('2d'),imA=xa.createImageData(N,N),dA=imA.data;
+      for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=r*N+c,i=k*4;
+        let P=0,Sd=0,T=0;
+        if(solid[k]===1){P=.5;Sd=.5;}
+        else{
+          const x=c2x(c),z=r2z(r);
+          const cov=CGv&&CGv[k]>0&&CGv[k]-HT[k]<7;
+          const site=siteAt(x,z);
+          const gx=c>0&&c<N-1?Math.abs(HT[k+1]-HT[k-1]):0,gz=r>0&&r<N-1?Math.abs(HT[k+N]-HT[k-N]):0,slope=Math.max(gx,gz)/(2*CELL);
+          const n=smoothN(c,r);
+          if(cov){T=1;}
+          else if(site){P=.85;Sd=.15;}
+          else if(slope>.35){Sd=1;}
+          else{const pv=IS_MIR?.42:.6; if(n>pv){P=1;}else{Sd=1;}}
+        }
+        dA[i]=P*255;dA[i+1]=Sd*255;dA[i+2]=T*255;dA[i+3]=255;}
+      xa.putImageData(imA,0,0);
+      /* desfoca as áreas (transição ~1.5 m) numa tela grande */
+      const cvW=document.createElement('canvas');cvW.width=cvW.height=512;const xw=cvW.getContext('2d');
+      xw.filter='blur(5px)';xw.imageSmoothingEnabled=true;xw.drawImage(cvA,0,0,512,512);xw.filter='none';
+      areaTex=new THREE.CanvasTexture(cvW);
+      /* COR BASE por área + variação ampla + sombra de canto (AO) */
+      const pal=IS_MIR?{P:[178,160,130],S:[190,160,118],T:[160,122,92]}:{P:[176,152,116],S:[192,158,108],T:[150,128,100]};
+      const cvT=document.createElement('canvas');cvT.width=cvT.height=S;const cxT=cvT.getContext('2d');
+      cxT.imageSmoothingEnabled=true;cxT.drawImage(cvW,0,0,S,S);
+      const imT=cxT.getImageData(0,0,S,S),dd=imT.data;
+      for(let y=0;y<S;y++)for(let x=0;x<S;x++){const i=(y*S+x)*4,wP=dd[i]/255,wS=dd[i+1]/255,wT=dd[i+2]/255,sw=wP+wS+wT||1;
+        const c=x/px,r=y/px,v=.9+.2*nz(c,r,.06)+(Math.random()-.5)*.05;
+        for(let ch=0;ch<3;ch++)dd[i+ch]=Math.max(0,Math.min(255,(pal.P[ch]*wP+pal.S[ch]*wS+pal.T[ch]*wT)/sw*v));
+        dd[i+3]=255;}
+      cxT.putImageData(imT,0,0);
+      // manchas de uso/desgaste
+      for(let k=0;k<260;k++){cxT.fillStyle='rgba(60,46,30,'+(0.02+0.05*Math.random()).toFixed(3)+')';cxT.beginPath();cxT.arc(Math.random()*S,Math.random()*S,6+Math.random()*26,0,7);cxT.fill();}
+      /* OCLUSÃO de canto no pé das paredes (duas escalas, multiplicada) */
       try{
-        const rb=await fetch('radar-'+(IS_MIR?'mirage':'dust2')+'.png?v=143');
-        if(!rb.ok)throw 0;
-        const bmp=await createImageBitmap(await rb.blob());
-        const S=1024,cvT=document.createElement('canvas');cvT.width=S;cvT.height=S;
-        const cxT=cvT.getContext('2d');cxT.drawImage(bmp,0,0,S,S);
-        const imT=cxT.getImageData(0,0,S,S),dd=imT.data;
-        for(let i=0;i<dd.length;i+=4){
-          const L=(dd[i]*.3+dd[i+1]*.59+dd[i+2]*.11)/255;
-          /* RADAR só como VARIAÇÃO DE TOM: as linhas de parede/sombra do
-             minimapa são comprimidas para não virar desenho colado no chão.
-             A base vira material de jogo (areia/pedra), não minimapa. */
-          const tom=.44+.19*Math.pow(L,.55);
-          const nz=(Math.random()-.5)*18; // grão fino: mata o "pintado chapado"
-          /* v172: tons mais QUENTES e saturados (areia/arenito do CS2) */
-          dd[i]=Math.max(0,Math.min(255,(IS_MIR?150:158)*tom+(IS_MIR?108:112)+nz));
-          dd[i+1]=Math.max(0,Math.min(255,(IS_MIR?126:124)*tom+(IS_MIR?86:82)+nz));
-          dd[i+2]=Math.max(0,Math.min(255,(IS_MIR?94:80)*tom+(IS_MIR?58:46)+nz*.8));
-          dd[i+3]=255;
+        const mk=document.createElement('canvas');mk.width=mk.height=S;const mx_=mk.getContext('2d');
+        mx_.fillStyle='#fff';mx_.fillRect(0,0,S,S);
+        for(const [blur,shade] of [[14,'#b9b0a4'],[4,'#8d8274']]){
+          const mm=document.createElement('canvas');mm.width=mm.height=S;const m2=mm.getContext('2d');
+          m2.fillStyle='#fff';m2.fillRect(0,0,S,S);m2.fillStyle=shade;
+          for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(solid[r*N+c]===1||solid[r*N+c]===3)m2.fillRect(c*px,r*px,px,px);
+          mx_.globalCompositeOperation='multiply';mx_.filter='blur('+blur+'px)';mx_.drawImage(mm,0,0);mx_.filter='none';
         }
-        cxT.putImageData(imT,0,0);
-        // manchas de uso/desgaste no chão
-        for(let k=0;k<240;k++){cxT.fillStyle='rgba(44,34,22,'+(0.02+0.06*Math.random()).toFixed(3)+')';cxT.beginPath();cxT.arc(Math.random()*S,Math.random()*S,4+Math.random()*20,0,7);cxT.fill();}
-        for(let k=0;k<90;k++){cxT.fillStyle='rgba(230,216,180,'+(0.02+0.05*Math.random()).toFixed(3)+')';cxT.beginPath();cxT.arc(Math.random()*S,Math.random()*S,3+Math.random()*14,0,7);cxT.fill();}
-        /* TEXTURA do mapa: pedrinhas + grão de areia por cima do desenho do
-           radar — o chão deixa de ser "papel liso" e vira material de jogo */
-        for(let k=0;k<1100;k++){
-          const px=Math.random()*S,py=Math.random()*S,r2=.8+Math.random()*2.4,d=.08+.2*Math.random();
-          cxT.fillStyle='rgba('+(52+Math.random()*44|0)+','+(42+Math.random()*34|0)+','+(28+Math.random()*22|0)+','+d.toFixed(3)+')';
-          cxT.beginPath();cxT.arc(px,py,r2,0,7);cxT.fill();
-          cxT.fillStyle='rgba(255,242,208,'+(d*.5).toFixed(3)+')';
-          cxT.beginPath();cxT.arc(px-r2*.3,py-r2*.3,r2*.45,0,7);cxT.fill();
-        }
-        for(let k=0;k<2400;k++){cxT.fillStyle='rgba('+(Math.random()<.5?'70,56,36':'236,222,186')+','+(0.05+0.1*Math.random()).toFixed(3)+')';cxT.fillRect(Math.random()*S,Math.random()*S,1,1);}
-        /* juntas de LAJOTA discretas (não é grade do minimapa): só em trechos
-           claros/construídos, quebras curtas e apagadas pelo grão */
-        cxT.strokeStyle='rgba(66,51,33,.10)';cxT.lineWidth=1;
-        for(let k=0;k<34;k++){
-          const px=Math.random()*S,py=Math.random()*S,Lx=16+Math.random()*45;
-          cxT.beginPath();cxT.moveTo(px,py);cxT.lineTo(px+Lx,py+(Math.random()-.5)*8);cxT.stroke();
-          cxT.beginPath();cxT.moveTo(px+Lx*.55,py-5);cxT.lineTo(px+Lx*.55,py+6);cxT.stroke();
-        }
-        /* v172: OCLUSÃO de canto pintada no chão — o pé de cada parede e os
-           cantos escurecem (o que dá volume ao mapa visto de cima). Máscara
-           da grade (célula = 4 px) desfocada em duas escalas e MULTIPLICADA. */
-        try{
-          const mk=document.createElement('canvas');mk.width=mk.height=S;const mx_=mk.getContext('2d');
-          mx_.fillStyle='#fff';mx_.fillRect(0,0,S,S);
-          const px=S/N;
-          for(const [blur,shade] of [[14,'#b9b0a4'],[4,'#8d8274']]){
-            const mm=document.createElement('canvas');mm.width=mm.height=S;const m2=mm.getContext('2d');
-            m2.fillStyle='#fff';m2.fillRect(0,0,S,S);m2.fillStyle=shade;
-            for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(solid[r*N+c]===1||solid[r*N+c]===3)m2.fillRect(c*px,r*px,px,px);
-            mx_.globalCompositeOperation='multiply';mx_.filter='blur('+blur+'px)';mx_.drawImage(mm,0,0);mx_.filter='none';
-          }
-          cxT.globalCompositeOperation='multiply';cxT.drawImage(mk,0,0);cxT.globalCompositeOperation='source-over';
-        }catch(e){}
-        tex=new THREE.CanvasTexture(cvT);
-        tex.anisotropy=8;
-      }catch(e){await new Promise(r2=>setTimeout(r2,400));}
-    }
+        cxT.globalCompositeOperation='multiply';cxT.drawImage(mk,0,0);cxT.globalCompositeOperation='source-over';
+      }catch(e){}
+      tex=new THREE.CanvasTexture(cvT);tex.anisotropy=8;
+    }catch(e){tex=null;areaTex=null;}
     /* PISO LOCAL DE RESERVA: fecha os vãos onde a malha real não tem face de
        piso (pegada de parede, piso sob laje escondida), na ALTURA do terreno
        local — nada de plano lá embaixo desenhando uma segunda imagem torta. */
@@ -5963,36 +5960,50 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        ~1.2 m com rejunte e variação por pedra, numa segunda escala maior que
        quebra a repetição. O radar (1 px = 15 cm) dá só a cor de cada área;
        o detalhe dá o material de perto, como o chão do jogo. */
-    const detTex=(()=>{
-      const S=512,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
-      let sd=777;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
-      x.fillStyle='rgb(128,128,128)';x.fillRect(0,0,S,S);
-      /* pedras irregulares: linhas de altura variável, larguras variáveis */
-      let y=0;
-      while(y<S){const h=48+rn()*40|0,hh=Math.min(h,S-y);let xx=-(rn()*60|0);
-        while(xx<S){const w=56+rn()*70|0,v=(rn()-.5)*34;
-          x.fillStyle='rgb('+(128+v|0)+','+(128+v*.95|0)+','+(128+v*.85|0)+')';
-          x.fillRect(xx+2,y+2,w-4,hh-4);
-          x.fillStyle='rgba(0,0,0,.10)';x.fillRect(xx+2,y+hh-6,w-4,4);       // borda gasta embaixo
-          x.fillStyle='rgba(255,255,255,.07)';x.fillRect(xx+2,y+2,w-4,3);
-          xx+=w;}
+    /* v180: DETALHE por material, em coordenada de mundo, média ~cinza 50%
+       (multiplica a cor base sem mudar o brilho médio):
+       P = lajotas irregulares, S = areia batida com seixos, T = ladrilho */
+    const mkDet=(fn)=>{const S=512,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+      x.fillStyle='rgb(128,128,128)';x.fillRect(0,0,S,S);let sd=fn.length*977+13;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+      fn(x,S,rn);const im=x.getImageData(0,0,S,S),d=im.data;for(let i=0;i<d.length;i+=4){const n=(rn()-.5)*18;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}x.putImageData(im,0,0);
+      const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;};
+    const detP=mkDet((x,S,rn)=>{let y=0;x.fillStyle='rgb(100,94,86)';x.fillRect(0,0,S,S);
+      while(y<S){const h=56+rn()*48|0,hh=Math.min(h,S-y);let xx=-(rn()*60|0);
+        while(xx<S){const w=64+rn()*80|0,v=(rn()-.5)*30;
+          x.fillStyle='rgb('+(136+v|0)+','+(135+v|0)+','+(132+v|0)+')';x.fillRect(xx+3,y+3,w-6,hh-6);
+          x.fillStyle='rgba(0,0,0,.10)';x.fillRect(xx+3,y+hh-7,w-6,4);x.fillStyle='rgba(255,255,255,.06)';x.fillRect(xx+3,y+3,w-6,3);xx+=w;}
         y+=h;}
-      /* rejunte com areia */
-      const im=x.getImageData(0,0,S,S),d=im.data;
-      for(let i=0;i<d.length;i+=4){const n=(rn()-.5)*22;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}
-      x.putImageData(im,0,0);
-      for(let k=0;k<160;k++){x.fillStyle='rgba(60,50,36,'+(.05+rn()*.12).toFixed(3)+')';x.beginPath();x.arc(rn()*S,rn()*S,2+rn()*9,0,7);x.fill();}
-      for(let k=0;k<60;k++){x.strokeStyle='rgba(40,32,22,'+(.10+rn()*.18).toFixed(3)+')';x.lineWidth=1;x.beginPath();let a=rn()*S,b=rn()*S;x.moveTo(a,b);for(let g=0;g<3;g++){a+=(rn()-.5)*26;b+=(rn()-.5)*26;x.lineTo(a,b);}x.stroke();}
-      const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
+      x.fillStyle='rgba(70,60,45,.5)';for(let k=0;k<30;k++){x.beginPath();x.arc(rn()*S,rn()*S,1+rn()*2,0,7);x.fill();}
+      for(let k=0;k<40;k++){x.strokeStyle='rgba(40,32,22,'+(.10+rn()*.15).toFixed(3)+')';x.lineWidth=1;x.beginPath();let a=rn()*S,b=rn()*S;x.moveTo(a,b);for(let g=0;g<3;g++){a+=(rn()-.5)*26;b+=(rn()-.5)*26;x.lineTo(a,b);}x.stroke();}});
+    const detS=mkDet((x,S,rn)=>{
+      for(let k=0;k<70;k++){x.fillStyle='rgba('+(rn()<.5?'92,84,72':'172,164,150')+','+(.18+rn()*.2).toFixed(3)+')';x.beginPath();x.ellipse(rn()*S,rn()*S,20+rn()*70,6+rn()*20,.3+rn()*.4,0,7);x.fill();} // ondulações do vento
+      for(let k=0;k<260;k++){const r=2+rn()*5,px=rn()*S,py=rn()*S;x.fillStyle='rgba('+(70+rn()*40|0)+','+(64+rn()*36|0)+','+(56+rn()*30|0)+','+(.45+rn()*.3).toFixed(3)+')';x.beginPath();x.ellipse(px,py,r,r*.75,rn()*3,0,7);x.fill();
+        x.fillStyle='rgba(225,216,200,.35)';x.beginPath();x.arc(px-r*.3,py-r*.3,r*.45,0,7);x.fill();}});
+    const detT=mkDet((x,S,rn)=>{const n=8,b=S/n;
+      for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=(rn()-.5)*26;x.fillStyle='rgb('+(134+v|0)+','+(130+v|0)+','+(126+v|0)+')';x.fillRect(i*b+3,j*b+3,b-6,b-6);
+        if(rn()<.12){x.fillStyle='rgba(40,30,20,.25)';x.beginPath();x.moveTo(i*b+3+rn()*b,j*b+3);x.lineTo(i*b+3+rn()*b,j*b+b-3);x.lineTo(i*b+3+rn()*b*.5,j*b+b-3);x.fill();}}
+      x.fillStyle='rgba(60,50,40,.55)';for(let i=0;i<=n;i++){x.fillRect(i*b-2,0,4,S);x.fillRect(0,i*b-2,S,4);}});
+    const detN=mkDet((x,S,rn)=>{for(let k=0;k<120;k++){x.fillStyle='rgba('+(rn()<.5?'90,90,90':'170,170,170')+','+(.15+rn()*.2).toFixed(3)+')';x.beginPath();x.arc(rn()*S,rn()*S,20+rn()*70,0,7);x.fill();}});
     function floorDetail(mat){
       mat.onBeforeCompile=(sh)=>{
-        sh.uniforms.uDet={value:detTex};
+        sh.uniforms.uDP={value:detP};sh.uniforms.uDS={value:detS};sh.uniforms.uDT={value:detT};sh.uniforms.uDN={value:detN};sh.uniforms.uAr={value:areaTex};
         sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPd;')
           .replace('#include <begin_vertex>','#include <begin_vertex>\nvWPd=(modelMatrix*vec4(transformed,1.0)).xyz;');
-        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPd;\nuniform sampler2D uDet;')
-          .replace('#include <map_fragment>','#include <map_fragment>\n{vec3 d1=texture2D(uDet,vWPd.xz*0.17).rgb;vec3 d2=texture2D(uDet,vWPd.zx*0.043+0.31).rgb;diffuseColor.rgb*=mix(vec3(1.0),d1*2.0,0.40)*mix(vec3(1.0),d2*2.0,0.28);}');
+        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPd;\nuniform sampler2D uDP;uniform sampler2D uDS;uniform sampler2D uDT;uniform sampler2D uDN;uniform sampler2D uAr;')
+          .replace('#include <map_fragment>',`#include <map_fragment>
+{ vec2 w=vWPd.xz;
+  vec2 au=vec2((w.x+76.8)/153.6,(76.8-w.y)/153.6);
+  vec3 a=texture2D(uAr,au).rgb;a/=max(a.r+a.g+a.b,0.001);
+  float m=smoothstep(0.47,0.53,texture2D(uDN,w*0.011).r);                       // máscara ampla: troca entre duas escalas/ângulos
+  mat2 R=mat2(0.8,-0.6,0.6,0.8);
+  vec3 p=mix(texture2D(uDP,w*0.16).rgb,texture2D(uDP,R*w*0.11+0.37).rgb,m);
+  vec3 s=mix(texture2D(uDS,w*0.21).rgb,texture2D(uDS,R*w*0.13+0.71).rgb,m);
+  vec3 t=texture2D(uDT,w*0.30).rgb;
+  vec3 d=p*a.r+s*a.g+t*a.b;
+  diffuseColor.rgb*=mix(vec3(1.0),d*2.0,0.85)*(0.85+0.3*texture2D(uDN,w*0.031+0.5).r);
+}`);
       };
-      mat.customProgramCacheKey=()=>'floorDet';mat.needsUpdate=true;
+      mat.customProgramCacheKey=()=>'floorDet2';mat.needsUpdate=true;
     }
     floorDetail(mF.material);
     const mW=new THREE.Mesh(gW,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip,map:wallTex,transparent:true}));
