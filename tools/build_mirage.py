@@ -18,6 +18,7 @@ from shapely.ops import unary_union
 from shapely import STRtree
 
 NAV, GRID, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+GEO = sys.argv[4] if len(sys.argv) > 4 else None   # geo-mirage.bin: altura REAL das paredes
 N, CELL, HALF = 256, 0.6, 76.8
 ROOF = 1.8      # telhado acima do nível de rua mais alto que o prédio toca
 BAND = 7.0      # profundidade do quarteirão na borda externa do mapa (m)
@@ -38,6 +39,32 @@ def cell(x, z):
     c, r = int((x + HALF) / CELL), int((z + HALF) / CELL)
     return min(N - 1, max(0, r)), min(N - 1, max(0, c))
 
+
+# ---- topo real da geometria por célula (malha oficial)
+TOP = None
+if GEO:
+    import zlib, struct
+    b = open(GEO, 'rb').read()
+    nV, nF = struct.unpack('<II', b[4:12]); x0, x1, y0, y1, z0, z1 = struct.unpack('<6d', b[12:60])
+    raw = zlib.decompress(b[60:], -15)
+    qv = np.frombuffer(raw, dtype='<u2', count=nV * 3).reshape(-1, 3).astype(np.float64)
+    fo = -(-nV * 6 // 4) * 4
+    F = np.frombuffer(raw, dtype='<u4', offset=fo, count=nF * 3).reshape(-1, 3)
+    wx = x0 + qv[:, 0] * (x1 - x0) / 65535; wy = y0 + qv[:, 1] * (y1 - y0) / 65535; wz = z0 + qv[:, 2] * (z1 - z0) / 65535
+    P = np.stack([(wx + 3230) / 5120 * 153.6 - 76.8, .03 * wz + 10.5829, (1713 - wy) / 5120 * 153.6 - 76.8], 1)
+    TOP = np.full((N, N), -9.0)
+    for f in F:
+        A, B, C = P[f[0]], P[f[1]], P[f[2]]
+        L = max(np.linalg.norm(B - A), np.linalg.norm(C - A), np.linalg.norm(C - B))
+        n = max(1, min(400, int(np.ceil(L / .25))))
+        u, v = np.meshgrid(np.arange(n + 1) / n, np.arange(n + 1) / n)
+        m = (u + v) <= 1.0
+        u, v = u[m], v[m]
+        Q = A + np.outer(u, B - A) + np.outer(v, C - A)
+        cc = ((Q[:, 0] + HALF) / CELL).astype(int); rr = ((Q[:, 2] + HALF) / CELL).astype(int)
+        k = (cc >= 0) & (cc < N) & (rr >= 0) & (rr < N)
+        np.maximum.at(TOP, (rr[k], cc[k]), Q[k, 1])
+    print("topo real pronto")
 
 places = sorted({a["p"] for a in nav if a["p"]})
 pidx = {p: i + 1 for i, p in enumerate(places)}
@@ -121,7 +148,7 @@ for p in rest:
     box_like = typ and sum(t in (2, 3, 4) for t in typ) >= 0.12 * len(typ)
     free_hole = typ and sum(t == 0 for t in typ) >= 0.9 * len(typ)
     if p.area < 40 and box_like:
-        hs = sorted(HT[r, c] for r, c in cs if SOL[r, c] in (2, 3, 4))
+        hs = sorted((TOP[r, c] if TOP is not None and TOP[r, c] > -9 else HT[r, c]) for r, c in cs if SOL[r, c] in (2, 3, 4))
         t = max(set(typ), key=typ.count)
         ts = [t for t in typ if t in (2, 3, 4)]
         objs.append((p, hs[len(hs) // 2] if hs else None, int(max(set(ts), key=ts.count))))
@@ -210,8 +237,43 @@ def add_roof(poly, y, tint):
                 wi.extend([o, o + 1, o + 2, o, o + 2, o + 3])
 
 
+# baixo (mureta/caixa, dá pra atirar por cima) x alto: pela altura REAL de cada célula
+LOWU = None
+if TOP is not None:
+    rel = TOP - HT
+    cells = [box((c * CELL - HALF), (r * CELL - HALF), ((c + 1) * CELL - HALF), ((r + 1) * CELL - HALF))
+             for r in range(N) for c in range(N) if SOL[r, c] != 0 and -9 < TOP[r, c] and rel[r, c] < 1.6]
+    LOWU = unary_union(cells).buffer(0.05).buffer(-0.05).simplify(0.08) if cells else None
+
+
+def rel_stats(part, h):
+    minx, minz, maxx, maxz = part.bounds
+    vs = []
+    for r in range(cell(0, minz)[0], cell(0, maxz)[0] + 1):
+        for c in range(cell(minx, 0)[1], cell(maxx, 0)[1] + 1):
+            x, z = (c + .5) * CELL - HALF, (r + .5) * CELL - HALF
+            if TOP[r, c] > -9 and part.contains(Point(x, z)):
+                vs.append(TOP[r, c] - h)
+    return np.array(vs)
+
+
+nlow = 0
 for poly, h in merged:
-    add_roof(poly, h + ROOF, round(float(0.9 + 0.15 * rng.random()), 3))
+    tint = round(float(0.9 + 0.15 * rng.random()), 3)
+    if LOWU is None:
+        add_roof(poly, h + ROOF, tint)
+        continue
+    for part, low in ((poly.intersection(LOWU), True), (poly.difference(LOWU), False)):
+        if part.is_empty or part.area < 0.15:
+            continue
+        vs = rel_stats(part, h)
+        if low:
+            y = h + (float(np.clip(np.percentile(vs, 70), 0.35, 1.5)) if len(vs) else 1.0)
+            nlow += 1
+        else:
+            y = h + (float(np.clip(np.percentile(vs, 50), 1.8, 2.8)) if len(vs) else ROOF)
+        add_roof(part, y, tint)
+print("partes baixas", nlow)
 
 # buracos livres: tampa com chão plano na altura da grade
 for poly in holes:
@@ -226,13 +288,17 @@ for poly in holes:
 
 op, oi, ot = [], [], []
 for poly, top, t in objs:
-    poly = orient(poly.buffer(0), -1.0)
+    poly = poly.buffer(0).simplify(0.12)
+    if poly.geom_type != 'Polygon' or poly.area / poly.convex_hull.area > 0.75:
+        poly = poly.convex_hull   # caixa: casca convexa (sem buraco de triangulação)
+    poly = orient(poly, -1.0)
     if top is None:
         top = street_h(poly.centroid.x, poly.centroid.y, 3) + 1.2
     rings = [list(poly.exterior.coords)[:-1]]
     flat = np.array(rings[0], dtype=np.float32)
     tri = ec.triangulate_float32(flat, np.array([len(flat)], dtype=np.uint32))
     lo = street_h(poly.centroid.x, poly.centroid.y, 3, min) - 0.3
+    top = float(min(max(top, lo + 0.8), lo + 3.3))   # caixa/pilar: altura real, limitada
     base = len(op) // 3
     for x, z in flat:
         op.extend([round(float(x), 3), round(top, 3), round(float(z), 3)])
