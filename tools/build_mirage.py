@@ -78,27 +78,23 @@ for a in nav:
         poly = poly.buffer(0)
     if poly.is_empty:
         continue
-    areas.append({"pts": pts, "poly": poly, "y": sum(p[1] for p in pts) / len(pts), "pl": pidx.get(a["p"], 0)})
+    areas.append({"id": a.get("id"), "pts": pts, "poly": poly, "y": sum(p[1] for p in pts) / len(pts), "pl": pidx.get(a["p"], 0)})
 
-# ---- dois andares: fica o nível que a grade da simulação usa (bots andam nele)
+# ---- só áreas alcançáveis a pé (lista do gerador da grade); topo de caixa só de pulo sai
+REACH = sys.argv[5] if len(sys.argv) > 5 else None
+if REACH:
+    ok_ids = set(json.load(open(REACH)))
+    n0 = len(areas); areas = [a for a in areas if a["id"] in ok_ids]
+    print("áreas", len(areas), "fora (só de pulo)", n0 - len(areas))
+# ---- andar de cima: área com outra área bem embaixo (Varanda, Sala da Escada) — desenhada translúcida
 tree = STRtree([a["poly"] for a in areas])
-keep = [True] * len(areas)
 for i, a in enumerate(areas):
     cen = a["poly"].representative_point()
-    others = [j for j in tree.query(cen) if j != i and areas[j]["poly"].contains(cen) and abs(areas[j]["y"] - a["y"]) > 2.5]
-    if not others:
-        continue
-    r, c = cell(cen.x, cen.y)
-    gh = HT[r, c] if SOL[r, c] != 1 else None
-    if gh is None:
-        continue
-    if abs(a["y"] - gh) > min(abs(areas[j]["y"] - gh) for j in others):
-        keep[i] = False
-areas = [a for a, k in zip(areas, keep) if k]
-print("áreas", len(areas), "descartadas (andar sem bot)", keep.count(False))
+    a["up"] = any(j != i and areas[j]["poly"].contains(cen) and a["y"] - areas[j]["y"] > 2.5 for j in tree.query(cen))
+print("áreas de andar de cima", sum(a["up"] for a in areas))
 
 # ---- chão: triangula cada área com a altura real de cada canto
-fp, fi, fc = [], [], []
+fp, fi, fc, fu = [], [], [], []
 for a in areas:
     base = len(fp) // 3
     for x, y, z in a["pts"]:
@@ -106,7 +102,7 @@ for a in areas:
         fc.append(a["pl"])
     flat = np.array([[p[0], p[2]] for p in a["pts"]], dtype=np.float32)
     tri = ec.triangulate_float32(flat, np.array([len(flat)], dtype=np.uint32))
-    fi += [int(t) + base for t in tri]
+    (fu if a.get("up") else fi).extend(int(t) + base for t in tri)
 
 # pontos de altura (cantos) para consultar a rua mais próxima
 CP = np.array([[p[0], p[2], p[1]] for a in areas for p in a["pts"]])
@@ -317,7 +313,7 @@ def r3(v):
     return [round(float(x), 3) for x in v]
 
 
-json.dump({"places": places, "floor": {"p": fp, "i": fi, "pl": fc},
+json.dump({"places": places, "floor": {"p": fp, "i": fi, "iu": fu, "pl": fc},
            "roof": {"p": r3(rp), "i": ri, "c": rc}, "wall": {"p": r3(wp), "i": wi, "c": wc},
            "obj": {"p": r3(op), "i": oi, "t": ot}}, open(OUT, "w"), separators=(",", ":"))
 print("chão tris", len(fi) // 3, "| prédios", len(merged), "telhado tris", len(ri) // 3, "| paredes", len(wi) // 6, "| objetos", len(objs), "| buracos", len(holes))
