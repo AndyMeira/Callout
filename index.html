@@ -6193,6 +6193,58 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       REAL.decorN=Object.fromEntries(Object.entries(spots).map(([k,v])=>[k,v.length]));
       return G2;
     };
+    /* v178: CAIXAS DA GRADE — madeira (2), container (3) e mureta (4) com a
+       altura que a simulação usa (rua + 2.0 / 3.4 / 1.4; caixa alta da grade
+       fica na própria altura). Retângulos gulosos por tipo e topo: caixa
+       inteira, reta, com textura alinhada ao bloco de 1.2 u da grade. */
+    const gridBoxes=()=>{
+      const G3=new THREE.Group(),HB={2:2.0,3:IS_MIR?2.4:3.4,4:1.4};
+      /* altura ÚNICA por grupo conectado do mesmo tipo (sem "torres"): rua
+         mais baixa do grupo + altura do tipo; se a maioria das células do
+         grupo guarda um topo alto (caixa onde se sobe), usa a mediana dele */
+      const CMP=new Int32Array(N*N).fill(-1),cTop=[],cLedge=[];
+      for(let k0=0;k0<N*N;k0++){const v=solid[k0];if((v!==2&&v!==3&&v!==4)||CMP[k0]>=0)continue;
+        const id=cTop.length,st=[k0],cells=[];CMP[k0]=id;
+        while(st.length){const k=st.pop();cells.push(k);const cc=k%N;
+          for(const q of [cc>0?k-1:-1,cc<N-1?k+1:-1,k-N,k+N])if(q>=0&&q<N*N&&CMP[q]<0&&solid[q]===v){CMP[q]=id;st.push(q);}}
+        let lo=1e9,up=-1e9;const hi=[];for(const k of cells){lo=Math.min(lo,STH[k]);if(HT[k]-STH[k]>1.0)hi.push(HT[k]);
+          const cc=k%N;for(const q of [k-1,k+1,k-N,k+N])if(q>=0&&q<N*N&&solid[q]===0)up=Math.max(up,HT[q]);}
+        hi.sort((a,b)=>a-b);
+        let t=hi.length>cells.length*.5?Math.max(hi[hi.length>>1]+.05,lo+.8):lo+HB[v]; // +5 cm: topo acima do piso da malha (senão some)
+        /* grupo na BORDA de um desnível (rua alta de um lado, baixa do outro):
+           a caixa sobe acima do nível de cima, senão fica enterrada sob ele */
+        const ledge=up-lo>2.0;
+        if(ledge)t=Math.max(up+.8,lo+.8); // parapeito: 80 cm acima do nível de cima
+        cTop.push(t);cLedge.push(ledge);}
+      const topOf=k=>cTop[CMP[k]];
+      const used=new Uint8Array(N*N),Q=k=>Math.round(topOf(k)*4);
+      const byType={2:{p:[],u:[],c:[],i:[]},3:{p:[],u:[],c:[],i:[]},4:{p:[],u:[],c:[],i:[]},5:{p:[],u:[],c:[],i:[]}}; // 5 = parapeito de borda
+      const face=(B,pts,uvs,f)=>{const b=B.p.length/3;for(const P of pts)B.p.push(P[0],P[1],P[2]);for(const U of uvs)B.u.push(U[0],U[1]);for(let j=0;j<4;j++)B.c.push(f,f,f);B.i.push(b,b+1,b+2,b,b+2,b+3);};
+      for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=r*N+c,v=solid[k];
+        if((v!==2&&v!==3&&v!==4)||used[k]||inCar(c,r))continue;
+        const q0=Q(k);let w=1;while(c+w<N&&!used[k+w]&&solid[k+w]===v&&Q(k+w)===q0&&!inCar(c+w,r))w++;
+        let h=1;grow:for(;r+h<N;h++){for(let j=0;j<w;j++){const q=(r+h)*N+c+j;if(used[q]||solid[q]!==v||Q(q)!==q0||inCar(c+j,r+h))break grow;}}
+        let lo=1e9;for(let a=0;a<h;a++)for(let j=0;j<w;j++){const q=(r+a)*N+c+j;used[q]=1;lo=Math.min(lo,STH[q]);}
+        const vv=cLedge[CMP[k]]?5:v,x0=c*CELL-HALF,x1=x0+w*CELL,z0=r*CELL-HALF,z1=z0+h*CELL,y1=q0/4,y0=lo-.05,B=byType[vv];
+        const T=vv===5?4.0:v===4?2.0:(v===3&&IS_MIR?4.0:1.2),TV=vv===5?2.0:v===4?1.0:(v===3?(IS_MIR?2.0:3.4):2.0); // tile: 1 caixa por bloco de 1.2 u
+        const ux=x=>(x+HALF)/T,uz=z=>(z+HALF)/T,uy=y=>(y-y0)/TV;
+        face(B,[[x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0]],[[ux(x0),uz(z0)],[ux(x0),uz(z1)],[ux(x1),uz(z1)],[ux(x1),uz(z0)]],1.0);
+        face(B,[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],[[ux(x0),0],[ux(x1),0],[ux(x1),uy(y1)],[ux(x0),uy(y1)]],.86);
+        face(B,[[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],[[ux(x1),0],[ux(x0),0],[ux(x0),uy(y1)],[ux(x1),uy(y1)]],.86);
+        face(B,[[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],[[uz(z1),0],[uz(z0),0],[uz(z0),uy(y1)],[uz(z1),uy(y1)]],.8);
+        face(B,[[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],[[uz(z0),0],[uz(z1),0],[uz(z1),uy(y1)],[uz(z0),uy(y1)]],.8);
+      }
+      const mats={2:new THREE.MeshStandardMaterial({map:texWood,vertexColors:true,roughness:.85,metalness:0}),
+        3:IS_MIR?new THREE.MeshStandardMaterial({map:wallTex,vertexColors:true,roughness:.95,metalness:0}) // Mirage: bloco de pedra, não container
+                :new THREE.MeshStandardMaterial({map:texMetal,vertexColors:true,roughness:.6,metalness:.3}),
+        4:new THREE.MeshStandardMaterial({map:texStone,vertexColors:true,roughness:.95,metalness:0}),
+        5:new THREE.MeshStandardMaterial({map:wallTex,vertexColors:true,roughness:.95,metalness:0})};
+      for(const v of [2,3,4,5]){const B=byType[v];if(!B.i.length)continue;
+        const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(B.p,3));gg.setAttribute('uv',new THREE.Float32BufferAttribute(B.u,2));
+        gg.setAttribute('color',new THREE.Float32BufferAttribute(B.c,3));gg.setIndex(B.i);gg.computeVertexNormals();
+        const me=new THREE.Mesh(gg,mats[v]);me.castShadow=true;me.receiveShadow=true;G3.add(me);}
+      return G3;
+    };
     const mkCaps=()=>{
       const vp=[],vc=[],vu=[],vi=[];
       /* miolo de quarteirão = parede que NÃO se liga à borda da grade por
@@ -6223,11 +6275,15 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
           if(solid[q]===1&&Math.abs(H2[q]-H2[k])<1.0){sm+=H2[q];n++;}}
         return (n?sm/n:H2[k])+.38;};
       const ch=new Float32Array(N*N*4); // alturas dos 4 cantos por célula: 00,10,11,01
-      const wallQ=(xa,za,ya0,ya1,xb,zb,yb0,yb1,f)=>{const base=vp.length/3;
-        vp.push(xa,ya0,za,xb,yb0,zb,xb,yb1,zb,xa,ya1,za);
-        const L=Math.hypot(xb-xa,zb-za);vu.push(0,ya0*.5,L*.25,yb0*.5,L*.25,yb1*.5,0,ya1*.5);
-        for(let j=0;j<4;j++)vc.push(f*.78,f*.78*.985,f*.78*.955);
-        vi.push(base,base+1,base+2,base,base+2,base+3);};
+      /* v178: LATERAIS em geometria própria, com o arenito das paredes
+         (antes iam no material do telhado). u contínuo em coordenada de mundo. */
+      const svp=[],svu=[],svc=[],svi=[];
+      const wallQ=(xa,za,ya0,ya1,xb,zb,yb0,yb1,f)=>{const base=svp.length/3;
+        svp.push(xa,ya0,za,xb,yb0,zb,xb,yb1,zb,xa,ya1,za);
+        const ua=(xa+za)*.25,ub=(xb+zb)*.25;svu.push(ua,ya0*.5,ub,yb0*.5,ub,yb1*.5,ua,ya1*.5);
+        /* pé da parede escuro (sombra de contato), topo claro */
+        svc.push(f*.62,f*.62*.985,f*.62*.955, f*.62,f*.62*.985,f*.62*.955, f,f*.985,f*.955, f,f*.985,f*.955);
+        svi.push(base,base+1,base+2,base,base+2,base+3);};
       for(let r=0;r<N;r++)for(let c=0;c<N;c++){
         const k=r*N+c;if(!isCap(k))continue;const dd=DIST[k];
         const x0=c*CELL-HALF,z0=r*CELL-HALF,x1=x0+CELL,z1=z0+CELL,base=vp.length/3;
@@ -6276,11 +6332,35 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         if(r+1<N&&isCap(k+N)){const a0=ch[k*4+3],a1=ch[k*4+2],b0=ch[(k+N)*4],b1=ch[(k+N)*4+1];
           if(Math.abs(a0-b0)>.05||Math.abs(a1-b1)>.05)wallQ(x0,z1,Math.min(a0,b0),Math.max(a0,b0),x1,z1,Math.min(a1,b1),Math.max(a1,b1),.95);}
       }
+      /* v178: MAQUETE DA GRADE — lateral de cada muro até a rua, onde o
+         telhado encontra célula livre: o que se vê é exatamente o que
+         bloqueia o bot (substitui o rodapé recortado da malha de colisão) */
+      const stH=q=>solid[q]===0?HT[q]:STH[q];
+      for(let r=1;r<N-1;r++)for(let c=1;c<N-1;c++){const k=r*N+c;if(!isCap(k))continue;
+        const x0=c*CELL-HALF,z0=r*CELL-HALF,x1=x0+CELL,z1=z0+CELL,h=ch.subarray(k*4,k*4+4);
+        // [vizinho, ponta A (x,z,canto), ponta B]
+        for(const [q,xa,za,ia,xb,zb,ib] of [[k-N,x0,z0,0,x1,z0,1],[k+1,x1,z0,1,x1,z1,2],[k+N,x1,z1,2,x0,z1,3],[k-1,x0,z1,3,x0,z0,0]]){
+          if(isCap(q)||solid[q]===1)continue;
+          const g0=stH(q)-.05;if(h[ia]-g0<.05&&h[ib]-g0<.05)continue;
+          wallQ(xa,za,Math.min(g0,h[ia]),h[ia],xb,zb,Math.min(g0,h[ib]),h[ib],1.0);
+        }}
+      /* DESNÍVEL de chão entre células livres (borda de plataforma, Pit,
+         degrau alto): lateral de arenito do nível baixo ao alto */
+      for(let r=1;r<N-1;r++)for(let c=1;c<N-1;c++){const k=r*N+c;if(solid[k]===1)continue;
+        for(const [q,xa,za,xb,zb] of [[k+1,c2x(c)+CELL/2,r2z(r)-CELL/2,c2x(c)+CELL/2,r2z(r)+CELL/2],[k+N,c2x(c)-CELL/2,r2z(r)+CELL/2,c2x(c)+CELL/2,r2z(r)+CELL/2]]){
+          if(solid[q]===1)continue;const ha=stH(k),hb=stH(q);if(Math.abs(ha-hb)<1.0)continue;
+          const lo=Math.min(ha,hb)-.05,hi=Math.max(ha,hb);wallQ(xa,za,lo,hi,xb,zb,lo,hi,.92);
+        }}
       const g=new THREE.BufferGeometry();
       g.setAttribute('position',new THREE.Float32BufferAttribute(vp,3));
       g.setAttribute('uv',new THREE.Float32BufferAttribute(vu,2));
       g.setAttribute('color',new THREE.Float32BufferAttribute(vc,3));
       g.setIndex(vi);g.computeVertexNormals();
+      const gs=new THREE.BufferGeometry();
+      gs.setAttribute('position',new THREE.Float32BufferAttribute(svp,3));
+      gs.setAttribute('uv',new THREE.Float32BufferAttribute(svu,2));
+      gs.setAttribute('color',new THREE.Float32BufferAttribute(svc,3));
+      gs.setIndex(svi);gs.computeVertexNormals();
       const mm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:roofTex,roughness:.95,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
       mm.receiveShadow=true;mm.castShadow=false;
       /* v177: MARCOS nos TELHADOS — com as paredes fora, o que a câmera vê é
@@ -6288,7 +6368,10 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
          d'água, chaminés, ar-condicionado, tapetes estendidos e palmeiras.
          Posição determinística (hash), só no miolo do telhado (longe da rua:
          nada pendura sobre onde os bots andam). Puramente visual. */
+      const ms=new THREE.Mesh(gs,new THREE.MeshStandardMaterial({vertexColors:true,map:wallTex,roughness:.96,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
+      ms.receiveShadow=true;ms.castShadow=false;mm.add(ms);
       try{mm.add(roofDecor(isCap,H2));}catch(e){}
+      try{mm.add(gridBoxes());}catch(e){console.warn('caixas',e);}
       return mm;
     };
     const mCap=mkCaps();
@@ -6308,6 +6391,10 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     REAL.ground.material.color.setHex(IS_MIR?0x8c7b5e:0x8f7a58); // v172: deserto em volta do mapa (some na névoa do horizonte)
     REAL.mesh=m;
     for(const q of [mW,mC,mOut,mU,mS])q.visible=false;
+    /* v178: caixas, laterais, rodapé e contenção vêm da GRADE (maquete);
+       os grupos da malha de colisão ficam fora (eram a fonte das lâminas,
+       caixas tortas/ocas e madeira no chão) */
+    for(const q of [mEW,mEM,mES,mSW2,mSW3,mSW4,mLow,mR])q.visible=false;
     REAL.applyWallsVisual=()=>{}; // compat: a visão limpa é a única
   }catch(e){try{console.warn('geo: falhou',e&&e.message||e);}catch(_){}}
 })();
