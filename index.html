@@ -1052,6 +1052,8 @@ function hAtUpper(x,z){
 }
 /* v187: piso REAL (malha oficial, 30 cm) perto da altura da grade — olho e
    corpo na altura certa em escada, varanda, caixa; a grade 2D errava até 1,5 m */
+/* v191: Mirage no visual da Dust2 (malha real + tampas da grade); blocos v186–v190 só com ?mircity */
+const MIR_CITY=/mircity/.test(location.search);
 /* resolução da visão 3D (voxel) no plano: VXN×VXN células de VXC m */
 const VXN=+(new URLSearchParams(location.search).get('vxn')||512),VXC=153.6/VXN;const VXS=Math.min(.2,VXC*.6);
 /* altura: VXL níveis de -3 m a 16,2 m (VXW palavras de 32 bits por coluna) */
@@ -5790,7 +5792,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
            chão ao topo = rampa de colisão invisível no jogo → escondida */
         else if(dk<=K_SHELL&&pertoCaixa&&yMaxF-stMin<.45)iF.push(a,b,c);
         else if(dk<=K_SHELL&&pertoCaixa)iW.push(a,b,c);
-        else if(rua&&dk<=K_SHELL)iF.push(a,b,c);
+        else if(rua&&dk<=K_SHELL&&!(IS_MIR&&!MIR_CITY&&dk>=1))iF.push(a,b,c); // v191 Mirage: rampa/escada dentro do quarteirão furava a tampa baixa
         else if(dk>K_SHELL)iO.push(a,b,c);
         else if(flutua){
           const vy=[ay,pos[b*3+1],pos[c*3+1]];
@@ -6139,7 +6141,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         const px=(c+.5)*step-76.8,pz=(r+.5)*step-76.8;
         /* usa DIST do loader (parede = 1, área andável = 0): até 2 células
            de uma parede/área real. Exterior puro (DIST alto) fica de fora. */
-        if(DIST[Math.max(0,Math.min(N-1,Math.floor((pz+HALF)/CELL)))*N+Math.max(0,Math.min(N-1,Math.floor((px+HALF)/CELL)))]>2)continue;
+        if(DIST[Math.max(0,Math.min(N-1,Math.floor((pz+HALF)/CELL)))*N+Math.max(0,Math.min(N-1,Math.floor((px+HALF)/CELL)))]>(IS_MIR&&!MIR_CITY?0:2))continue; // v191 Mirage: só onde se anda (dentro do quarteirão virava placa inclinada)
         const x0=c*step-76.8,x1=(c+1)*step-76.8,z0=r*step-76.8,z1=(r+1)*step-76.8;
         const pts=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],base=vp.length/3;
         const hc=hAtGround(px,pz); // v185: célula plana na própria altura (canto interpolado virava rampa na beira do penhasco)
@@ -6425,6 +6427,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        fica na própria altura). Retângulos gulosos por tipo e topo: caixa
        inteira, reta, com textura alinhada ao bloco de 1.2 u da grade. */
     const gridBoxes=()=>{
+      const skipFree=IS_MIR&&!MIR_CITY; // v191: caixa solta no meio da rua vem lisa do contorno oficial (mirage-city obj)
       const G3=new THREE.Group(),HB={2:2.0,3:IS_MIR?2.4:3.4,4:1.4};
       /* altura ÚNICA por grupo conectado do mesmo tipo (sem "torres"): rua
          mais baixa do grupo + altura do tipo; se a maioria das células do
@@ -6443,7 +6446,8 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         const hs=cells.map(k=>HT[k]).sort((a,b)=>a-b),hMed=hs[hs.length>>1];
         const ledge=up-lo>2.0&&hMed>up-1.2; // v185: só se a caixa está NO nível de cima (mureta da rua de baixo não vira torre)
         if(ledge)t=Math.max(up+.8,lo+.8); // parapeito: 80 cm acima do nível de cima
-        cTop.push(t);cLedge.push(ledge);}
+        let free=false;if(skipFree&&cells.length*CELL*CELL<40){free=true;for(const k of cells){const cc=k%N;for(const q of [cc>0?k-1:-1,cc<N-1?k+1:-1,k-N,k+N])if(q>=0&&q<N*N&&solid[q]===1){free=false;break;}if(!free)break;}}
+        cTop.push(free?null:t);cLedge.push(ledge);}
       const topOf=k=>cTop[CMP[k]];
       const used=new Uint8Array(N*N),Q=k=>Math.round(topOf(k)*4);
       const byType={2:{p:[],u:[],c:[],i:[]},3:{p:[],u:[],c:[],i:[]},4:{p:[],u:[],c:[],i:[]},5:{p:[],u:[],c:[],i:[]}}; // 5 = parapeito de borda
@@ -6451,7 +6455,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       const face=(B,pts,uvs,f)=>{const b=B.p.length/3,side=pts[0][1]!==pts[2][1];for(const P of pts)B.p.push(P[0],P[1],P[2]);for(const U of uvs)B.u.push(U[0],U[1]);
         for(let j=0;j<4;j++){const g=side&&j<2?f*.6:f;B.c.push(g,g,g);}B.i.push(b,b+1,b+2,b,b+2,b+3);};
       for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=r*N+c,v=solid[k];
-        if((v!==2&&v!==3&&v!==4)||used[k]||inCar(c,r))continue;
+        if((v!==2&&v!==3&&v!==4)||used[k]||inCar(c,r)||cTop[CMP[k]]===null)continue;
         const q0=Q(k);let w=1;while(c+w<N&&!used[k+w]&&solid[k+w]===v&&Q(k+w)===q0&&!inCar(c+w,r))w++;
         let h=1;grow:for(;r+h<N;h++){for(let j=0;j<w;j++){const q=(r+h)*N+c+j;if(used[q]||solid[q]!==v||Q(q)!==q0||inCar(c+j,r+h))break grow;}}
         let lo=1e9;for(let a=0;a<h;a++)for(let j=0;j<w;j++){const q=(r+a)*N+c+j;used[q]=1;lo=Math.min(lo,STH[q]);}
@@ -6699,16 +6703,18 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         const P=J.floor.p,I=J.floor.i,n=P.length/3,uv=new Float32Array(n*2);
         for(let i=0;i<n;i++){P[3*i+1]+=.02;uv[2*i]=(P[3*i]+76.8)/153.6;uv[2*i+1]=(76.8-P[3*i+2])/153.6;}
         up(P,I);const mp=mF.material.clone();mp.vertexColors=false;mp.side=THREE.FrontSide;floorDetail(mp);
-        mk(P,I,{uv},mp);
+        if(MIR_CITY)mk(P,I,{uv},mp);
         if(J.floor.iu&&J.floor.iu.length){ // v188: andar de cima (Varanda, Sala da Escada) translúcido: dá pra ver quem está embaixo
           const IU=J.floor.iu.slice();up(P,IU);const mu=mp.clone();floorDetail(mu);mu.transparent=true;mu.opacity=.62;mu.depthWrite=false;mu.side=THREE.DoubleSide;mu.color=new THREE.Color(0xc9a27a);
           const m2=mk(P,IU,{uv},mu);m2.renderOrder=2;m2.receiveShadow=false;REAL.cityUp=m2;}}
-      { // telhados (reboco quente)
+      /* v191: visual da Dust2 (malha real + tampas baixas da grade, agora na
+         escala certa). Do arquivo da cidade fica só o andar de cima translúcido. */
+      if(MIR_CITY){ // telhados (reboco quente)
         const P=J.roof.p,I=J.roof.i,n=P.length/3,uv=new Float32Array(n*2),col=new Float32Array(n*3);
         for(let i=0;i<n;i++){uv[2*i]=P[3*i]*.09;uv[2*i+1]=P[3*i+2]*.09;col[3*i]=col[3*i+1]=col[3*i+2]=J.roof.c[i];}
         up(P,I);const m=mk(P,I,{uv,color:col},new THREE.MeshStandardMaterial({vertexColors:true,map:roofTex,color:0xd2b89c,roughness:.95,metalness:0,clippingPlanes:clip}));
         m.castShadow=true;}
-      { // paredes: quads (pé, pé, topo, topo); u ao longo do muro, v pela altura
+      if(MIR_CITY){ // paredes: quads (pé, pé, topo, topo); u ao longo do muro, v pela altura
         const P=J.wall.p,n=P.length/3,uv=new Float32Array(n*2),col=new Float32Array(n*3);
         for(let q=0;q<n;q+=4){const a=q*3,b=a+3,L=Math.hypot(P[b]-P[a],P[b+2]-P[a+2]),u0=(P[a]+P[a+2])*.13;
           const ys=[P[a+1],P[b+1],P[b+7],P[a+10]];const us=[u0,u0+L*.26,u0+L*.26,u0];
@@ -6722,10 +6728,10 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         for(let i=0;i<n;i++){uv[2*i]=(P[3*i]+P[3*i+2])*.3;uv[2*i+1]=P[3*i+1]*.3;const c=TC[J.obj.t[i]]||TC[3];col.set(c,3*i);}
         up(P,J.obj.i);const m=mk(P,J.obj.i,{uv,color:col},new THREE.MeshStandardMaterial({vertexColors:true,map:wallTex,roughness:.9,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
         m.castShadow=true;}
-      for(const ch of mCap.children)if(ch.name!=='edgeCity')ch.visible=false;
-      mCap.material.visible=false;mCap.castShadow=false;
+      if(MIR_CITY){for(const ch of mCap.children)if(ch.name!=='edgeCity')ch.visible=false;
+        mCap.material.visible=false;mCap.castShadow=false;
+        mF.position.y=-.12;if(mPatch)mPatch.position.y=-.12;}
       for(const o of REAL.extras)if(o!==REAL.ground)o.visible=false; // v187: barris/paletes antigos ficavam no lugar errado
-      mF.position.y=-.12;if(mPatch)mPatch.position.y=-.12;
       m.add(G);REAL.city=G;
       for(const o of G.children)if(o.material)o.material.needsUpdate=true;
     }catch(e){try{console.warn('mirage-city: falhou',e&&e.message||e);}catch(_){}}})();
