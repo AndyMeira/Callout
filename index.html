@@ -1239,7 +1239,13 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper){
   const out=[];let i=ei;while(i!==-1){out.push(i);i=PAR[i];}
   out.reverse();return out;
 }
-function clearAt(x,z,rad){return !(solidAt(x,z)||solidAt(x+rad,z+rad)||solidAt(x-rad,z+rad)||solidAt(x+rad,z-rad)||solidAt(x-rad,z-rad));}
+/* v184: com raio > 1 célula os 4 cantos ficam a mais de 2 células um do outro
+   e uma mureta de 1 célula passava ENTRE eles (atalho atravessando a parede
+   e bot enganchado dentro dela). Confere também o meio de cada lado. */
+const CLR_O=[[-1,-1],[-.5,-1],[0,-1],[.5,-1],[1,-1],[-1,1],[-.5,1],[0,1],[.5,1],[1,1],[-1,-.5],[-1,0],[-1,.5],[1,-.5],[1,0],[1,.5],[0,-.5],[0,.5],[-.5,0],[.5,0]];
+function clearAt(x,z,rad){if(solidAt(x,z)||solidAt(x+rad,z+rad)||solidAt(x-rad,z+rad)||solidAt(x+rad,z-rad)||solidAt(x-rad,z-rad))return false;
+  if(rad>CELL*.5)for(const o of CLR_O)if(solidAt(x+o[0]*rad,z+o[1]*rad))return false; // contorno a cada ~rad/2 (< 1 célula)
+  return true;}
 function clearH(x,z,rad){ // vale pular por cima de caixa baixa (tipo 2); nunca por parede ou caixa alta
   const t=(px,pz)=>{const c=Math.floor((px+HALF)/CELL),r=Math.floor((pz+HALF)/CELL);if(c<0||r<0||c>=N||r>=N)return 1;const v=solid[r*N+c];return v===0||v===2?0:1;};
   return !(t(x,z)||t(x+rad,z+rad)||t(x-rad,z+rad)||t(x+rad,z-rad)||t(x-rad,z-rad));
@@ -2295,6 +2301,9 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     if(this.stuckT>1.3){
       if(Math.hypot(this.x-this.lastX,this.z-this.lastZ)<1.2){
         this.stuckN++;
+        /* v184: preso na quina com a MESMA rota a cada replanejamento —
+           desvia por um ponto livre próximo que alcança o próximo trecho */
+        if(this.stuckN>=2&&this.detour()){this.stuckT=0;this.lastX=this.x;this.lastZ=this.z;return false;}
         if(this.stuckN>3){this.pi=this.path.length;return true;}
         const e=this.path[this.path.length-1];this.setPath(e.x,e.z,true);
       }else this.stuckN=0;
@@ -2302,6 +2311,18 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     }
     return false;
   }
+  detour(){
+    const nxt=this.path&&this.path[Math.min(this.pi+1,this.path.length-1)];if(!nxt)return false;
+    const cc=x2c(this.x),rr=z2r(this.z);let best=null,bs=1e9;
+    const line=(x,z)=>{const L=Math.hypot(x-this.x,z-this.z),n=Math.max(1,Math.ceil(L/.2));for(let i=1;i<=n;i++){const t=i/n;if(t*L<.5)continue;if(!clearAt(this.x+(x-this.x)*t,this.z+(z-this.z)*t,.36))return false;}return true;}; // o 1º meio metro é a saída de dentro da quina
+    for(let k=1;k<=6;k++){for(let dc=-k;dc<=k;dc++)for(let dr=-k;dr<=k;dr++){if(Math.max(Math.abs(dc),Math.abs(dr))!==k)continue;
+      const x=c2x(cc+dc),z=r2z(rr+dr);if(!clearAt(x,z,.75))continue;
+      const sc=Math.hypot(dc,dr)+Math.hypot(nxt.x-x,nxt.z-z)/CELL*.25;if(sc>=bs)continue;
+      if(!line(x,z))continue;
+      if(!walkable(x,z,nxt.x,nxt.z,this.pathUpper))continue;bs=sc;best={x,z};}
+      if(best&&k>=2)break;}
+    if(!best)return false;
+    this.path.splice(this.pi,0,best);G.lrc=G.lrc||{};G.lrc.detour=(G.lrc.detour||0)+1;return true;}
   stand(){this.moving=false;}
   runSteps(dt,stop){
     const R=G.R;
@@ -5877,7 +5898,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       xw.filter='blur(5px)';xw.imageSmoothingEnabled=true;xw.drawImage(cvA,0,0,512,512);xw.filter='none';
       areaTex=new THREE.CanvasTexture(cvW);
       /* COR BASE por área + variação ampla + sombra de canto (AO) */
-      const pal=IS_MIR?{P:[178,160,130],S:[190,160,118],T:[160,122,92]}:{P:[176,152,116],S:[192,158,108],T:[150,128,100]};
+      const pal=IS_MIR?{P:[170,162,146],S:[186,166,134],T:[160,128,100]}:{P:[176,152,116],S:[192,158,108],T:[150,128,100]};
       const cvT=document.createElement('canvas');cvT.width=cvT.height=S;const cxT=cvT.getContext('2d');
       cxT.imageSmoothingEnabled=true;cxT.drawImage(cvW,0,0,S,S);
       const imT=cxT.getImageData(0,0,S,S),dd=imT.data;
@@ -5906,7 +5927,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        piso (pegada de parede, piso sob laje escondida), na ALTURA do terreno
        local — nada de plano lá embaixo desenhando uma segunda imagem torta. */
     const mkFloorPatch=()=>{
-      const UN=64,step=153.6/UN,mask=new Uint8Array(UN*UN),maskG=new Uint8Array(UN*UN);
+      const UN=256,step=153.6/UN,mask=new Uint8Array(UN*UN),maskG=new Uint8Array(UN*UN);
       const ci=x=>Math.max(0,Math.min(UN-1,Math.floor((x+76.8)/step)));
       const ri=z=>Math.max(0,Math.min(UN-1,Math.floor((z+76.8)/step)));
       const dentro=(px,pz,ax,az,bx,bz,cx,cz)=>{
@@ -5984,26 +6005,35 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         if(rn()<.12){x.fillStyle='rgba(40,30,20,.25)';x.beginPath();x.moveTo(i*b+3+rn()*b,j*b+3);x.lineTo(i*b+3+rn()*b,j*b+b-3);x.lineTo(i*b+3+rn()*b*.5,j*b+b-3);x.fill();}}
       x.fillStyle='rgba(60,50,40,.55)';for(let i=0;i<=n;i++){x.fillRect(i*b-2,0,4,S);x.fillRect(0,i*b-2,S,4);}});
     const detN=mkDet((x,S,rn)=>{for(let k=0;k<120;k++){x.fillStyle='rgba('+(rn()<.5?'90,90,90':'170,170,170')+','+(.15+rn()*.2).toFixed(3)+')';x.beginPath();x.arc(rn()*S,rn()*S,20+rn()*70,0,7);x.fill();}});
+    /* v184: as 4 texturas de detalhe num só RGBA (R lajota, G areia,
+       B ladrilho, A ruído largo): 4 leituras por pixel em vez de 8 */
+    const detPk=(()=>{const S=512,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+      const src=[detP,detS,detT,detN].map(t=>{const cv=t.image;return cv.getContext('2d').getImageData(0,0,S,S).data;});
+      const im=x.createImageData(S,S),d=im.data;for(let i=0;i<d.length;i+=4){d[i]=src[0][i];d[i+1]=src[1][i];d[i+2]=src[2][i];d[i+3]=src[3][i];}
+      x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;t.premultiplyAlpha=false;
+      for(const q of [detP,detS,detT,detN])q.dispose();return t;})();
     function floorDetail(mat){
       mat.onBeforeCompile=(sh)=>{
-        sh.uniforms.uDP={value:detP};sh.uniforms.uDS={value:detS};sh.uniforms.uDT={value:detT};sh.uniforms.uDN={value:detN};sh.uniforms.uAr={value:areaTex};
+        sh.uniforms.uPk={value:detPk};sh.uniforms.uAr={value:areaTex};
+        if(QUAL==='low')sh.fragmentShader='#define FD_LOW\n'+sh.fragmentShader; // celular: 2 leituras
         sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPd;')
           .replace('#include <begin_vertex>','#include <begin_vertex>\nvWPd=(modelMatrix*vec4(transformed,1.0)).xyz;');
-        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPd;\nuniform sampler2D uDP;uniform sampler2D uDS;uniform sampler2D uDT;uniform sampler2D uDN;uniform sampler2D uAr;')
+        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPd;\nuniform sampler2D uPk;uniform sampler2D uAr;')
           .replace('#include <map_fragment>',`#include <map_fragment>
 { vec2 w=vWPd.xz;
-  vec2 au=vec2((w.x+76.8)/153.6,(76.8-w.y)/153.6);
-  vec3 a=texture2D(uAr,au).rgb;a/=max(a.r+a.g+a.b,0.001);
-  float m=smoothstep(0.47,0.53,texture2D(uDN,w*0.011).r);                       // máscara ampla: troca entre duas escalas/ângulos
-  mat2 R=mat2(0.8,-0.6,0.6,0.8);
-  vec3 p=mix(texture2D(uDP,w*0.16).rgb,texture2D(uDP,R*w*0.11+0.37).rgb,m);
-  vec3 s=mix(texture2D(uDS,w*0.21).rgb,texture2D(uDS,R*w*0.13+0.71).rgb,m);
-  vec3 t=texture2D(uDT,w*0.30).rgb;
-  vec3 d=p*a.r+s*a.g+t*a.b;
-  diffuseColor.rgb*=mix(vec3(1.0),d*2.0,0.85)*(0.85+0.3*texture2D(uDN,w*0.031+0.5).r);
+  vec3 a=texture2D(uAr,vec2((w.x+76.8)/153.6,(76.8-w.y)/153.6)).rgb;a/=max(a.r+a.g+a.b,0.001);
+  vec4 A=texture2D(uPk,w*0.16);
+#ifdef FD_LOW
+  float n=A.a;vec3 q=A.rgb;
+#else
+  float n=texture2D(uPk,w*0.011).a,m=smoothstep(0.47,0.53,n);
+  vec3 q=mix(A.rgb,texture2D(uPk,mat2(0.8,-0.6,0.6,0.8)*w*0.11+0.37).rgb,m);
+#endif
+  float d=q.r*a.r+q.g*a.g+A.b*a.b;
+  diffuseColor.rgb*=mix(1.0,d*2.0,0.85)*(0.85+0.3*n);
 }`);
       };
-      mat.customProgramCacheKey=()=>'floorDet2';mat.needsUpdate=true;
+      mat.customProgramCacheKey=()=>'floorDet3'+QUAL;mat.needsUpdate=true;
     }
     floorDetail(mF.material);
     const mW=new THREE.Mesh(gW,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip,map:wallTex,transparent:true}));
@@ -6124,10 +6154,10 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         if(best<0||bd<4)continue;
         const c=best%N,r=(best/N)|0,h=hash(c*1.7+3,r*2.3+11),h2=hash(c+91,r+17);
         const x=c2x(c),z=r2z(r),y=H2[best]+CAP_H;
-        if(h<.42)continue;
+        if(h<(IS_MIR?.62:.42))continue; // v184: Mirage com menos itens no telhado (estava poluído)
         const t=h2;
         let kind;
-        if(bd>=6&&t<(IS_MIR?.22:.1))kind='palm';
+        if(bd>=6&&t<(IS_MIR?.08:.1))kind='palm';
         else if(t<(IS_MIR?.40:.22))kind='dome';
         else if(t<(IS_MIR?.55:.42))kind='tank';
         else if(t<.70)kind='vent';
@@ -6400,7 +6430,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         const B=8,NB=Math.floor(N/B),V=new Int8Array(NB*NB),HR=new Float32Array(NB*NB),used=new Uint8Array(NB*NB);let nB=0;
         for(let I=0;I<NB;I++)for(let J=0;J<NB;J++){let ok=true,mn=1e9,hr=-1e9;
           for(let r=I*B;r<I*B+B&&ok;r++)for(let c=J*B;c<J*B+B;c++){const k=r*N+c;if(!OUT[k]){ok=false;break;}if(ED[k]<mn)mn=ED[k];if(H2[k]>hr)hr=H2[k];}
-          V[I*NB+J]=ok&&mn<=34?1:0;HR[I*NB+J]=hr;}
+          V[I*NB+J]=ok&&mn<=(QUAL==='low'?16:34)?1:0;HR[I*NB+J]=hr;}
         for(let I=0;I<NB;I++)for(let J=0;J<NB;J++){const q=I*NB+J;if(!V[q]||used[q])continue;
           let w=1,h=1;const r1=rn();
           if(r1<.35&&J+1<NB&&V[q+1]&&!used[q+1])w=2;else if(r1<.6&&I+1<NB&&V[q+NB]&&!used[q+NB])h=2;
@@ -6410,7 +6440,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
           const south=(cz-zc)/zs;
           const r2=rn(),lift=south>.35?(.2+r2*1.4):south>0?(.6+r2*3.4):(r2<.25?.5+rn()*1.5:2+rn()*6.5);
           const i0=.15+rn()*.5,i1=.15+rn()*.5,i2=.15+rn()*.5,i3=.15+rn()*.5,t=.8+rn()*.28,top=hr+CAP_H+lift;
-          box(x0+i0,z0+i1,x1-i2,z1-i3,-2.3,top,t,south<.35);nB++;
+          box(x0+i0,z0+i1,x1-i2,z1-i3,-2.3,top,t,south<.35&&QUAL!=='low');nB++;
           // volume recuado em cima (2º pavimento menor) ou casinha de escada
           const W2=x1-x0-i0-i2,D2=z1-z0-i1-i3;
           if(south<.35&&rn()<.35&&W2>5&&D2>5){const fx=x0+i0+rn()*W2*.4,fz=z0+i1+rn()*D2*.4;box(fx,fz,fx+W2*.55,fz+D2*.55,top,top+2.2+rn()*1.6,t*.97,true);}
@@ -6418,11 +6448,11 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         }
         const G4=new THREE.Group();
         const mk=(P,U,C,I,mat)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));if(U)g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));if(C)g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();const m=new THREE.Mesh(g,mat);G4.add(m);return m;};
-        const mw=mk(wp,wu,wc,wi,new THREE.MeshStandardMaterial({vertexColors:true,map:wallTex,roughness:.96,metalness:0,clippingPlanes:clip}));mw.castShadow=true;mw.receiveShadow=true;
-        const mr=mk(rp,ru,rc,ri,new THREE.MeshStandardMaterial({vertexColors:true,map:roofTex,roughness:.95,metalness:0,clippingPlanes:clip}));mr.receiveShadow=true;
+        const mw=mk(wp,wu,wc,wi,new THREE.MeshStandardMaterial({vertexColors:true,map:wallTex,roughness:.96,metalness:0,clippingPlanes:clip}));mw.castShadow=false;mw.receiveShadow=true; // v184: borda não projeta sombra (custo sem ganho)
+        const mr=mk(rp,ru,rc,ri,new THREE.MeshStandardMaterial({vertexColors:true,map:roofTex,color:IS_MIR?0xd2b89c:0xffffff,roughness:.95,metalness:0,clippingPlanes:clip}));mr.receiveShadow=true;
         if(di.length)mk(dp,null,null,di,new THREE.MeshBasicMaterial({color:IS_MIR?0x2c241c:0x2a2219,side:THREE.DoubleSide,clippingPlanes:clip,polygonOffset:true,polygonOffsetFactor:-2}));
-        REAL.edgeN=nB;return G4;};
-      const mm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:roofTex,roughness:.95,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
+        G4.name="edgeCity";REAL.edgeN=nB;return G4;};
+      const mm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:roofTex,color:IS_MIR?0xd2b89c:0xffffff,roughness:.95,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip})); // v184: telhado da Mirage em reboco mais quente que a calçada
       mm.receiveShadow=true;mm.castShadow=false;
       /* v177: MARCOS nos TELHADOS — com as paredes fora, o que a câmera vê é
          chão e telhado; então a vida do mapa vai pra cima: cúpulas, caixas
@@ -6979,6 +7009,19 @@ function spawnPop(x,z,color,size,dur){
   const m=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending}));
   m.position.set(x,hAt(x,z)+1.4,z);m.scale.setScalar(2);m.renderOrder=5;scene.add(m);pops.push({m,t:0,dur,size});
 }
+/* v184: compila de antemão os materiais dos efeitos (senão a 1ª granada
+   compila shader no meio do round e o jogo dá um tranco) */
+let fxWarmed=false;
+function fxWarm(){if(fxWarmed||NOGL)return;fxWarmed=true;const tmp=[];
+  const add=o=>{o.position.set(0,-50,0);scene.add(o);tmp.push(o);};
+  add(new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false})));
+  add(new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
+  add(new THREE.Sprite(new THREE.SpriteMaterial({map:flameTex,transparent:true,depthWrite:false})));
+  add(new THREE.Mesh(scorchGeo,new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,depthWrite:false})));
+  add(new THREE.Mesh(shockGeo,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})));
+  add(new THREE.Mesh(sparkGeo,new THREE.MeshBasicMaterial({transparent:true})));
+  try{renderer.compile(scene,camera);}catch(e){}
+  for(const o of tmp){scene.remove(o);o.material.dispose();}}
 function stepFx2(dt){
   for(let i=scorches.length-1;i>=0;i--){const o=scorches[i];o.t+=dt;o.m.material.opacity=Math.min(.6,o.t*3)*clamp(1-(o.t-30)/12,0,1);if(o.t>42){scene.remove(o.m);o.m.material.dispose();scorches.splice(i,1);}}
   for(let i=shocks.length-1;i>=0;i--){const o=shocks[i];o.t+=dt;const k=o.t/.45;o.m.scale.setScalar(.5+o.r*Math.sqrt(Math.min(1,k)));o.m.material.opacity=.7*Math.max(0,1-k);if(k>=1){scene.remove(o.m);o.m.material.dispose();shocks.splice(i,1);}}
@@ -7137,7 +7180,7 @@ function getFire(i){if(!fireMeshes[i]){const g=new THREE.Group();
   g.userData={base,fls,smk:0,sc:false};const l=new THREE.PointLight(0xff8a2a,1.4,16);l.position.y=1.6;g.add(l);g.userData.l=l;scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
 let flashFx=0;
 function renderWorld(dt){
-  ensureMeshes();
+  ensureMeshes();fxWarm();
   const R=G.R;if(!R)return;
   const showLines=!G.demo&&G.human;
   let _mzN=0;mzPool[0].intensity=0;mzPool[1].intensity=0;
