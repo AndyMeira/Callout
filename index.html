@@ -361,7 +361,6 @@ body.nogl #nogl-note{display:block}
       <button class="btn" id="bMinCards" title="Minimizar o resumo de vida">Jogadores ▾</button>
       <button class="btn" id="bMinCalls" title="Compactar a barra de calls (uma linha só)">Calls ▾</button>
       <button class="btn" id="bQual" title="Reduz sombras e resolução se o jogo estiver pesado">Qualidade: alta</button>
-      <button class="btn" id="bWalls" title="Off: visão limpa com chão, elementos, laterais 3D e rodapé baixo. On: paredes e tetos completos. O jogo continua idêntico — os bots respeitam as mesmas paredes.">Paredes: off</button>
     </div>
     <div id="kf"></div>
     <div id="banner"></div>
@@ -5684,10 +5683,13 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     gF.setAttribute('uv',uvRadar);gW.setAttribute('uv',uvWall);gC.setAttribute('uv',uvWall);gO.setAttribute('uv',uvWall);gS.setAttribute('uv',uvRadar);
     gEW.setAttribute('uv',uvElem);gEM.setAttribute('uv',uvElem);gES.setAttribute('uv',uvElem);
     for(const gg of [gR,gSW2,gSW3,gSW4])gg.setAttribute('uv',uvWall);
-    gF.setIndex(iF);gW.setIndex(iW);gC.setIndex(iC);gO.setIndex(iO);gS.setIndex(iS);
+    /* v174: paredes/tetos/casca/lajes altas NÃO são mais desenhados (a opção
+       "Paredes" saiu do jogo). As listas iW/iC/iO/iS continuam alimentando
+       rodapé, cobertura e laje; só não viram geometria na GPU. */
+    gF.setIndex(iF);
     gEW.setIndex(iEW);gEM.setIndex(iEM);gES.setIndex(iES);
     gR.setIndex(iR);gSW2.setIndex(iSW2);gSW3.setIndex(iSW3);gSW4.setIndex(iSW4);
-    gF.computeVertexNormals();gW.computeVertexNormals();gC.computeVertexNormals();gO.computeVertexNormals();gS.computeVertexNormals();
+    gF.computeVertexNormals();
     gEW.computeVertexNormals();gEM.computeVertexNormals();gES.computeVertexNormals();
     gR.computeVertexNormals();gSW2.computeVertexNormals();gSW3.computeVertexNormals();gSW4.computeVertexNormals();
     /* piso: cor quase neutra (a cor vem do radar) com leve variação */
@@ -6045,25 +6047,6 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     const mC=new THREE.Mesh(gC,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip,map:wallTex,transparent:true,opacity:1}));
     mF.receiveShadow=mW.receiveShadow=mC.receiveShadow=true;mF.castShadow=mW.castShadow=mC.castShadow=false; // sem auto-sombreamento (manchas pretas)
     mC.renderOrder=2; // teto desenha depois (fica atrás quando translúcido)
-    /* FURO DE VISÃO (câmera→foco): a parede/teto que estiver NA LINHA entre a
-       câmera e o ponto de combate fica translúcida — o combate nunca some
-       atrás de parede, e o resto do mapa continua sólido. Feito no shader
-       (distância do fragmento ao segmento câmera→foco): zero raycast por
-       quadro, custo desprezível no celular. */
-    const visU={a:{value:new THREE.Vector3(0,140,0)},b:{value:new THREE.Vector3(0,0,0)},r:{value:7},s:{value:2.2}};
-    const visFade=(mat)=>{
-      mat.onBeforeCompile=(sh)=>{
-        sh.uniforms.uVA=visU.a;sh.uniforms.uVB=visU.b;sh.uniforms.uVR=visU.r;sh.uniforms.uVS=visU.s;
-        sh.vertexShader=sh.vertexShader
-          .replace('#include <common>','#include <common>\nvarying vec3 vWP;')
-          .replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
-        sh.fragmentShader=sh.fragmentShader
-          .replace('#include <common>','#include <common>\nvarying vec3 vWP;\nuniform vec3 uVA;uniform vec3 uVB;uniform float uVR;uniform float uVS;\nfloat segDist(vec3 p,vec3 a,vec3 b){vec3 ab=b-a;float t=clamp(dot(p-a,ab)/max(dot(ab,ab),1e-4),0.0,1.0);return length(p-(a+t*ab));}')
-          .replace('#include <dithering_fragment>','#include <dithering_fragment>\nfloat _vf=smoothstep(uVS,uVR,segDist(vWP,uVA,uVB));gl_FragColor.a*=_vf;');
-      };
-      mat.needsUpdate=true;
-    };
-    visFade(mW.material);visFade(mC.material);REAL.visU=visU;
     /* casca externa: existe no grupo mas fica INVISÍVEL (a câmera orbita de
        fora; paredões da borda só ocluem). REAL.shell permite religar fácil. */
     const mOut=new THREE.Mesh(gO,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip,map:wallTex}));
@@ -6191,15 +6174,9 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
     for(const i of [4,5,6,7,9,10,11,12])if(REAL.extras[i])REAL.extras[i].visible=true;
     REAL.ground.position.y=-2.2;
     REAL.ground.material.color.setHex(IS_MIR?0x8c7b5e:0x8f7a58); // v172: deserto em volta do mapa (some na névoa do horizonte)
-    REAL.mesh=m;REAL.ceil=mC;REAL.shell=mOut;
-    REAL.applyWallsVisual=()=>{
-      const w=REAL.walls!==false;
-      mW.visible=w;mC.visible=w;mS.visible=w;mLow.visible=!w;mCap.visible=!w;
-    };
-    /* VISÃO LIMPA (padrão do dono): paredes/tetos NÃO são desenhados — só
-       chão + elementos + laterais/rodapé. A simulação não muda. */
-    try{REAL.walls=localStorage.getItem('callout.walls')==='1';}catch(e){REAL.walls=false;}
-    REAL.applyWallsVisual();
+    REAL.mesh=m;
+    for(const q of [mW,mC,mOut,mU,mS])q.visible=false;
+    REAL.applyWallsVisual=()=>{}; // compat: a visão limpa é a única
   }catch(e){try{console.warn('geo: falhou',e&&e.message||e);}catch(_){}}
 })();
 function updateDoorMeshes(dt){ /* portas estáticas, como no jogo */ return;
@@ -6764,26 +6741,6 @@ function updateCamera(dt){
   }else kcamUI(0,null);
   camera.position.set(px,py,pz);
   camera.lookAt(lx,ly,lz);
-  /* alimenta o furo de visão: segmento câmera→foco (raio cresce com o zoom
-     out da câmera, para abrir a janela certa em qualquer aproximação) */
-  if(REAL.visU){
-    REAL.visU.a.value.set(px,py,pz);REAL.visU.b.value.set(lx,ly,lz);
-    const vr=Math.max(4,Math.min(12,d*0.06));
-    REAL.visU.r.value=vr;REAL.visU.s.value=vr*0.32;
-  }
-  /* TETO FANTASMA: combate em lugar coberto → as lajes/tetos ficam
-     translúcidos (o mapa fica INTEIRO, nada é cortado) e a briga aparece
-     por dentro; no aberto voltam a ser sólidas. Teste O(1) por célula. */
-  if(REAL.ceil&&REAL.coverGrid){
-    const rc_=Math.floor((cam.tx+HALF)/CELL),rr_=Math.floor((cam.tz+HALF)/CELL);
-    let dentro=false;
-    if(rc_>=0&&rr_>=0&&rc_<N&&rr_<N)dentro=REAL.coverGrid[rr_*N+rc_]>0;
-    REAL.roofF=(REAL.roofF||0)+(dentro?1:-1)*Math.min(1,dt*4);
-    REAL.roofF=REAL.roofF<0?0:REAL.roofF>1?1:REAL.roofF;
-    const op=1-REAL.roofF*.94;
-    if(REAL.ceil.material.opacity!==op)REAL.ceil.material.opacity=op;
-    REAL.ceil.visible=op>.05&&REAL.walls!==false;
-  }
 }
 let kcEl=null;
 function kcamUI(v,K){
@@ -7709,13 +7666,6 @@ $('bAuto').onclick=()=>{SFX.click();G.autoUtil=G.autoUtil===false;try{localStora
 const qLab=()=>{$('bQual').textContent='Qualidade: '+(QUAL==='low'?'baixa':'alta');};qLab();
 $('bQual').onclick=()=>{SFX.click();setQuality(QUAL==='low'?'high':'low',true);qLab();};
 if(NOGL)$('bQual').style.display='none';
-/* paredes/tetos: liga/desliga o desenho (o jogo em si nunca muda) */
-if(REAL.walls===undefined){try{REAL.walls=localStorage.getItem('callout.walls')==='1';}catch(e){REAL.walls=false;}}
-const wLab=()=>{$('bWalls').textContent='Paredes: '+(REAL.walls===false?'off':'on');};wLab();
-$('bWalls').onclick=()=>{SFX.click();REAL.walls=REAL.walls===false;
-  try{localStorage.setItem('callout.walls',REAL.walls?'1':'0');}catch(e){}
-  if(REAL.mesh){if(REAL.applyWallsVisual)REAL.applyWallsVisual();else for(const k of [1,2,5])REAL.mesh.children[k].visible=REAL.walls;}
-  wLab();};
 let fpsN=0,fpsT=0,fpsChecks=0;
 $('fSnd').onchange=async e=>{const n=await SFX.loadFiles([...e.target.files]);$('sndInfo').textContent=n?n+' sons carregados':'nenhum arquivo reconhecido';};
 function toggleRadar(){const w=$('radarWrap');w.classList.toggle('big');$('bRadar').firstChild.textContent=w.classList.contains('big')?'Reduzir ':'Ampliar ';}
