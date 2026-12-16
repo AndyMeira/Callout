@@ -5421,6 +5421,12 @@ if(!NOGL)(function(){
       const post=new THREE.Mesh(new THREE.BoxGeometry(.3,3.9,.3),frame);post.position.set(0,1.95,0);h.add(post);
       h.rotation.y=-side*.62;root.add(h);hinges.push({h,side});
     }
+    /* v177: ARCO de pedra em volta da porta (marco da Dust2): dois pilares,
+       arco em meia-volta e verga — de cima, a porta vira referência */
+    {const st=new THREE.MeshStandardMaterial({color:0xcdb187,roughness:.95});
+     for(const sd of [-1,1]){const pil=new THREE.Mesh(new THREE.BoxGeometry(.55,4.5,.95),st);pil.position.set(sd*(d.hw+.3),2.25,0);pil.castShadow=true;root.add(pil);}
+     const arc=new THREE.Mesh(new THREE.TorusGeometry(d.hw+.05,.24,6,18,Math.PI),st);arc.position.set(0,3.75,0);arc.scale.set(1,.55,1.6);arc.castShadow=true;root.add(arc);
+     const lin=new THREE.Mesh(new THREE.BoxGeometry(2*d.hw+1.2,.5,1.05),st);lin.position.set(0,4.75,0);lin.castShadow=true;root.add(lin);}
     if(d.ax==='z')root.rotation.y=Math.PI/2;
     doorMeshes.push({d,hinges,anim:0});
   }
@@ -6094,6 +6100,99 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       const im=x.getImageData(0,0,S,S),d=im.data;for(let i=0;i<d.length;i+=4){const n=(rn()-.5)*16;d[i]+=n;d[i+1]+=n;d[i+2]+=n*.9;}x.putImageData(im,0,0);
       for(let k=0;k<14;k++){x.strokeStyle='rgba(70,52,30,'+(.10+rn()*.15).toFixed(3)+')';x.lineWidth=1;x.beginPath();let a=rn()*S,b=rn()*S;x.moveTo(a,b);for(let g=0;g<4;g++){a+=(rn()-.5)*30;b+=(rn()-.5)*30;x.lineTo(a,b);}x.stroke();}
       const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
+    const roofDecor=(isCap,H2)=>{
+      const G2=new THREE.Group(),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),C=new THREE.Color();
+      const spots={dome:[],tank:[],vent:[],ac:[],rug:[],palm:[]};
+      const B=6; // blocos de 6x6 células (3.6 m): no máximo 1 item por bloco
+      for(let br=0;br<N;br+=B)for(let bc=0;bc<N;bc+=B){
+        let best=-1,bd=0;
+        for(let r=br;r<Math.min(N,br+B);r++)for(let c=bc;c<Math.min(N,bc+B);c++){const k=r*N+c;if(isCap(k)&&DIST[k]>bd){bd=DIST[k];best=k;}}
+        if(best<0||bd<4)continue;
+        const c=best%N,r=(best/N)|0,h=hash(c*1.7+3,r*2.3+11),h2=hash(c+91,r+17);
+        const x=c2x(c),z=r2z(r),y=H2[best]+.38;
+        if(h<.42)continue;
+        const t=h2;
+        let kind;
+        if(bd>=6&&t<(IS_MIR?.22:.1))kind='palm';
+        else if(t<(IS_MIR?.40:.22))kind='dome';
+        else if(t<(IS_MIR?.55:.42))kind='tank';
+        else if(t<.70)kind='vent';
+        else if(t<.84)kind='ac';
+        else kind='rug';
+        if(kind==='dome'&&bd<5)kind='vent';
+        spots[kind].push({x,z,y,c,r,s:.8+.4*hash(c+5,r+7),a:hash(c+13,r+3)*6.28});
+      }
+      const inst=(geo,mat,list,fn,shadow)=>{if(!list.length)return;const im=new THREE.InstancedMesh(geo,mat,list.length);
+        list.forEach((q,i)=>{fn(q,i);im.setMatrixAt(i,M4);});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
+        im.castShadow=!!shadow;im.receiveShadow=true;G2.add(im);return im;};
+      const plaster=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,metalness:0,map:roofTex});
+      /* cúpulas: meia esfera sobre um tambor baixo (arquitetura do mapa) */
+      const domeGeo=new THREE.SphereGeometry(1,16,8,0,Math.PI*2,0,Math.PI/2);
+      const drumGeo=new THREE.CylinderGeometry(1.02,1.02,.5,16);
+      const domeCols=IS_MIR?[0xe3d3b4,0xd8c39c,0x6f9a93,0xe3d3b4]:[0xd9c098,0xcfb489,0xe0cba6];
+      const dm=inst(domeGeo,plaster,spots.dome,(q,i)=>{const R=1.3*q.s;M4.compose(V.set(q.x,q.y+.5,q.z),Q.identity(),SC.set(R,R*.85,R));},true);
+      if(dm)spots.dome.forEach((q,i)=>dm.setColorAt(i,C.setHex(domeCols[(q.c+q.r)%domeCols.length])));
+      if(dm&&dm.instanceColor)dm.instanceColor.needsUpdate=true;
+      inst(drumGeo,plaster.clone(),spots.dome,(q)=>{const R=1.3*q.s;M4.compose(V.set(q.x,q.y+.25,q.z),Q.identity(),SC.set(R,1,R));},true);
+      /* caixa d'água: cilindro metálico sobre base */
+      const tankM=new THREE.MeshStandardMaterial({color:0xcfd2cf,roughness:.45,metalness:.55});
+      inst(new THREE.CylinderGeometry(.55,.55,1.1,12),tankM,spots.tank,(q)=>{M4.compose(V.set(q.x,q.y+.95,q.z),Q.setFromEuler(E.set(0,q.a,Math.PI/2)),SC.set(1,q.s,1));},true);
+      inst(new THREE.BoxGeometry(1.3,.4,.9),new THREE.MeshStandardMaterial({color:0x6b5a44,roughness:.9}),spots.tank,(q)=>{M4.compose(V.set(q.x,q.y+.2,q.z),Q.setFromEuler(E.set(0,q.a,0)),SC.set(q.s,1,1));});
+      /* chaminé/respiro */
+      inst(new THREE.BoxGeometry(.55,1.3,.55),plaster.clone(),spots.vent,(q)=>{M4.compose(V.set(q.x,q.y+.65,q.z),Q.setFromEuler(E.set(0,q.a,0)),SC.set(1,q.s,1));},true);
+      inst(new THREE.BoxGeometry(.75,.12,.75),new THREE.MeshStandardMaterial({color:0x4a3c2c,roughness:.9}),spots.vent,(q)=>{M4.compose(V.set(q.x,q.y+1.3*q.s+.06,q.z),Q.setFromEuler(E.set(0,q.a,0)),SC.set(1,1,1));});
+      /* ar-condicionado com grade escura */
+      const acTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#c9c9c2';x.fillRect(0,0,64,64);x.fillStyle='#3b3d3e';for(let i=6;i<58;i+=6)x.fillRect(6,i,52,3);const t=new THREE.CanvasTexture(c);return t;})();
+      inst(new THREE.BoxGeometry(1.1,.65,.8),new THREE.MeshStandardMaterial({color:0xffffff,map:acTex,roughness:.6,metalness:.2}),spots.ac,(q)=>{M4.compose(V.set(q.x,q.y+.33,q.z),Q.setFromEuler(E.set(0,Math.round(q.a/1.57)*1.57,0)),SC.set(1,1,1));},true);
+      /* tapetes estendidos: o toque de cor do mapa visto de cima */
+      const rugTex=(()=>{const c=document.createElement('canvas');c.width=64;c.height=96;const x=c.getContext('2d');
+        x.fillStyle='#8d2a22';x.fillRect(0,0,64,96);x.strokeStyle='#d9b45a';x.lineWidth=4;x.strokeRect(5,5,54,86);
+        x.fillStyle='#1f3c5a';x.beginPath();x.moveTo(32,22);x.lineTo(50,48);x.lineTo(32,74);x.lineTo(14,48);x.closePath();x.fill();
+        x.fillStyle='#d9b45a';x.beginPath();x.arc(32,48,6,0,7);x.fill();
+        for(let i=0;i<64;i+=4){x.fillRect(i,0,2,3);x.fillRect(i,93,2,3);}
+        return new THREE.CanvasTexture(c);})();
+      const rugCols=[0xffffff,0xb7c7ff,0xffd2a0];
+      const rg=inst(new THREE.PlaneGeometry(1.4,2.1).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xffffff,map:rugTex,roughness:.95,side:THREE.DoubleSide}),spots.rug,(q)=>{M4.compose(V.set(q.x,q.y+.03,q.z),Q.setFromEuler(E.set(0,q.a,0)),SC.set(q.s,1,q.s));});
+      if(rg){spots.rug.forEach((q,i)=>rg.setColorAt(i,C.setHex(rugCols[(q.c*7+q.r)%3])));if(rg.instanceColor)rg.instanceColor.needsUpdate=true;}
+      /* palmeiras: tronco em gomos inclinado + copa de folhas em leque */
+      if(spots.palm.length){
+        const trunkM=new THREE.MeshStandardMaterial({color:0x6e5536,roughness:.95});
+        const leafTex=(()=>{const c=document.createElement('canvas');c.width=32;c.height=128;const x=c.getContext('2d');
+          x.fillStyle='#4f7a32';x.beginPath();x.moveTo(16,0);x.quadraticCurveTo(31,40,16,128);x.quadraticCurveTo(1,40,16,0);x.fill();
+          x.strokeStyle='#2f4d1d';x.lineWidth=1.5;x.beginPath();x.moveTo(16,2);x.lineTo(16,126);x.stroke();
+          x.strokeStyle='rgba(30,50,18,.8)';for(let i=8;i<124;i+=6){x.beginPath();x.moveTo(16,i);x.lineTo(3,i+9);x.moveTo(16,i);x.lineTo(29,i+9);x.stroke();}
+          const t=new THREE.CanvasTexture(c);return t;})();
+        const leafM=new THREE.MeshStandardMaterial({color:0xffffff,map:leafTex,alphaTest:.4,transparent:false,side:THREE.DoubleSide,roughness:.8});
+        const seg=new THREE.CylinderGeometry(.16,.2,1,7);
+        const leaf=new THREE.PlaneGeometry(.7,3.2);leaf.translate(0,1.6,0);
+        const segs=[],leaves=[];
+        for(const q of spots.palm){
+          const Hh=5.2*q.s,n=6,lean=.18*(hash(q.c+2,q.r+9)-.5),la=q.a;
+          let px=q.x,py=q.y,pz=q.z;
+          for(let i=0;i<n;i++){const t=(i+.5)/n;const dx=Math.sin(la)*lean*t*t*Hh,dz=Math.cos(la)*lean*t*t*Hh;
+            segs.push({x:q.x+dx,y:q.y+Hh*t,z:q.z+dz,s:Hh/n,e:[Math.cos(la)*lean*2*t,0,-Math.sin(la)*lean*2*t]});px=q.x+dx;py=q.y+Hh*(i+1)/n;pz=q.z+dz;}
+          for(let j=0;j<9;j++){const ay=j/9*6.28+q.a;leaves.push({x:px,y:py,z:pz,ay,tilt:1.05+.25*hash(j,q.c)});}
+        }
+        inst(seg,trunkM,segs,(q)=>{M4.compose(V.set(q.x,q.y,q.z),Q.setFromEuler(E.set(q.e[0],0,q.e[2])),SC.set(1,q.s,1));},true);
+        inst(leaf,leafM,leaves,(q)=>{M4.compose(V.set(q.x,q.y,q.z),Q.setFromEuler(E.set(q.tilt,q.ay,0,'YXZ')),SC.set(1,1,1));},true);
+      }
+      /* placas A/B pintadas no topo do muro mais perto de cada site,
+         viradas para ele (como as letras pintadas nos muros do CS2) */
+      for(const sk of ['A','B']){const sc=SITE_CENTER[sk];if(!sc)continue;
+        let best=-1,bd=1e9;
+        for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=r*N+c;if(!isCap(k)||DIST[k]>2)continue;const dx=c2x(c)-sc.x,dz=r2z(r)-sc.z,d2=dx*dx+dz*dz;if(d2<bd){bd=d2;best=k;}}
+        if(best<0)continue;
+        const c=best%N,r=(best/N)|0,x=c2x(c),z=r2z(r),y=H2[best]+.38;
+        const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+        g.fillStyle='#e8dcc0';g.fillRect(0,0,128,128);g.strokeStyle='#6a1d14';g.lineWidth=8;g.strokeRect(6,6,116,116);
+        g.fillStyle='#a3271b';g.font='900 100px Impact,"Arial Black",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(sk,64,70);
+        const pl=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(cv),roughness:.9,side:THREE.DoubleSide}));
+        pl.position.set(x,y+1.5,z);pl.lookAt(sc.x,y+1.5,sc.z);pl.castShadow=true;G2.add(pl);
+        const post=new THREE.Mesh(new THREE.BoxGeometry(.18,1.6,.18),new THREE.MeshStandardMaterial({color:0x4a3c2c,roughness:.9}));post.position.set(x,y+.4,z);G2.add(post);
+      }
+      REAL.decorN=Object.fromEntries(Object.entries(spots).map(([k,v])=>[k,v.length]));
+      return G2;
+    };
     const mkCaps=()=>{
       const vp=[],vc=[],vu=[],vi=[];
       /* miolo de quarteirão = parede que NÃO se liga à borda da grade por
@@ -6183,7 +6282,14 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       g.setAttribute('color',new THREE.Float32BufferAttribute(vc,3));
       g.setIndex(vi);g.computeVertexNormals();
       const mm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:roofTex,roughness:.95,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
-      mm.receiveShadow=true;mm.castShadow=false;return mm;
+      mm.receiveShadow=true;mm.castShadow=false;
+      /* v177: MARCOS nos TELHADOS — com as paredes fora, o que a câmera vê é
+         chão e telhado; então a vida do mapa vai pra cima: cúpulas, caixas
+         d'água, chaminés, ar-condicionado, tapetes estendidos e palmeiras.
+         Posição determinística (hash), só no miolo do telhado (longe da rua:
+         nada pendura sobre onde os bots andam). Puramente visual. */
+      try{mm.add(roofDecor(isCap,H2));}catch(e){}
+      return mm;
     };
     const mCap=mkCaps();
     /* filhos 0..8 preservados: o botão e probes antigos continuam válidos.
