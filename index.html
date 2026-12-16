@@ -5189,7 +5189,7 @@ if(!NOGL){try{
 }catch(e){}}
 scene.add(new THREE.HemisphereLight(SKY.hs,SKY.hg,SKY.hI));
 const sun=new THREE.DirectionalLight(SKY.sun,SKY.sunI);
-sun.position.set(55,120,70);sun.castShadow=true;
+sun.position.set(62,100,48);sun.castShadow=true; // v179: sol um pouco mais baixo = sombras mais longas e legíveis
 sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:20,far:320});
 sun.shadow.bias=-.0006;
@@ -6100,6 +6100,9 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       const im=x.getImageData(0,0,S,S),d=im.data;for(let i=0;i<d.length;i+=4){const n=(rn()-.5)*16;d[i]+=n;d[i+1]+=n;d[i+2]+=n*.9;}x.putImageData(im,0,0);
       for(let k=0;k<14;k++){x.strokeStyle='rgba(70,52,30,'+(.10+rn()*.15).toFixed(3)+')';x.lineWidth=1;x.beginPath();let a=rn()*S,b=rn()*S;x.moveTo(a,b);for(let g=0;g<4;g++){a+=(rn()-.5)*30;b+=(rn()-.5)*30;x.lineTo(a,b);}x.stroke();}
       const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
+    /* v179: altura do corte da maquete (muro "cortado"): 70 cm acima da rua
+       dá volume e sombra legível sem tapar os soldados (~2.8 m) vistos de cima */
+    const CAP_H=.7;
     const roofDecor=(isCap,H2)=>{
       const G2=new THREE.Group(),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),C=new THREE.Color();
       const spots={dome:[],tank:[],vent:[],ac:[],rug:[],palm:[]};
@@ -6109,7 +6112,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         for(let r=br;r<Math.min(N,br+B);r++)for(let c=bc;c<Math.min(N,bc+B);c++){const k=r*N+c;if(isCap(k)&&DIST[k]>bd){bd=DIST[k];best=k;}}
         if(best<0||bd<4)continue;
         const c=best%N,r=(best/N)|0,h=hash(c*1.7+3,r*2.3+11),h2=hash(c+91,r+17);
-        const x=c2x(c),z=r2z(r),y=H2[best]+.38;
+        const x=c2x(c),z=r2z(r),y=H2[best]+CAP_H;
         if(h<.42)continue;
         const t=h2;
         let kind;
@@ -6182,7 +6185,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         let best=-1,bd=1e9;
         for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=r*N+c;if(!isCap(k)||DIST[k]>2)continue;const dx=c2x(c)-sc.x,dz=r2z(r)-sc.z,d2=dx*dx+dz*dz;if(d2<bd){bd=d2;best=k;}}
         if(best<0)continue;
-        const c=best%N,r=(best/N)|0,x=c2x(c),z=r2z(r),y=H2[best]+.38;
+        const c=best%N,r=(best/N)|0,x=c2x(c),z=r2z(r),y=H2[best]+CAP_H;
         const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
         g.fillStyle='#e8dcc0';g.fillRect(0,0,128,128);g.strokeStyle='#6a1d14';g.lineWidth=8;g.strokeRect(6,6,116,116);
         g.fillStyle='#a3271b';g.font='900 100px Impact,"Arial Black",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(sk,64,70);
@@ -6219,7 +6222,9 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       const topOf=k=>cTop[CMP[k]];
       const used=new Uint8Array(N*N),Q=k=>Math.round(topOf(k)*4);
       const byType={2:{p:[],u:[],c:[],i:[]},3:{p:[],u:[],c:[],i:[]},4:{p:[],u:[],c:[],i:[]},5:{p:[],u:[],c:[],i:[]}}; // 5 = parapeito de borda
-      const face=(B,pts,uvs,f)=>{const b=B.p.length/3;for(const P of pts)B.p.push(P[0],P[1],P[2]);for(const U of uvs)B.u.push(U[0],U[1]);for(let j=0;j<4;j++)B.c.push(f,f,f);B.i.push(b,b+1,b+2,b,b+2,b+3);};
+      /* lateral: os 2 primeiros vértices são o PÉ — mais escuros (sombra de contato) */
+      const face=(B,pts,uvs,f)=>{const b=B.p.length/3,side=pts[0][1]!==pts[2][1];for(const P of pts)B.p.push(P[0],P[1],P[2]);for(const U of uvs)B.u.push(U[0],U[1]);
+        for(let j=0;j<4;j++){const g=side&&j<2?f*.6:f;B.c.push(g,g,g);}B.i.push(b,b+1,b+2,b,b+2,b+3);};
       for(let r=0;r<N;r++)for(let c=0;c<N;c++){const k=r*N+c,v=solid[k];
         if((v!==2&&v!==3&&v!==4)||used[k]||inCar(c,r))continue;
         const q0=Q(k);let w=1;while(c+w<N&&!used[k+w]&&solid[k+w]===v&&Q(k+w)===q0&&!inCar(c+w,r))w++;
@@ -6273,7 +6278,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       const cornerH=(k,r,c)=>{let sm=0,n=0;
         for(const [rr,cc] of [[r-1,c-1],[r-1,c],[r,c-1],[r,c]]){if(rr<0||cc<0||rr>=N||cc>=N)continue;const q=rr*N+cc;
           if(solid[q]===1&&Math.abs(H2[q]-H2[k])<1.0){sm+=H2[q];n++;}}
-        return (n?sm/n:H2[k])+.38;};
+        return (n?sm/n:H2[k])+CAP_H;};
       const ch=new Float32Array(N*N*4); // alturas dos 4 cantos por célula: 00,10,11,01
       /* v178: LATERAIS em geometria própria, com o arenito das paredes
          (antes iam no material do telhado). u contínuo em coordenada de mundo. */
@@ -6321,7 +6326,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
           const base=vp.length/3,f=.98;
           for(const P of [pA,pC,pB]){vp.push(P[0],P[2],P[1]);vu.push(P[0]*.12,P[1]*.12);vc.push(f,f*.985,f*.955);}
           vi.push(base,base+1,base+2);
-          const g0=kc?H2[k]+.38:hAtGround((pA[0]+pB[0])/2,(pA[1]+pB[1])/2);
+          const g0=kc?H2[k]+CAP_H:hAtGround((pA[0]+pB[0])/2,(pA[1]+pB[1])/2);
           wallQ(pA[0],pA[1],Math.min(g0,pA[2]),pA[2],pB[0],pB[1],Math.min(g0,pB[2]),pB[2],1.0);
         }}
       /* laterais dos degraus entre telhados vizinhos de níveis diferentes */
@@ -6369,7 +6374,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
          Posição determinística (hash), só no miolo do telhado (longe da rua:
          nada pendura sobre onde os bots andam). Puramente visual. */
       const ms=new THREE.Mesh(gs,new THREE.MeshStandardMaterial({vertexColors:true,map:wallTex,roughness:.96,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
-      ms.receiveShadow=true;ms.castShadow=false;mm.add(ms);
+      ms.receiveShadow=true;ms.castShadow=true;mm.add(ms);mm.castShadow=true; // v179: muros e telhados projetam sombra na rua
       try{mm.add(roofDecor(isCap,H2));}catch(e){}
       try{mm.add(gridBoxes());}catch(e){console.warn('caixas',e);}
       return mm;
