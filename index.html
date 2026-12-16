@@ -5961,8 +5961,10 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         if(DIST[Math.max(0,Math.min(N-1,Math.floor((pz+HALF)/CELL)))*N+Math.max(0,Math.min(N-1,Math.floor((px+HALF)/CELL)))]>2)continue;
         const x0=c*step-76.8,x1=(c+1)*step-76.8,z0=r*step-76.8,z1=(r+1)*step-76.8;
         const pts=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],base=vp.length/3;
+        const hc=hAtGround(px,pz); // v185: célula plana na própria altura (canto interpolado virava rampa na beira do penhasco)
+        let hmn=1e9,hmx=-1e9;for(const [x,z] of pts){const hh=hAtGround(x,z);hmn=Math.min(hmn,hh);hmx=Math.max(hmx,hh);}
         for(const [x,z] of pts){
-          vp.push(x,hAtGround(x,z)-.06,z);
+          vp.push(x,(hmx-hmn>2.0?hmn:hAtGround(x,z))-.06,z);
           vu.push((x+76.8)/153.6,(76.8-z)/153.6);
         }
         vi.push(base,base+2,base+1,base,base+3,base+2);
@@ -6257,7 +6259,8 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         let t=hi.length>cells.length*.5?Math.max(hi[hi.length>>1]+.05,lo+.8):lo+HB[v]; // +5 cm: topo acima do piso da malha (senão some)
         /* grupo na BORDA de um desnível (rua alta de um lado, baixa do outro):
            a caixa sobe acima do nível de cima, senão fica enterrada sob ele */
-        const ledge=up-lo>2.0;
+        const hs=cells.map(k=>HT[k]).sort((a,b)=>a-b),hMed=hs[hs.length>>1];
+        const ledge=up-lo>2.0&&hMed>up-1.2; // v185: só se a caixa está NO nível de cima (mureta da rua de baixo não vira torre)
         if(ledge)t=Math.max(up+.8,lo+.8); // parapeito: 80 cm acima do nível de cima
         cTop.push(t);cLedge.push(ledge);}
       const topOf=k=>cTop[CMP[k]];
@@ -6311,6 +6314,13 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       /* suavização BILATERAL: rampa de rua vira telhado inclinado liso, mas
          desnível grande (rua alta x rua baixa) vira DEGRAU com lateral —
          telhados em níveis, como prédios de verdade, sem "tenda" torta */
+      /* v185: mureta FINA (até 2 células da rua) entre dois níveis pegava a
+         altura da rua mais próxima célula a célula: topo em degraus/pilares.
+         Usa o nível mais alto num raio de 3 células → muro contínuo. */
+      {const H3=H2.slice();
+       for(let r=3;r<N-3;r++)for(let c=3;c<N-3;c++){const k=r*N+c;if(solid[k]!==1||DIST[k]>2||OUT[k])continue;let m=-1e9;
+         for(let dr=-3;dr<=3;dr++)for(let dc=-3;dc<=3;dc++){const q=k+dr*N+dc;if(solid[q]===0&&HT[q]>m)m=HT[q];}
+         if(m>H3[k])H2[k]=m;}}
       const isCap=k=>solid[k]===1&&DIST[k]>=1&&!OUT[k];
       for(let it=0;it<6;it++){const T=H2.slice();
         for(let r=1;r<N-1;r++)for(let c=1;c<N-1;c++){const k=r*N+c;if(solid[k]!==1)continue;let sm=0,n=0;
