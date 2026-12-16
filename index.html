@@ -5515,6 +5515,15 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         }
       }
     }
+    /* v173: ALTURA DA RUA mais próxima por célula (BFS a partir das células
+       de chão livre). A HT numa célula de caixa guarda o TOPO da caixa, então
+       "altura da grade" não separa topo de caixa do chão ao lado dela. */
+    const STH=new Float32Array(N*N),sthD=new Int16Array(N*N).fill(-1);
+    {const q=[];for(let k=0;k<N*N;k++)if(solid[k]===0){STH[k]=HT[k];sthD[k]=0;q.push(k);}
+     for(let h=0;h<q.length;h++){const k=q[h],cc=k%N,rr=(k/N)|0;
+       for(const nk of [cc>0?k-1:-1,cc<N-1?k+1:-1,rr>0?k-N:-1,rr<N-1?k+N:-1]){if(nk<0)continue;
+         if(sthD[nk]<0){sthD[nk]=sthD[k]+1;STH[nk]=STH[k];q.push(nk);}else if(sthD[nk]===sthD[k]+1&&STH[k]<STH[nk])STH[nk]=STH[k];}}}
+    const streetH=(x,z)=>STH[Math.max(0,Math.min(N-1,(z+HALF)/CELL|0))*N+Math.max(0,Math.min(N-1,(x+HALF)/CELL|0))];
     for(let f=0;f<nF;f++){
       const a=fc[f*3],b=fc[f*3+1],c=fc[f*3+2];
       const ax=pos[a*3],ay=pos[a*3+1],az=pos[a*3+2];
@@ -5563,7 +5572,17 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
           }
         }
         const extH=Math.max(Math.abs(pos[b*3]-ax),Math.abs(pos[c*3]-ax),Math.abs(pos[b*3]-pos[c*3]),Math.abs(pos[b*3+2]-az),Math.abs(pos[c*3+2]-az),Math.abs(pos[b*3+2]-pos[c*3+2]));
-        if(dk<=K_SHELL&&(sv===2||sv===3||sv===4)&&dhf>=-3&&dhf<=1.4&&!inCar(ec,er)&&extH<=7)(sv===2?iEW:sv===3?iEM:iES).push(a,b,c);
+        /* topo de caixa precisa estar ACIMA da rua ao lado (>=0.45 nos 3
+           vértices): piso vizinho a caixa não vira mais "tampa de madeira" */
+        const yMinF=Math.min(ay,pos[b*3+1],pos[c*3+1]),yMaxF=Math.max(ay,pos[b*3+1],pos[c*3+1]);
+        const stMin=Math.min(streetH(ax,az),streetH(pos[b*3],pos[b*3+2]),streetH(pos[c*3],pos[c*3+2]),streetH(cx3,cz3));
+        const acimaRua=yMinF-stMin>=.45;
+        const pertoCaixa=(sv===2||sv===3||sv===4)&&dhf>=-3&&dhf<=1.4&&!inCar(ec,er);
+        if(dk<=K_SHELL&&(sv===2||sv===3||sv===4)&&dhf>=-3&&dhf<=1.4&&!inCar(ec,er)&&extH<=7&&acimaRua)(sv===2?iEW:sv===3?iEM:iES).push(a,b,c);
+        /* junto de caixa mas não é topo: rente à rua = PISO; inclinada do
+           chão ao topo = rampa de colisão invisível no jogo → escondida */
+        else if(dk<=K_SHELL&&pertoCaixa&&yMaxF-stMin<.45)iF.push(a,b,c);
+        else if(dk<=K_SHELL&&pertoCaixa)iW.push(a,b,c);
         else if(rua&&dk<=K_SHELL)iF.push(a,b,c);
         else if(dk>K_SHELL)iO.push(a,b,c);
         else if(flutua){
@@ -5604,6 +5623,8 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
               const v=solid[Math.max(0,Math.min(N-1,er+dr))*N+Math.max(0,Math.min(N-1,ec+dc))];
               if(v===2||v===3||v===4)sv=v;
             }
+            /* lateral de caixa: o topo da face tem que subir acima da rua */
+            if(sv&&yTop-streetH(cx3,cz3)<.45)sv=0;
             if(sv===2)iSW2.push(a,b,c);else if(sv===3)iSW3.push(a,b,c);else if(sv===4)iSW4.push(a,b,c);else iW.push(a,b,c);
           }else iW.push(a,b,c);
         }
