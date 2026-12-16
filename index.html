@@ -6210,7 +6210,7 @@ function updateDoorMeshes(dt){ /* portas estáticas, como no jogo */ return;
   }
 }
 /* jogadores */
-const ringGeo=new THREE.RingGeometry(1.45,1.85,28);
+const ringGeo=new THREE.RingGeometry(1.45,1.85,28),TRING_GEO=new THREE.RingGeometry(.68,.98,24);
 const meshes={};
 const BX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(.5,.5,1,10),SPH=new THREE.SphereGeometry(1,12,8);
 const matCache={};
@@ -6410,50 +6410,51 @@ function numTex(n){
 }
 function makeMesh(p){
   const side=p.team.side,CTs=side==='CT';
-  const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);inner.scale.setScalar(1.3);
-  const bodyMat=new THREE.MeshStandardMaterial({color:COL[side],roughness:.6,metalness:.05,map:camoTex(CAMO_KINDS[p.slot%CAMO_KINDS.length])});
+  const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);inner.scale.setScalar(1.22); // v176: proporção de adulto (era 1.3 com cabeça de boneco)
+  const bodyMat=new THREE.MeshStandardMaterial({color:CTs?0x55657a:0x75664c,roughness:.75,metalness:0,map:camoTex(CAMO_KINDS[p.slot%CAMO_KINDS.length])}); // v176: farda sóbria (CT cinza-azulado, TR terra)
   const hv=(()=>{let h=7;for(const ch of String(p.id)+p.name)h=(h*31+ch.charCodeAt(0))>>>0;return [(h%97)/97,((h>>3)%89)/89,((h>>6)%83)/83];})(),SKT=[0xf0d0b0,0xd9b99a,0xc9a37c,0xa87a56,0x7a5238];
-  const skin=mat(SKT[Math.floor(hv[0]*SKT.length)],.75),pants=new THREE.MeshStandardMaterial({color:CTs?0x2c3850:0x6a5f3e,roughness:.8,map:camoTex(CAMO_KINDS[(p.slot+3)%CAMO_KINDS.length])}),boot=mat(0x14161a,.7),vest=mat(CTs?0x2d4f86:0x8a6a22,.6),cloth=mat(0x1b1c1f,.8);
+  const skin=mat(SKT[Math.floor(hv[0]*SKT.length)],.75),pants=new THREE.MeshStandardMaterial({color:CTs?0x2c3850:0x6a5f3e,roughness:.8,map:camoTex(CAMO_KINDS[(p.slot+3)%CAMO_KINDS.length])}),boot=mat(0x14161a,.7),vest=mat(CTs?0x2b3747:0x4c4332,.7),cloth=mat(0x1b1c1f,.8);
   // ---- soldado: formas arredondadas (cilindros/esferas) em vez de blocos ----
   const tpc={},HQ=QUAL==='high';
   const tp=(par,rt,rb,h,x,y,z,m,sx,sz,sh)=>{const k=rt+'_'+rb+'_'+h;const ge=tpc[k]||(tpc[k]=new THREE.CylinderGeometry(rt,rb,h,14));const o=new THREE.Mesh(ge,m);o.position.set(x,y,z);o.scale.set(sx||1,1,sz||1);if(sh!==false)o.castShadow=true;par.add(o);return o;};
   const sp=(par,r,x,y,z,m,sx,sy,sz)=>{const o=new THREE.Mesh(SPH,m);o.scale.set(r*(sx||1),r*(sy||1),r*(sz||1));o.position.set(x,y,z);o.castShadow=true;par.add(o);return o;};
-  const dark=mat(0x14161a,.6),glove=mat(0x1a1b1e,.7),pad=mat(CTs?0x1d2a42:0x3b3623,.7),vplate=mat(CTs?0x1c2f55:0x6d5319,.5),strap=mat(0x0c0d10,.6);
+  const dark=mat(0x14161a,.6),glove=mat(0x1a1b1e,.7),pad=mat(CTs?0x1f2733:0x3b3426,.7),vplate=mat(CTs?0x232e3c:0x5a4c34,.6),strap=mat(0x0c0d10,.6);
   // grupos: pernas/quadril (giram para a direção do movimento) e tronco (vira para onde mira); cabeça e arma em pivôs próprios
   const lowr=new THREE.Group();inner.add(lowr);
-  const up=new THREE.Group();up.position.y=1.0;inner.add(up);
+  const up=new THREE.Group();up.position.y=1.2;inner.add(up); // v176: quadril 20 cm mais alto (pernas mais longas)
   const U=new THREE.Group();U.position.y=-1.0;up.add(U);
   const C=new THREE.Group();C.position.y=1.35;U.add(C);const Cc=new THREE.Group();Cc.position.y=-1.35;C.add(Cc);   // peito: segundo nível da coluna
   const Hd=new THREE.Group();Hd.position.y=2.0;Cc.add(Hd);const Hc=new THREE.Group();Hc.position.y=-2.0;Hd.add(Hc);
   const Wp=new THREE.Group();Wp.position.y=1.6;Cc.add(Wp);const Wc=new THREE.Group();Wc.position.y=-1.6;Wp.add(Wc);
   // pernas (pivô no quadril, joelho articulado): coxa, joelheira, canela, bota
-  const mkLeg=x=>{const l=new THREE.Group();l.position.set(x,1.0,0);
-    tp(l,.2,.15,.55,0,-.27,0,pants,1,1.05);
-    const k=new THREE.Group();k.position.y=-.55;l.add(k);
-    if(HQ)sp(k,.14,0,0,.09,pad,1,.9,.8);
-    tp(k,.15,.12,.42,0,-.21,0,pants,1,1.05);
-    tp(k,.145,.15,.22,0,-.33,0,boot,1,1.1);
-    const an=new THREE.Group();an.position.y=-.42;k.add(an);                 // tornozelo
+  const mkLeg=x=>{const l=new THREE.Group();l.position.set(x,1.2,0);
+    tp(l,.17,.13,.66,0,-.33,0,pants,1,1.05);
+    const k=new THREE.Group();k.position.y=-.66;l.add(k);
+    if(HQ)sp(k,.12,0,0,.08,pad,1,.9,.8);
+    tp(k,.13,.105,.52,0,-.26,0,pants,1,1.05);
+    tp(k,.125,.135,.22,0,-.43,0,boot,1,1.1);
+    const an=new THREE.Group();an.position.y=-.52;k.add(an);                 // tornozelo
     sp(an,.15,0,0,.06,boot,1,.55,1.25);                                       // calcanhar/meio do pé
     const to=new THREE.Group();to.position.set(0,0,.2);an.add(to);sp(to,.11,0,0,.06,boot,1,.5,1.1); // dedos do pé dobram na passada
     l.userData.knee=k;l.userData.an=an;l.userData.to=to;lowr.add(l);return l;};
-  const legL=mkLeg(-.22),legR=mkLeg(.22);
+  const legL=mkLeg(-.19),legR=mkLeg(.19);
   // quadril, tronco, colete com placa e porta-carregadores, ombreiras
-  tp(lowr,.4,.4,.2,0,1.06,0,pants,1,.62);
-  tp(lowr,.47,.42,.1,0,1.1,0,strap,1,.66);
-  const torso=tp(Cc,.5,.43,.95,0,1.5,0,bodyMat,1,.6);
-  tp(Cc,.52,.47,.62,0,1.56,0,vest,1,.66);
-  box(Cc,.5,.4,.08,0,1.58,.38,vplate);
+  tp(lowr,.35,.36,.22,0,1.25,0,pants,1,.62);
+  tp(lowr,.4,.37,.1,0,1.3,0,strap,1,.66);
+  const torso=tp(Cc,.43,.36,.95,0,1.5,0,bodyMat,1,.6);
+  tp(Cc,.46,.41,.62,0,1.56,0,vest,1,.66);
+  box(Cc,.44,.4,.08,0,1.58,.33,vplate);
   if(HQ){for(let i=-1;i<=1;i++)box(Cc,.15,.2,.1,i*.2,1.28,.4,dark,false);
-  box(Cc,.08,.5,.5,-.34,1.62,0,strap,false);box(Cc,.08,.5,.5,.34,1.62,0,strap,false);}
-  const shL=sp(Cc,.19,-.52,1.9,0,bodyMat,1,.8,1),shR=sp(Cc,.19,.52,1.9,0,bodyMat,1,.8,1);tp(U,.43,.44,.24,0,1.2,0,strap,1,.62);
+  box(Cc,.08,.5,.44,-.3,1.62,0,strap,false);box(Cc,.08,.5,.44,.3,1.62,0,strap,false);}
+  const shL=sp(Cc,.16,-.45,1.9,0,bodyMat,1,.8,1),shR=sp(Cc,.16,.45,1.9,0,bodyMat,1,.8,1);tp(U,.37,.38,.24,0,1.2,0,strap,1,.62);
   if(HQ)sp(Cc,.06,-.3,1.7,.4,dark);
   // mochila só no portador da bomba (a C4 vai presa nela); número do slot nas costas do colete
   const packG=new THREE.Group();packG.visible=false;Cc.add(packG);
   box(packG,.62,.7,.28,0,1.5,-.42,CTs?mat(0x2a3446,.7):mat(0x5b5238,.7));
   if(HQ)tp(packG,.12,.12,.7,0,1.92,-.42,CTs?mat(0x3a4a66,.8):mat(0x7a6a42,.8),1,1).rotation.z=Math.PI/2;
   // pescoço e cabeça
-  tp(Cc,.12,.13,.2,0,2.0,0,skin);
+  tp(Cc,.1,.12,.26,0,2.02,0,skin);
+  const hcN0=Hc.children.length;                     // v176: cabeça inteira (capacete/balaclava) numa escala de adulto
   const head=sp(Hc,.29,0,2.2,0,skin,1,1.08,1);
   if(CTs){
     const cap=new THREE.Mesh(new THREE.SphereGeometry(.38,16,10,0,Math.PI*2,0,Math.PI/1.9),mat(0x1d2a42,.45));cap.position.y=2.2;cap.scale.set(1,1.05,1.1);cap.castShadow=true;Hc.add(cap);
@@ -6467,11 +6468,13 @@ function makeMesh(p){
     const wrap=new THREE.Mesh(new THREE.SphereGeometry(.36,16,10,0,Math.PI*2,0,Math.PI/2.3),mat(0x5a4f33,.8));wrap.position.y=2.27;wrap.scale.set(1,1.05,1.05);Hc.add(wrap);
     tp(Hc,.19,.24,.12,0,2.0,.02,mat(0x5a4f33,.8),1,1.1);                  // gola do lenço
   }
+  {const Hs=new THREE.Group();Hs.position.y=2.2;Hs.scale.setScalar(.62);
+   for(const o of Hc.children.slice(hcN0)){o.position.y-=2.2;Hs.add(o);}Hc.add(Hs);Hs.position.y=2.2-.06;}
   // braços apontando para a arma (cilindros) + luvas
   // braços articulados (ombro-cotovelo-mão): as pontas seguem as mãos na arma e o cotovelo é resolvido por IK a cada quadro
   const seg=()=>{const o=new THREE.Mesh(CYL,bodyMat);o.castShadow=true;Cc.add(o);return o;};
   const uaR=seg(),faR=seg(),uaL=seg(),faL=seg();
-  const elR=sp(Cc,.115,0,0,0,bodyMat),elL=sp(Cc,.115,0,0,0,bodyMat);
+  const elR=sp(Cc,.085,0,0,0,bodyMat),elL=sp(Cc,.085,0,0,0,bodyMat);
   const armR=uaR,armL=uaL;
   // mãos com dedos: palma, 3 dedos curvados no cabo, indicador (gatilho) e polegar
   const mkHand=(x,y,z)=>{const h=new THREE.Group();h.position.set(x,y,z);Wc.add(h);
@@ -6487,6 +6490,10 @@ function makeMesh(p){
   const flash=new THREE.Object3D();flash.position.set(.3,1.5,1.6);Wc.add(flash);
   const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false}));
   ring.rotation.x=-Math.PI/2;ring.position.y=.08;ring.renderOrder=3;ring.visible=false;scene.add(ring);
+  /* v176: farda sóbria se confunde com o chão visto de cima — anel discreto
+     na cor do time no pé de cada soldado mantém a leitura tática */
+  const tring=new THREE.Mesh(TRING_GEO,new THREE.MeshBasicMaterial({color:COL[side],transparent:true,opacity:.8,depthWrite:false}));
+  tring.rotation.x=-Math.PI/2;tring.renderOrder=2;tring.visible=false;scene.add(tring);
   scene.add(g);
   const tag=document.createElement('div');tag.className='tag';
   tag.innerHTML='<span class="nm"></span><span class="hpb"><i></i></span><span class="prog" hidden><i></i></span><span class="sx" hidden></span>';
@@ -6495,11 +6502,11 @@ function makeMesh(p){
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(18*3),3));lg.setDrawRange(0,0);
   const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.6,depthTest:false}));line.renderOrder=2;line.frustumCulled=false;scene.add(line);
   const dest=new THREE.Mesh(new THREE.RingGeometry(.7,1.1,16),new THREE.MeshBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.7,depthTest:false}));dest.rotation.x=-Math.PI/2;dest.position.y=.1;dest.renderOrder=2;dest.visible=false;scene.add(dest);
-  return {g,inner,corpse,bodyMat,bomb,flash,uaR,faR,uaL,faL,elR,elL,legL,legR,kneeL:legL.userData.knee,kneeR:legR.userData.knee,anL:legL.userData.an,anR:legR.userData.an,toL:legL.userData.to,toR:legR.userData.to,C,shL,shR,lowr,up,U,Hd,Wp,packG,torso,head,wgrp,hv:hv,wk:null,t:Math.random()*6,armR,armL,handR,handL,ring,tag,line,dest,nm:tag.children[0],hp:tag.children[1].firstChild,prog:tag.children[2],progI:tag.children[2].firstChild,sx:tag.children[3],side:p.team.side};
+  return {g,inner,corpse,bodyMat,bomb,flash,uaR,faR,uaL,faL,elR,elL,legL,legR,kneeL:legL.userData.knee,kneeR:legR.userData.knee,anL:legL.userData.an,anR:legR.userData.an,toL:legL.userData.to,toR:legR.userData.to,C,shL,shR,lowr,up,U,Hd,Wp,packG,torso,head,wgrp,hv:hv,wk:null,t:Math.random()*6,armR,armL,handR,handL,ring,tring,tag,line,dest,nm:tag.children[0],hp:tag.children[1].firstChild,prog:tag.children[2],progI:tag.children[2].firstChild,sx:tag.children[3],side:p.team.side};
 }
 function syncMeshes(){
   // recria quando times mudam (nova partida / troca de lado)
-  for(const k in meshes){if(k==='_for'){continue;}const m=meshes[k];scene.remove(m.g);scene.remove(m.ring);scene.remove(m.line);scene.remove(m.dest);m.tag.remove();delete meshes[k];}
+  for(const k in meshes){if(k==='_for'){continue;}const m=meshes[k];scene.remove(m.g);scene.remove(m.ring);if(m.tring)scene.remove(m.tring);scene.remove(m.line);scene.remove(m.dest);m.tag.remove();delete meshes[k];}
   for(const t of G.teams)for(const p of t.players)meshes[p.id]=makeMesh(p);
   meshes._for=G.teams.map(t=>t.id+t.side).join();
 }
@@ -6863,7 +6870,7 @@ function renderWorld(dt){
     // vivo: boneco animado; morto: cai para trás (em vez da caixa) e fica no chão
     m.corpse.visible=false;m.inner.visible=true;
     if(p.alive){
-      m.dT=0;m.inner.rotation.x=0;m.inner.rotation.z=0;m.inner.position.y=0;m.wgrp.visible=true;m.bodyMat.color.setHex(p.flashT>0?0xffffff:COL[p.team.side]);
+      m.dT=0;m.inner.rotation.x=0;m.inner.rotation.z=0;m.inner.position.y=0;m.wgrp.visible=true;m.bodyMat.color.setHex(p.flashT>0?0xffffff:(p.team.side==='CT'?0x55657a:0x75664c)); // v176: farda sóbria
     }else{
       m.dT=(m.dT||0)+dt;const k=Math.min(1,m.dT/.5),e=1-Math.pow(1-k,3)+(k>.7?Math.sin((k-.7)*Math.PI/.3*2)*.02*(1-k):0);
       m.inner.rotation.x=-Math.PI/2*e;m.inner.rotation.z=(m.hv?(m.hv[1]-.5)*.7:0)*e;m.inner.position.y=.85*e;m.wgrp.visible=false;
@@ -6871,8 +6878,8 @@ function renderWorld(dt){
       if(!NOGL){m.up.rotation.set(-.25*e,0,0);m.C.rotation.set(-.15*e,.2*e,0);m.lowr.rotation.y=0;m.legL.rotation.set(-.35*e,0,-.12*e);m.legR.rotation.set(.25*e,0,.16*e);m.kneeL.rotation.x=.3*e;m.kneeR.rotation.x=.1*e;m.Hd.rotation.set(-.2*e,.3*e,.15*e);
         m.anL.rotation.x=.3*e;m.anR.rotation.x=-.2*e;m.toL.rotation.x=0;m.toR.rotation.x=0;m.shL.position.y=1.9;m.shR.position.y=1.9;
         _sR.set(.44,1.8,.02);_sL.set(-.44,1.8,.02);
-        _hv.set(.8+.15*e,1.5-.6*e,.35-.5*e);ikArm(m.uaR,m.faR,m.elR,_sR,_hv,1,.56,.56,.23,.19);
-        _hv.set(-.85,1.45-.5*e,.1-.3*e);ikArm(m.uaL,m.faL,m.elL,_sL,_hv,-1,.56,.56,.23,.19);}
+        _hv.set(.8+.15*e,1.5-.6*e,.35-.5*e);ikArm(m.uaR,m.faR,m.elR,_sR,_hv,1,.56,.56,.165,.135);
+        _hv.set(-.85,1.45-.5*e,.1-.3*e);ikArm(m.uaL,m.faL,m.elL,_sL,_hv,-1,.56,.56,.165,.135);}
     }
     m.flash.intensity=p.muzzleT>0&&p.alive?2.6:0;if(m.flash.intensity>0&&_mzN<2){m.flash.getWorldPosition(_mzV);mzPool[_mzN].position.copy(_mzV);mzPool[_mzN].intensity=2.6;_mzN++;}
     if(!NOGL&&p.alive){const wk=WK.get(p.wpn);
@@ -6932,16 +6939,17 @@ function renderWorld(dt){
      m.Wp.updateMatrix();
      {const hr=m.handR.position,hl=m.handL.position,sw2=Math.sin(ph*2)*.025*mk,pull=rk*(.5+.5*Math.sin(now*9));
       _sR.set(.44,1.8+(m.shR.position.y-1.9),.02);_sL.set(-.44,1.8+(m.shL.position.y-1.9),.02);
-      _hv.set(hr.x,hr.y-1.6,hr.z-rec*.6).applyEuler(m.Wp.rotation).add(m.Wp.position);ikArm(m.uaR,m.faR,m.elR,_sR,_hv,1,.56,.56,.23,.19);
-      _hv.set(hl.x+.1*rk,hl.y-1.6+sw2-.42*rk+.06*pull,hl.z-rec*.3-.5*rk+.08*pull).applyEuler(m.Wp.rotation).add(m.Wp.position);ikArm(m.uaL,m.faL,m.elL,_sL,_hv,-1,.56,.56,.23,.19);}
+      _hv.set(hr.x,hr.y-1.6,hr.z-rec*.6).applyEuler(m.Wp.rotation).add(m.Wp.position);ikArm(m.uaR,m.faR,m.elR,_sR,_hv,1,.56,.56,.165,.135);
+      _hv.set(hl.x+.1*rk,hl.y-1.6+sw2-.42*rk+.06*pull,hl.z-rec*.3-.5*rk+.08*pull).applyEuler(m.Wp.rotation).add(m.Wp.position);ikArm(m.uaL,m.faL,m.elL,_sL,_hv,-1,.56,.56,.165,.135);}
      // dedos: indicador no gatilho (aperta no tiro), mãos abertas ao plantar/defusar
      {const open=(p.planting||p.defusing)?1:0,fr=m.handR.userData,fl=m.handL.userData;
       for(const f of fr.fs)f.rotation.x=.9-open*.7+Math.sin(now*1.3+off)*.03;for(const f of fl.fs)f.rotation.x=.9-open*.7-rk*.3;
       fr.idx.rotation.x=open?-.2:(p.muzzleT>0?.7:(aim?-.05:.25));fl.idx.rotation.x=.4-open*.5;
       fr.th.rotation.z=.5-open*.5;fl.th.rotation.z=.5-open*.5;}
-     const hv=m.hv||[.5,.5,.5];m.inner.scale.set(1.3*(.94+.1*hv[1]),(.96+.08*hv[0]),1.3*(.94+.1*hv[1]));}
+     const hv=m.hv||[.5,.5,.5];m.inner.scale.set(1.1*(.94+.1*hv[1]),(.96+.08*hv[0]),1.1*(.94+.1*hv[1]));} // v176: largura 1.1 (era 1.3: corpo atarracado)
     const own=p.team===G.human&&!G.demo;
     m.ring.visible=false;m.ring.position.set(p.x,gy+.08,p.z);
+    if(m.tring){m.tring.visible=p.alive;m.tring.position.set(p.x,gy+.06,p.z);}
     // linha de ordem
     let showLine=false;
     if(own&&p.alive&&p.path&&p.pi<p.path.length&&(G.sel.has(p.slot)||p.manual)){
