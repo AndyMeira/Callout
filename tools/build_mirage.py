@@ -21,8 +21,11 @@ NAV, GRID, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 GEO = sys.argv[4] if len(sys.argv) > 4 else None   # geo-mirage.bin: altura REAL das paredes
 N, CELL, HALF = 256, 0.6, 76.8
 ROOF = 1.8      # telhado acima do nível de rua mais alto que o prédio toca
+TSTEP = 1.5     # degrau mínimo entre terraços do miolo
+INNER = 1.3     # miolo do mapa: prédio baixo (maquete, como a Dust2) pra câmera ver a rua
+LOWMAX = 1.1    # mureta real: até aqui (fica abaixo do prédio do miolo)
 BAND = 7.0      # profundidade do quarteirão na borda externa do mapa (m)
-PIECE = 7.2     # tamanho máximo de cada prédio (m) antes de juntar iguais
+PIECE = 4.8     # tamanho máximo de cada prédio (m) antes de juntar iguais
 
 
 def g(p):
@@ -122,6 +125,7 @@ rest = WORLD.difference(U)
 rest = [rest] if rest.geom_type == "Polygon" else list(rest.geoms)
 
 blocks, objs, holes = [], [], []
+FILL = unary_union([Polygon(g.exterior) for g in ([U] if U.geom_type == 'Polygon' else list(U.geoms))])
 near = U.buffer(BAND)
 for p in rest:
     if p.area < 0.05:
@@ -166,10 +170,10 @@ for b in blocks:
                 ring = part.exterior
                 touch = ring.intersection(U.buffer(0.3))
                 if touch.is_empty:
-                    pieces.append([part, None, b])
+                    pieces.append([part, None, b, None])
                     continue
-                hs = [street_h(pt[0], pt[1], 1.2) for pt in list(ring.coords)[::1] if U.distance(Point(pt)) < 0.4]
-                pieces.append([part, max(hs) if hs else None, b])
+                hs = [street_h(pt[0], pt[1], 1.2) for pt in list(ring.segmentize(0.6).coords) if U.distance(Point(pt)) < 0.4]
+                pieces.append([part, max(hs) if hs else None, b, min(hs) if hs else None])
 # prédio sem rua encostada herda do vizinho do mesmo quarteirão
 for it in range(6):
     for pc in pieces:
@@ -180,6 +184,8 @@ for it in range(6):
 for pc in pieces:
     if pc[1] is None:
         pc[1] = street_h(pc[0].centroid.x, pc[0].centroid.y, 30)
+    if pc[3] is None:
+        pc[3] = pc[1]
 # junta vizinhos de altura parecida (menos costuras)
 merged = []
 byb = {}
@@ -190,13 +196,16 @@ for lst in byb.values():
     groups = []
     for pc in lst:
         for gr in groups:
-            if abs(gr[1] - pc[1]) < 0.6 and gr[0].distance(pc[0]) < 0.01:
+            if abs(gr[1] - pc[1]) < 0.6 and abs(gr[2] - pc[3]) < 0.6 and gr[0].distance(pc[0]) < 0.01:
                 gr[0] = gr[0].union(pc[0])
                 gr[1] = max(gr[1], pc[1])
+                gr[2] = min(gr[2], pc[3])
                 break
         else:
-            groups.append([pc[0], pc[1]])
-    merged += groups
+            groups.append([pc[0], pc[1], pc[3]])
+    # borda externa = fora do contorno cheio das áreas jogáveis (pátio/quarteirão
+    # cercado por rua é miolo, mesmo que o bloco encoste na borda do mapa)
+    merged += [(gp, gh, gm, gp.intersection(FILL).area < 0.5 * gp.area) for gp, gh, gm in groups]
 
 # ---- malhas
 rp, ri, rc, wp, wi, wc = [], [], [], [], [], []
@@ -204,6 +213,10 @@ rng = np.random.default_rng(7)
 
 
 def add_roof(poly, y, tint):
+    """y: altura fixa ou função (x, z) -> altura (telhado que acompanha a rua)"""
+    yf = y if callable(y) else (lambda x, z: y)
+    if callable(y):
+        poly = poly.segmentize(1.2)
     polys = [poly] if poly.geom_type == "Polygon" else [q for q in getattr(poly, "geoms", []) if q.geom_type == "Polygon"]
     for q in polys:
         q = q.buffer(0)
@@ -216,7 +229,7 @@ def add_roof(poly, y, tint):
         tri = ec.triangulate_float32(flat, ends)
         base = len(rp) // 3
         for x, z in flat:
-            rp.extend([round(float(x), 3), round(y, 3), round(float(z), 3)])
+            rp.extend([round(float(x), 3), round(yf(x, z), 3), round(float(z), 3)])
             rc.append(tint)
         ri.extend(int(t) + base for t in tri)
         for rr in rings:
@@ -225,12 +238,54 @@ def add_roof(poly, y, tint):
                 mx, mz = (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2
                 d = U.distance(LineString([a, b2]))
                 lo = (street_h(mx, mz, 1.6, min) - 0.4) if d < 1.0 else -2.3
-                if lo >= y - 0.05:
+                ya, yb = yf(*a), yf(*b2)
+                if lo >= min(ya, yb) - 0.05:
                     continue
                 o = len(wp) // 3
-                wp.extend([a[0], lo, a[1], b2[0], lo, b2[1], b2[0], y, b2[1], a[0], y, a[1]])
+                wp.extend([a[0], lo, a[1], b2[0], lo, b2[1], b2[0], round(yb, 3), b2[1], a[0], round(ya, 3), a[1]])
                 wc.extend([round(tint * .62, 3)] * 2 + [round(tint, 3)] * 2)
                 wi.extend([o, o + 1, o + 2, o, o + 2, o + 3])
+
+
+def terraces(part, tint):
+    """miolo: degraus que seguem a rua MAIS PRÓXIMA (cada lado do quarteirão
+    fica baixo em relação à sua rua; o desnível vira degrau no meio)"""
+    minx, minz, maxx, maxz = part.bounds
+    cells = []
+    for r in range(cell(0, minz)[0], cell(0, maxz)[0] + 1):
+        for c in range(cell(minx, 0)[1], cell(maxx, 0)[1] + 1):
+            x, z = (c + .5) * CELL - HALF, (r + .5) * CELL - HALF
+            if part.intersects(box(x - .3, z - .3, x + .3, z + .3)):
+                d = np.hypot(CP[:, 0] - x, CP[:, 1] - z)
+                near = d < d.min() + 0.9
+                cells.append((x, z, float(CP[near, 2].max())))
+    if not cells:
+        return
+    hs = np.array([q[2] for q in cells])
+    # níveis: agrupa alturas a menos de TSTEP (rua em rampa não vira escadinha)
+    lv = []
+    for h in sorted(set(np.round(hs, 2))):
+        if lv and h - lv[-1][0] < TSTEP:
+            lv[-1][1].append(h)
+        else:
+            lv.append([h, [h]])
+    # do nível mais alto pro mais baixo: cada degrau é a sobra suavizada
+    # (contorno redondo, sem serrilhado de célula) do que os de cima não pegaram
+    left = part
+    for i, (base, members) in enumerate(reversed(lv)):
+        top = max(min(members) + INNER, max(members) + 0.4) - INNER   # baixo, mas acima de toda rua do degrau
+        if i == len(lv) - 1:
+            q = left
+        else:
+            sq = [box(x - .3, z - .3, x + .3, z + .3) for x, z, h in cells if round(h, 2) >= base - 1e-6]
+            q = unary_union(sq).buffer(0.9, quad_segs=4).buffer(-0.9, quad_segs=4).buffer(-0.6).buffer(0.6)
+            q = q.intersection(left).simplify(0.25)
+        if q.is_empty:
+            continue
+        left = left.difference(q).buffer(-0.05).buffer(0.05)
+        add_roof(q, top + INNER, tint)
+        if left.is_empty:
+            break
 
 
 # baixo (mureta/caixa, dá pra atirar por cima) x alto: pela altura REAL de cada célula
@@ -254,22 +309,26 @@ def rel_stats(part, h):
 
 
 nlow = 0
-for poly, h in merged:
+for poly, h, hmin, ext in merged:
     tint = round(float(0.9 + 0.15 * rng.random()), 3)
     if LOWU is None:
-        add_roof(poly, h + ROOF, tint)
+        (add_roof(poly, h + ROOF, tint) if ext else terraces(poly, tint))
         continue
     for part, low in ((poly.intersection(LOWU), True), (poly.difference(LOWU), False)):
         if part.is_empty or part.area < 0.15:
             continue
         vs = rel_stats(part, h)
         if low:
-            y = h + (float(np.clip(np.percentile(vs, 70), 0.35, 1.5)) if len(vs) else 1.0)
+            y = h + (float(np.clip(np.percentile(vs, 70), 0.35, LOWMAX)) if len(vs) else 1.0)
             nlow += 1
         else:
-            y = h + (float(np.clip(np.percentile(vs, 50), 1.8, 2.8)) if len(vs) else ROOF)
-        add_roof(part, y, tint)
-print("partes baixas", nlow)
+            y = (h + (float(np.clip(np.percentile(vs, 50), 1.8, 2.8)) if len(vs) else ROOF)) if ext else \
+                max(hmin + INNER, h + 0.5)   # miolo: baixo (maquete), mas nunca abaixo da rua mais alta que encosta
+        if low or ext:
+            add_roof(part, y, tint)
+        else:
+            terraces(part, tint)
+print("partes baixas", nlow, "| miolo", sum(1 for m in merged if not m[3]), "borda", sum(1 for m in merged if m[3]), "| U partes", (1 if U.geom_type=="Polygon" else len(U.geoms)), "| buracos de U", sum(len(g.interiors) for g in ([U] if U.geom_type=="Polygon" else U.geoms)))
 
 # buracos livres: tampa com chão plano na altura da grade
 for poly in holes:
@@ -294,7 +353,7 @@ for poly, top, t in objs:
     flat = np.array(rings[0], dtype=np.float32)
     tri = ec.triangulate_float32(flat, np.array([len(flat)], dtype=np.uint32))
     lo = street_h(poly.centroid.x, poly.centroid.y, 3, min) - 0.3
-    top = float(min(max(top, lo + 0.8), lo + 3.3))   # caixa/pilar: altura real, limitada
+    top = float(min(max(top, lo + 0.8), lo + 2.3))   # caixa/pilar: altura real, limitada
     base = len(op) // 3
     for x, z in flat:
         op.extend([round(float(x), 3), round(top, 3), round(float(z), 3)])

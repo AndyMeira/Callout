@@ -6688,7 +6688,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        é o do jogo, não a escada da grade. Puramente visual; a colisão continua
        na grade. Some com os blocos/laterais/enfeites da grade (fica a borda). */
     if(IS_MIR&&!NOGL)(async()=>{try{
-      const J=await (await fetch('mirage-city.json?v=188')).json();
+      const J=await (await fetch('mirage-city.json?v=190')).json();
       const G=new THREE.Group();G.name='mirCity';
       const up=(P,I)=>{for(let k=0;k<I.length;k+=3){const a=I[k]*3,b=I[k+1]*3,c=I[k+2]*3;
         const ux=P[b]-P[a],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vz=P[c+2]-P[a+2];if(uz*vx-ux*vz<0){const t=I[k+1];I[k+1]=I[k+2];I[k+2]=t;}}};
