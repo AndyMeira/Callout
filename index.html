@@ -6670,14 +6670,14 @@ function numTex(n){
 function makeMesh(p){
   const side=p.team.side,CTs=side==='CT';
   const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);inner.scale.setScalar(1.22); // v176: proporção de adulto (era 1.3 com cabeça de boneco)
-  const bodyMat=new THREE.MeshStandardMaterial({color:CTs?0x55657a:0x75664c,roughness:.75,metalness:0,map:camoTex(CAMO_KINDS[p.slot%CAMO_KINDS.length])}); // v176: farda sóbria (CT cinza-azulado, TR terra)
+  const bodyMat=new THREE.MeshStandardMaterial({color:CTs?0x7487a2:0x9a8762,roughness:.75,metalness:0,map:camoTex(CAMO_KINDS[p.slot%CAMO_KINDS.length])}); // v176: farda sóbria (CT cinza-azulado, TR terra)
   const hv=(()=>{let h=7;for(const ch of String(p.id)+p.name)h=(h*31+ch.charCodeAt(0))>>>0;return [(h%97)/97,((h>>3)%89)/89,((h>>6)%83)/83];})(),SKT=[0xf0d0b0,0xd9b99a,0xc9a37c,0xa87a56,0x7a5238];
-  const skin=mat(SKT[Math.floor(hv[0]*SKT.length)],.75),pants=new THREE.MeshStandardMaterial({color:CTs?0x2c3850:0x6a5f3e,roughness:.8,map:camoTex(CAMO_KINDS[(p.slot+3)%CAMO_KINDS.length])}),boot=mat(0x14161a,.7),vest=mat(CTs?0x2b3747:0x4c4332,.7),cloth=mat(0x1b1c1f,.8);
+  const skin=mat(SKT[Math.floor(hv[0]*SKT.length)],.75),pants=new THREE.MeshStandardMaterial({color:CTs?0x4a5872:0x857654,roughness:.8,map:camoTex(CAMO_KINDS[(p.slot+3)%CAMO_KINDS.length])}),boot=mat(0x14161a,.7),vest=mat(CTs?0x3d4d64:0x6b5d43,.7),cloth=mat(0x1b1c1f,.8);
   // ---- soldado: formas arredondadas (cilindros/esferas) em vez de blocos ----
   const tpc={},HQ=QUAL==='high';
   const tp=(par,rt,rb,h,x,y,z,m,sx,sz,sh)=>{const k=rt+'_'+rb+'_'+h;const ge=tpc[k]||(tpc[k]=new THREE.CylinderGeometry(rt,rb,h,14));const o=new THREE.Mesh(ge,m);o.position.set(x,y,z);o.scale.set(sx||1,1,sz||1);if(sh!==false)o.castShadow=true;par.add(o);return o;};
   const sp=(par,r,x,y,z,m,sx,sy,sz)=>{const o=new THREE.Mesh(SPH,m);o.scale.set(r*(sx||1),r*(sy||1),r*(sz||1));o.position.set(x,y,z);o.castShadow=true;par.add(o);return o;};
-  const dark=mat(0x14161a,.6),glove=mat(0x1a1b1e,.7),pad=mat(CTs?0x1f2733:0x3b3426,.7),vplate=mat(CTs?0x232e3c:0x5a4c34,.6),strap=mat(0x0c0d10,.6);
+  const dark=mat(0x14161a,.6),glove=mat(CTs?0x2a2e34:0x4a3d2c,.75),pad=mat(CTs?0x2c3646:0x4c4232,.7),vplate=mat(CTs?0x34445a:0x76654a,.6),strap=mat(0x0c0d10,.6);
   // grupos: pernas/quadril (giram para a direção do movimento) e tronco (vira para onde mira); cabeça e arma em pivôs próprios
   const lowr=new THREE.Group();inner.add(lowr);
   const up=new THREE.Group();up.position.y=1.2;inner.add(up); // v176: quadril 20 cm mais alto (pernas mais longas)
@@ -6716,12 +6716,13 @@ function makeMesh(p){
   const hcN0=Hc.children.length;                     // v176: cabeça inteira (capacete/balaclava) numa escala de adulto
   const head=sp(Hc,.29,0,2.2,0,skin,1,1.08,1);
   if(CTs){
-    const cap=new THREE.Mesh(new THREE.SphereGeometry(.38,16,10,0,Math.PI*2,0,Math.PI/1.9),mat(0x1d2a42,.45));cap.position.y=2.2;cap.scale.set(1,1.05,1.1);cap.castShadow=true;Hc.add(cap);
-    box(Hc,.7,.05,.5,0,2.2,.06,mat(0x1d2a42,.45),false);                  // aba do capacete
+    const HEL=[0x4a5a6c,0x55604a,0x3f4c5e][Math.floor(hv[1]*3)];const cap=new THREE.Mesh(new THREE.SphereGeometry(.38,16,10,0,Math.PI*2,0,Math.PI/1.9),mat(HEL,.7));cap.position.y=2.2;cap.scale.set(1,1.05,1.1);cap.castShadow=true;Hc.add(cap);
+    box(Hc,.7,.05,.5,0,2.2,.06,mat(HEL,.7),false);                  // aba do capacete
     box(Hc,.46,.13,.12,0,2.2,.28,mat(0x0b0d12,.25),false);                // óculos/visor
     if(HQ){box(Hc,.1,.1,.12,0,2.46,.2,dark,false);sp(Hc,.07,-.3,2.2,0,dark);sp(Hc,.07,.3,2.2,0,dark);}
   }else{
-    sp(Hc,.33,0,2.2,0,cloth,1,1.02,1);                                    // balaclava
+    const BAL=mat([0x3a3328,0x4d4535,0x2e2c28,0x5a4a36][Math.floor(hv[1]*4)],.85);
+    sp(Hc,.33,0,2.2,0,BAL,1,1.02,1);                                    // balaclava (v183: tecido terroso, não preto)
     box(Hc,.4,.1,.1,0,2.24,.27,skin,false);                               // faixa dos olhos
     if(HQ)box(Hc,.36,.04,.06,0,2.3,.29,dark,false);
     const wrap=new THREE.Mesh(new THREE.SphereGeometry(.36,16,10,0,Math.PI*2,0,Math.PI/2.3),mat(0x5a4f33,.8));wrap.position.y=2.27;wrap.scale.set(1,1.05,1.05);Hc.add(wrap);
@@ -6737,7 +6738,7 @@ function makeMesh(p){
   const armR=uaR,armL=uaL;
   // mãos com dedos: palma, 3 dedos curvados no cabo, indicador (gatilho) e polegar
   const mkHand=(x,y,z)=>{const h=new THREE.Group();h.position.set(x,y,z);Wc.add(h);
-    sp(h,.1,0,0,0,glove,1,.8,1.15);
+    sp(h,.078,0,0,0,glove,1,.8,1.15);
     const fs=[];for(let i=0;i<3;i++){const f=new THREE.Group();f.position.set(-.06+i*.05,-.03,.07);f.rotation.x=.9;h.add(f);tp(f,.022,.02,.1,0,-.05,0,glove,1,1,false);fs.push(f);}
     const idx=new THREE.Group();idx.position.set(.07,0,.08);h.add(idx);{const c=tp(idx,.02,.018,.11,0,0,.05,glove,1,1,false);c.rotation.x=Math.PI/2;}
     const th=new THREE.Group();th.position.set(-.09,.0,.03);th.rotation.set(.3,0,.5);h.add(th);tp(th,.024,.02,.09,0,-.04,0,glove,1,1,false);
@@ -7157,7 +7158,7 @@ function renderWorld(dt){
     // vivo: boneco animado; morto: cai para trás (em vez da caixa) e fica no chão
     m.corpse.visible=false;m.inner.visible=true;
     if(p.alive){
-      m.dT=0;m.inner.rotation.x=0;m.inner.rotation.z=0;m.inner.position.y=0;m.wgrp.visible=true;m.bodyMat.color.setHex(p.flashT>0?0xffffff:(p.team.side==='CT'?0x55657a:0x75664c)); // v176: farda sóbria
+      m.dT=0;m.inner.rotation.x=0;m.inner.rotation.z=0;m.inner.position.y=0;m.wgrp.visible=true;m.bodyMat.color.setHex(p.flashT>0?0xffffff:(p.team.side==='CT'?0x7487a2:0x9a8762)); // v176: farda sóbria
     }else{
       m.dT=(m.dT||0)+dt;const k=Math.min(1,m.dT/.5),e=1-Math.pow(1-k,3)+(k>.7?Math.sin((k-.7)*Math.PI/.3*2)*.02*(1-k):0);
       m.inner.rotation.x=-Math.PI/2*e;m.inner.rotation.z=(m.hv?(m.hv[1]-.5)*.7:0)*e;m.inner.position.y=.85*e;m.wgrp.visible=false;
