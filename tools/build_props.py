@@ -6,9 +6,10 @@ topo real da malha numa grade fina de 0,3 m, relativo à rua ao lado, e
 extruda colunas retangulares (células vizinhas de mesma altura viram um só
 bloco). Pilha de caixas sai em degraus, como no jogo.
 
-Uso: python3 tools/build_mirage_props.py geo-mirage.bin grid.json mirage-city.json
-     grid.json = {"S": solid[N*N], "HT": HT[N*N]} exportado do jogo.
-Reescreve só a chave "obj" do mirage-city.json.
+Uso: python3 tools/build_mirage_props.py geo-<mapa>.bin grid.json saida.json
+     grid.json = {"S": solid[N*N], "HT": HT[N*N], "car": [células do carro]}
+     exportado do jogo. Mirage: saida = mirage-city.json (reescreve só "obj").
+     Dust2: saida = dust2-props.json (só {"obj": ...}).
 """
 import json, sys, zlib, struct
 import numpy as np
@@ -27,7 +28,10 @@ qv = np.frombuffer(raw, dtype='<u2', count=nV * 3).reshape(-1, 3).astype(np.floa
 fo = -(-nV * 6 // 4) * 4
 F = np.frombuffer(raw, dtype='<u4', offset=fo, count=nF * 3).reshape(-1, 3)
 wx = x0 + qv[:, 0] * (x1 - x0) / 65535; wy = y0 + qv[:, 1] * (y1 - y0) / 65535; wz = z0 + qv[:, 2] * (z1 - z0) / 65535
-P = np.stack([(wx + 3230) / 5120 * 153.6 - 76.8, .03 * wz + 10.5829, (1713 - wy) / 5120 * 153.6 - 76.8], 1)
+# mesma transformação do jogo (index.html, R_)
+R = dict(px=-3230, py=1713, sc=5.0, e=.03, o=10.5829) if 'mirage' in GEO else dict(px=-2476, py=3239, sc=4.4, e=.034101, o=5.9287)
+W = 1024 * R['sc']
+P = np.stack([(wx - R['px']) / W * 153.6 - 76.8, R['e'] * wz + R['o'], (R['py'] - wy) / W * 153.6 - 76.8], 1)
 TOP = np.full((M, M), -9.0)
 for f in F:
     A, B, C = P[f[0]], P[f[1]], P[f[2]]
@@ -59,6 +63,8 @@ while h < len(q):
         elif D[nk] == D[k] + 1 and STH[k] < STH[nk]:
             STH[nk] = STH[k]
 S2, STH2 = S.reshape(N, N), STH.reshape(N, N)
+CAR = np.zeros(N * N, bool); CAR[g.get('car', [])] = True
+CAR2 = np.repeat(np.repeat(CAR.reshape(N, N), 2, 0), 2, 1)
 
 # ---- máscara fina: célula de elemento (ou colada nela) com topo real acima da rua
 par = np.repeat(np.repeat(S2, 2, 0), 2, 1)
@@ -74,7 +80,7 @@ rel = TOP - base
 # não vira coluna); célula do próprio elemento com topo muito alto (pilar até o
 # telhado) fica limitada a CLAMP, pra não tampar a câmera de cima
 CLAMP = 4.5
-mask = near & (par != 1) & (rel >= MINH) & ((rel <= 6.0) | isP)
+mask = near & (par != 1) & ~CAR2 & (rel >= MINH) & ((rel <= 6.0) | isP)
 rel0 = rel.copy()
 rel = np.minimum(rel, CLAMP)
 
@@ -161,7 +167,8 @@ for ci, cells in enumerate(comps):
             oi.extend([o, o + 1, o + 2, o, o + 2, o + 3])
         nb += 1
 
-city = json.load(open(CITY))
+import os
+city = json.load(open(CITY)) if os.path.exists(CITY) and 'mirage' in CITY else {}
 city['obj'] = {"p": op, "i": oi, "t": ot, "m": {"p": mp, "t": mt}}
 json.dump(city, open(CITY, 'w'), separators=(',', ':'))
 print('elementos', sum(1 for c in comps if len(c) >= 3), '| blocos', nb, '| tris', len(oi) // 3)

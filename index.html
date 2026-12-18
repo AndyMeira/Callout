@@ -6441,7 +6441,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        fica na própria altura). Retângulos gulosos por tipo e topo: caixa
        inteira, reta, com textura alinhada ao bloco de 1.2 u da grade. */
     const gridBoxes=()=>{
-      const skipFree=IS_MIR&&!MIR_CITY,skipAll=skipFree; // v195: na Mirage os elementos vêm da malha real (mirage-city obj); v191: caixa solta no meio da rua vem lisa do contorno oficial (mirage-city obj)
+      const skipFree=IS_MIR&&!MIR_CITY,skipAll=skipFree&&!NOGL; // v196: na Mirage os elementos vêm da malha real (addProps). Na Dust2 a malha das caixas é incompleta (lascas, caixas faltando): ficam as caixas da grade; v191: caixa solta no meio da rua vem lisa do contorno oficial (mirage-city obj)
       const G3=new THREE.Group(),HB={2:2.0,3:IS_MIR?3.2:3.4,4:1.4};
       /* altura ÚNICA por grupo conectado do mesmo tipo (sem "torres"): rua
          mais baixa do grupo + altura do tipo; se a maioria das células do
@@ -6705,8 +6705,31 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        offline (tools/build_mirage.py) do nav mesh do CS2: o contorno das ruas
        é o do jogo, não a escada da grade. Puramente visual; a colisão continua
        na grade. Some com os blocos/laterais/enfeites da grade (fica a borda). */
+    /* v196: elementos REAIS (caixas, pilhas, estruturas) da Mirage,
+       gerados offline por tools/build_props.py a partir da malha do CS2:
+       O.m = triângulos reais (madeira 2 / pedra 3); O.p/i/t = colunas
+       (quads) dos pilares altos, limitadas para não tampar a câmera. */
+    const addProps=(O,G)=>{const TC={2:[.66,.5,.34],3:[.8,.7,.57]};
+      const mat=w=>new THREE.MeshStandardMaterial({vertexColors:true,map:w===2?texWood:wallTex,roughness:.88,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip});
+      const put=(pp,uu,cc,ii,w)=>{if(!pp.length)return;const g=new THREE.BufferGeometry();
+        g.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uu,2));g.setAttribute('color',new THREE.Float32BufferAttribute(cc,3));
+        if(ii)g.setIndex(ii);g.computeVertexNormals();const m=new THREE.Mesh(g,mat(w));m.castShadow=true;m.receiveShadow=true;G.add(m);};
+      for(const w of [2,3]){
+        {const P=O.p||[],T=O.t||[],n=P.length/3,pp=[],uu=[],cc=[],ii=[],S=w===2?1.2:2.4;
+          for(let q=0;q<n;q+=4){if((T[q]===2?2:3)!==w)continue;const b=pp.length/3,flat=P[3*q+1]===P[3*q+4]&&P[3*q+1]===P[3*q+7];
+            for(let j=0;j<4;j++){const v=3*(q+j),x=P[v],y=P[v+1],z=P[v+2];pp.push(x,y,z);if(flat)uu.push(x/S,z/S);else uu.push((x+z)/S,y/S);
+              const f=flat?1:(j<2?.62:.9),c=TC[w];cc.push(c[0]*f,c[1]*f,c[2]*f);}
+            ii.push(b,b+1,b+2,b,b+2,b+3);}
+          put(pp,uu,cc,ii,w);}
+        if(O.m){const MP=O.m.p,MT=O.m.t,pp=[],uu=[],cc=[],S=w===2?1.2:2.4;
+          for(let f=0;f<MT.length;f++){if((MT[f]===2?2:3)!==w)continue;const o=9*f;
+            const ax=MP[o+3]-MP[o],ay=MP[o+4]-MP[o+1],az=MP[o+5]-MP[o+2],bx=MP[o+6]-MP[o],by=MP[o+7]-MP[o+1],bz=MP[o+8]-MP[o+2];
+            const nx=Math.abs(ay*bz-az*by),ny=Math.abs(az*bx-ax*bz),nz=Math.abs(ax*by-ay*bx),top=ny>=nx&&ny>=nz,f2=top?1:.86,c=TC[w];
+            for(let j=0;j<3;j++){const x=MP[o+3*j],y=MP[o+3*j+1],z=MP[o+3*j+2];pp.push(x,y,z);
+              if(top)uu.push(x/S,z/S);else if(nx>=nz)uu.push(z/S,y/S);else uu.push(x/S,y/S);cc.push(c[0]*f2,c[1]*f2,c[2]*f2);}}
+          put(pp,uu,cc,null,w);}}};
     if(IS_MIR&&!NOGL)(async()=>{try{
-      const J=await (await fetch('mirage-city.json?v=195')).json();
+      const J=await (await fetch('mirage-city.json?v=196')).json();
       const G=new THREE.Group();G.name='mirCity';
       const up=(P,I)=>{for(let k=0;k<I.length;k+=3){const a=I[k]*3,b=I[k+1]*3,c=I[k+2]*3;
         const ux=P[b]-P[a],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vz=P[c+2]-P[a+2];if(uz*vx-ux*vz<0){const t=I[k+1];I[k+1]=I[k+2];I[k+2]=t;}}};
@@ -6736,32 +6759,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
         for(let i=0;i<n;i++){const t=J.wall.c[i];col[3*i]=t;col[3*i+1]=t*.97;col[3*i+2]=t*.93;}
         const m=mk(P,J.wall.i,{uv,color:col},new THREE.MeshStandardMaterial({vertexColors:true,map:wallTex,roughness:.96,metalness:0,clippingPlanes:clip}));
         m.castShadow=true;}
-      if(J.obj.i.length){ // v195: elementos da malha real (tools/build_mirage_props.py): quads soltos, madeira (2) e pedra (3)
-        const P=J.obj.p,n=P.length/3,TC={2:[.66,.5,.34],3:[.8,.7,.57],4:[.74,.66,.56]};
-        for(const want of [2,3]){const pp=[],uu=[],cc=[],ii=[];
-          for(let q=0;q<n;q+=4){const t=J.obj.t[q]===2?2:3;if(t!==want)continue;const b=pp.length/3;
-            const flat=P[3*q+1]===P[3*q+4]&&P[3*q+1]===P[3*q+7],T=want===2?1.2:2.4;
-            for(let j=0;j<4;j++){const v=3*(q+j),x=P[v],y=P[v+1],z=P[v+2];pp.push(x,y,z);
-              if(flat)uu.push(x/T,z/T);else uu.push((x+z)/T,y/T);
-              const f=flat?1:(j<2?.62:.9);const c=TC[t];cc.push(c[0]*f,c[1]*f,c[2]*f);}
-            ii.push(b,b+1,b+2,b,b+2,b+3);}
-          if(!ii.length)continue;up(pp,ii);
-          const m=mk(pp,ii,{uv:new Float32Array(uu),color:new Float32Array(cc)},new THREE.MeshStandardMaterial({vertexColors:true,map:want===2?texWood:wallTex,roughness:.9,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
-          m.castShadow=true;m.receiveShadow=true;}}
-      if(J.obj.m&&J.obj.m.t.length){ // v195: triângulos REAIS dos elementos baixos (caixa girada sai certa)
-        const MP=J.obj.m.p,MT=J.obj.m.t,TC={2:[.66,.5,.34],3:[.8,.7,.57]};
-        for(const want of [2,3]){const pp=[],uu=[],cc=[];
-          for(let f=0;f<MT.length;f++){if((MT[f]===2?2:3)!==want)continue;const o=9*f;
-            const ax=MP[o+3]-MP[o],ay=MP[o+4]-MP[o+1],az=MP[o+5]-MP[o+2],bx=MP[o+6]-MP[o],by=MP[o+7]-MP[o+1],bz=MP[o+8]-MP[o+2];
-            const nx=Math.abs(ay*bz-az*by),ny=Math.abs(az*bx-ax*bz),nz=Math.abs(ax*by-ay*bx),T=want===2?1.2:2.4;
-            const f2=ny>=nx&&ny>=nz?1:.86,c=TC[want];
-            for(let j=0;j<3;j++){const x=MP[o+3*j],y=MP[o+3*j+1],z=MP[o+3*j+2];pp.push(x,y,z);
-              if(ny>=nx&&ny>=nz)uu.push(x/T,z/T);else if(nx>=nz)uu.push(z/T,y/T);else uu.push(x/T,y/T);
-              cc.push(c[0]*f2,c[1]*f2,c[2]*f2);}}
-          if(!pp.length)continue;const g=new THREE.BufferGeometry();
-          g.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uu,2));g.setAttribute('color',new THREE.Float32BufferAttribute(cc,3));
-          g.computeVertexNormals();const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,map:want===2?texWood:wallTex,roughness:.88,metalness:0,side:THREE.DoubleSide,clippingPlanes:clip}));
-          m.castShadow=true;m.receiveShadow=true;G.add(m);}}
+      addProps(J.obj,G);
       if(MIR_CITY){for(const ch of mCap.children)if(ch.name!=='edgeCity')ch.visible=false;
         mCap.material.visible=false;mCap.castShadow=false;
         mF.position.y=-.12;if(mPatch)mPatch.position.y=-.12;}
