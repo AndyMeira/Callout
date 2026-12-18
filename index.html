@@ -1306,10 +1306,16 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper){
    e uma mureta de 1 célula passava ENTRE eles (atalho atravessando a parede
    e bot enganchado dentro dela). Confere também o meio de cada lado. */
 const CLR_O=[[-1,-1],[-.5,-1],[0,-1],[.5,-1],[1,-1],[-1,1],[-.5,1],[0,1],[.5,1],[1,1],[-1,-.5],[-1,0],[-1,.5],[1,-.5],[1,0],[1,.5],[0,-.5],[0,.5],[-.5,0],[.5,0]];
-function clearAt(x,z,rad){if(solidAt(x,z)||solidAt(x+rad,z+rad)||solidAt(x-rad,z+rad)||solidAt(x+rad,z-rad)||solidAt(x-rad,z-rad))return false;
+/* v193: corpo na escala real. Jogador do CS2 = 32 unidades de largura: na
+   Mirage (0,03 m/u) dá ~0,96 m, raio ~0,48. O raio 0,7 deixava o bot 45% mais
+   largo e 47 passagens do nav oficial (Casa, Site A, Topo do Meio, Apês,
+   Short, Beco do Palácio) ficavam apertadas: ele empacava até "espremer". */
+const BODYK=IS_MIR?.72:1;
+function clearAt(x,z,rad){rad*=BODYK;if(solidAt(x,z)||solidAt(x+rad,z+rad)||solidAt(x-rad,z+rad)||solidAt(x+rad,z-rad)||solidAt(x-rad,z-rad))return false;
   if(rad>CELL*.5)for(const o of CLR_O)if(solidAt(x+o[0]*rad,z+o[1]*rad))return false; // contorno a cada ~rad/2 (< 1 célula)
   return true;}
 function clearH(x,z,rad){ // vale pular por cima de caixa baixa (tipo 2); nunca por parede ou caixa alta
+  rad*=BODYK;
   const t=(px,pz)=>{const c=Math.floor((px+HALF)/CELL),r=Math.floor((pz+HALF)/CELL);if(c<0||r<0||c>=N||r>=N)return 1;const v=solid[r*N+c];return v===0||v===2?0:1;};
   return !(t(x,z)||t(x+rad,z+rad)||t(x-rad,z+rad)||t(x+rad,z-rad)||t(x-rad,z-rad));
 }
@@ -1351,7 +1357,8 @@ function astarML(sc,sr,sL,ec,er,seed,strict,win,eL){
       /* v192: só proíbe célula onde o corpo não cabe; corredor estreito (Mirage em
          escala real: Rampa T, Beco do Palácio, Mercado) era vetado e a rota dava
          a volta no mapa — agora só custa um pouco mais (penalidade abaixo) */
-      if(strict&&!ML.ladK.has(nk)){const cl=C[nL][nk];if(cl<2&&nk!==ei)continue;}
+      // v193: corpo de 0,5 m cabe em vão de 1 célula livre (CLEAR 1); a folga vira só custo
+
       relax(cur,nL*NN+nk,d[2]*(1+W[nL][nk]*.55+Math.max(0,2*GS+1-C[nL][nk])/GS*.25+(seed?laneN(nc,nr,seed)*.9:0)+(FIREZ.length?fireCost(nc,nr):0)));
     }
     const LL=LADAT.get(k);if(LL)for(const l of LL){
@@ -1371,7 +1378,7 @@ function nearestOpenAny(c,r){
   return [c,r];
 }
 /* destinos em célula de dois andares: qual andar (Varanda e Sala da Escada ficam em cima) */
-const MIR_LH=[{x:23.6,z:34.2,r:4.5,L:1},{x:-10,z:-20.5,r:5,L:1}];
+const MIR_LH=[{x:23.6,z:34.2,r:4.5,L:1}]; // v193: Sala da Escada × Underpass fica pelo andar mais perto (clique no Underpass subia a escada)
 function findPathML(sx,sz,tx,tz,seed,win){
   const L0=CURL,NN=N*N,s=nearestOpen(x2c(sx),z2r(sz)),e=nearestOpenAny(x2c(tx),z2r(tz));
   const ek=e[1]*N+e[0];let eL=-1;
@@ -6335,7 +6342,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
     /* v179: altura do corte da maquete (muro "cortado"): 70 cm acima da rua
        dá volume e sombra legível sem tapar os soldados (~2.8 m) vistos de cima */
-    const CAP_H=.7;
+    const CAP_H=IS_MIR&&!MIR_CITY?2.1:.7; // v193 Mirage: real ~8 m na borda da rua; 0,7 ficava abaixo da cintura do bot. 2,1 = acima da cabeça (1,8 m)
     const roofDecor=(isCap,H2)=>{
       const G2=new THREE.Group(),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),C=new THREE.Color();
       const spots={dome:[],tank:[],vent:[],ac:[],rug:[],palm:[]};
