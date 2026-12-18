@@ -28,12 +28,22 @@ def game(V):
 def weld(V,I):
     k=np.round(V/0.002).astype(np.int64);u,inv=np.unique(k,axis=0,return_inverse=True);inv=inv.ravel()
     V2=np.zeros((len(u),3));V2[inv]=V;I2=inv[I];I2=I2[(I2[:,0]!=I2[:,1])&(I2[:,1]!=I2[:,2])&(I2[:,0]!=I2[:,2])];return V2,I2
+MATS={'dust2':[(r'blocklight|meshset|nomerge',255),(r'metal|container|bars|ac_unit|dish|lamp|lantern|car_|truck|tire|tarp|awning|fabric|cloth|300d',254),
+  (r'wood|plank|crate|pallet|door|cart|beam',5),(r'asphalt',1),(r'floortile|brick_ground|tile',3),(r'concrete|stone|curb|step',4),
+  (r'sand|ground|dirt|rock',0),(r'plaster|mudbrick|wall|trim|kasbah|brick|arch|column',2)],
+ 'mirage':[(r'blocklight|meshset|nomerge',255),(r'metal|bars|ac_unit|dish|lamp|lantern|car_|bus|truck|tire|tarp|awning|fabric|cloth|tank|black_simple',254),
+  (r'wood|plank|crate|pallet|door|beam|scaffold|ammo',5),(r'blue',3),(r'salmon|pink',4),(r'marble|stonestep|step|curb',1),
+  (r'brick|sitebwall|cinder',6),(r'ground|tile|blacktop|sand',0),(r'plaster|top_ver|mid_ver|base|wall|tower|trim|arch',2)]}[MP]
+def matid(n):
+    for pat,i in MATS:
+        if re.search(pat,n):return i
+    return 254
 pal=[('crate.*painted',(110,140,160)),('plaster_blue|blue',(150,172,190)),('salmo|pink|red_wall',(214,158,138)),('yellow',(222,196,138)),('marble',(226,220,208)),('brick',(178,124,92)),('awning|canopy',(176,92,70)),('crate|pallet|wood|plank|cart|door',(150,105,65)),('tarp|awning|fabric|cloth',(170,120,80)),('metal|container|bars|ac_unit|dish|lamp|lantern|300d|car_|truck|tire',(110,112,115)),
      ('blend|ground|asphalt|floortile|brick_ground|curb',(196,176,140)),('trim|merlon|arch|column|bracket|frame|window',(215,200,170)),('',(205,182,145))]
 DROP='tree|branches|cables|electric|telephone|wire|power_pole|antenna|insulator|palm|weeds|sagebrush|sumac|agave|grass|plant|pottery|small_rocks|garbage|wire_attach'
 LITE='|trim|merlon|bracket|window|bars|lantern|lamp|dish|ac_unit|sign|satellite|rubble|debris|piles_small|cable|pipe|vent|chain'
 for tag,extra in (('full',''),('lite',LITE)):
-    pos=[];col=[];idx=[];off=0
+    pos=[];col=[];idx=[];mid=[];off=0
     for n,V,I in O:
         if re.search(DROP+extra,n):continue
         base=re.search('_s_cb_|blocklight|_s_mesh|blend|ground|asphalt|floortile|plaster|_c\\d+_s_',n)
@@ -43,12 +53,12 @@ for tag,extra in (('full',''),('lite',LITE)):
             except Exception:pass
         if len(I)==0:continue
         used=np.unique(I);m=-np.ones(len(V),int);m[used]=np.arange(len(used));V=V[used];I=m[I]
-        G=game(V);c=next(cc for pat,cc in pal if re.search(pat,n))
-        pos.append(G.astype(np.float32));col.append(np.tile(np.array(c,np.uint8),(len(G),1)));idx.append((I+off).astype(np.uint32));off+=len(G)
-    pos=np.vstack(pos);col=np.vstack(col);I3=np.vstack(idx);ov=overhead(pos,I3)
+        G=game(V);c=next(cc for pat,cc in pal if re.search(pat,n));mi=matid(n)
+        pos.append(G.astype(np.float32));col.append(np.tile(np.array(c,np.uint8),(len(G),1)));mid.append(np.full(len(G),mi,np.uint8));idx.append((I+off).astype(np.uint32));off+=len(G)
+    pos=np.vstack(pos);col=np.vstack(col);mid=np.concatenate(mid);I3=np.vstack(idx);ov=overhead(pos,I3)
     idx=np.concatenate([I3[~ov].ravel(),I3[ov].ravel()]);nb=int((~ov).sum())*3
     print(tag,'teto/arcos',int(ov.sum()),'tris')
     q=np.round((pos+np.array([80,20,80]))/np.array([160,60,160])*65535).clip(0,65535).astype(np.uint16)
-    body=np.array([len(pos),len(idx),nb],np.uint32).tobytes()+q.tobytes()+col.tobytes()
+    body=np.array([len(pos),len(idx),nb],np.uint32).tobytes()+q.tobytes()+col.tobytes()+mid.tobytes()
     body+=b'\0'*((4-len(body)%4)%4)+idx.tobytes()
-    open(f'{MP}_{tag}.bin','wb').write(body);print(tag,'vértices',len(pos),'tris',len(idx)//3,'MB',round(len(body)/1e6,1))
+    open(f'{MP}_{tag}.bin3','wb').write(body);print(tag,'vértices',len(pos),'tris',len(idx)//3,'MB',round(len(body)/1e6,1))
