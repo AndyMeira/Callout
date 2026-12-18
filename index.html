@@ -6342,7 +6342,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
       const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
     /* v179: altura do corte da maquete (muro "cortado"): 70 cm acima da rua
        dá volume e sombra legível sem tapar os soldados (~2.8 m) vistos de cima */
-    const CAP_H=IS_MIR&&!MIR_CITY?2.1:.7; // v193 Mirage: real ~8 m na borda da rua; 0,7 ficava abaixo da cintura do bot. 2,1 = acima da cabeça (1,8 m)
+    const CAP_H=IS_MIR&&!MIR_CITY?3.2:.7; // v194 Mirage: real 8 m+ na borda da rua; 3,2 m = quase 2 bonecos, sem tampar a rua na câmera de cima
     const roofDecor=(isCap,H2)=>{
       const G2=new THREE.Group(),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),C=new THREE.Color();
       const spots={dome:[],tank:[],vent:[],ac:[],rug:[],palm:[]};
@@ -6442,7 +6442,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        inteira, reta, com textura alinhada ao bloco de 1.2 u da grade. */
     const gridBoxes=()=>{
       const skipFree=IS_MIR&&!MIR_CITY; // v191: caixa solta no meio da rua vem lisa do contorno oficial (mirage-city obj)
-      const G3=new THREE.Group(),HB={2:2.0,3:IS_MIR?2.4:3.4,4:1.4};
+      const G3=new THREE.Group(),HB={2:2.0,3:IS_MIR?3.2:3.4,4:1.4};
       /* altura ÚNICA por grupo conectado do mesmo tipo (sem "torres"): rua
          mais baixa do grupo + altura do tipo; se a maioria das células do
          grupo guarda um topo alto (caixa onde se sobe), usa a mediana dele */
@@ -6706,7 +6706,7 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        é o do jogo, não a escada da grade. Puramente visual; a colisão continua
        na grade. Some com os blocos/laterais/enfeites da grade (fica a borda). */
     if(IS_MIR&&!NOGL)(async()=>{try{
-      const J=await (await fetch('mirage-city.json?v=190')).json();
+      const J=await (await fetch('mirage-city.json?v=194')).json();
       const G=new THREE.Group();G.name='mirCity';
       const up=(P,I)=>{for(let k=0;k<I.length;k+=3){const a=I[k]*3,b=I[k+1]*3,c=I[k+2]*3;
         const ux=P[b]-P[a],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vz=P[c+2]-P[a+2];if(uz*vx-ux*vz<0){const t=I[k+1];I[k+1]=I[k+2];I[k+2]=t;}}};

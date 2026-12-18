@@ -353,7 +353,7 @@ for poly, top, t in objs:
     flat = np.array(rings[0], dtype=np.float32)
     tri = ec.triangulate_float32(flat, np.array([len(flat)], dtype=np.uint32))
     lo = street_h(poly.centroid.x, poly.centroid.y, 3, min) - 0.3
-    top = float(min(max(top, lo + 0.8), lo + 2.3))   # caixa/pilar: altura real, limitada
+    top = float(min(max(top, lo + 0.8), lo + 4.3))   # caixa/pilar: altura real (v194: até 4 m, estrutura do B), limitada
     base = len(op) // 3
     for x, z in flat:
         op.extend([round(float(x), 3), round(top, 3), round(float(z), 3)])
