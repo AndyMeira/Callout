@@ -6706,6 +6706,60 @@ scene.add=sceneAddReal; // fim da captura estática: daqui pra frente é dinâmi
        caixas tortas/ocas e madeira no chão) */
     for(const q of [mEW,mEM,mES,mSW2,mSW3,mSW4,mLow,mR])q.visible=false;
     REAL.applyWallsVisual=()=>{}; // compat: a visão limpa é a única
+    /* v198: DUST2 com a malha OFICIAL de render do CS2 (tools/build_d2_visual.py:
+       arquivos do jogo -> malha simplificada com cor por material) em "PLANTA
+       LIMPA": cada pixel acima de (chão da rua + 1,1 m) some, então paredes e
+       telhados viram contorno no chão sem tapar a jogada. As paredes continuam
+       existindo para colisão, visão e tiro (grade + voxels). Onde há dois
+       andares (Extended A sobre o spawn CT), o piso de cima fica tracejado.
+       ?vis=old volta ao visual antigo. Se o download falhar, fica o antigo. */
+    if(!NOGL&&new URLSearchParams(location.search).get('vis')!=='old')(async()=>{try{
+      const tag=QUAL==='low'?'lite':'full';
+      const r=await fetch((IS_MIR?'mir-':'d2-')+tag+'.bin?v=198');if(!r.ok)throw 0;
+      const comp=new Uint8Array(await r.arrayBuffer());
+      if(String.fromCharCode(comp[0],comp[1],comp[2],comp[3])!=='CLD2')throw 0;
+      const raw=await new Response(new Blob([comp.slice(4)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+      const h=new Uint32Array(raw,0,2),nv=h[0],ni=h[1];
+      const q=new Uint16Array(raw,8,nv*3),pos=new Float32Array(nv*3);
+      for(let i=0;i<nv;i++){pos[3*i]=q[3*i]/65535*160-80;pos[3*i+1]=q[3*i+1]/65535*60-20;pos[3*i+2]=q[3*i+2]/65535*160-80;}
+      const co=8+nv*6;let io=co+nv*3;io+=(4-io%4)%4;
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+      g.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(raw,co,nv*3),3,true));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(raw,io,ni),1));g.computeVertexNormals();
+      /* altura do chão por célula: rua = HT; dentro de prédio = rua mais próxima (BFS) */
+      const F=new Float32Array(N*N),D=new Int16Array(N*N).fill(-1),Q=[];let mn=1e9,mx=-1e9;
+      const S_=ML?ML.S[0]:solid,H_=ML?ML.H[0]:HT;
+      for(let k=0;k<N*N;k++)if(!S_[k]){F[k]=H_[k];D[k]=0;Q.push(k);mn=Math.min(mn,F[k]);mx=Math.max(mx,F[k]);}
+      for(let hq=0;hq<Q.length;hq++){const k=Q[hq],c=k%N,rr=(k/N)|0;for(const nk of [c>0?k-1:-1,c<N-1?k+1:-1,rr>0?k-N:-1,rr<N-1?k+N:-1]){if(nk<0)continue;
+        if(D[nk]<0){D[nk]=D[k]+1;F[nk]=F[k];Q.push(nk);}else if(D[nk]===D[k]+1&&F[k]>F[nk])F[nk]=F[k];}}
+      /* andar de cima: laje do Extended A (ctSlabGrid), alargada 2 células */
+      const UP=new Float32Array(N*N).fill(-999),SG=IS_MIR?null:REAL.ctSlabGrid;
+      if(ML)for(let k=0;k<N*N;k++)if(!ML.S[1][k]&&ML.H[1][k]-ML.H[0][k]>2){const c=k%N,rr=(k/N)|0; // Mirage: Varanda, Sala da Escada
+        for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const c2=c+dc,r2=rr+dr;if(c2<0||r2<0||c2>=N||r2>=N)continue;const k2=r2*N+c2;if(ML.H[1][k]>UP[k2])UP[k2]=ML.H[1][k];}}
+      if(SG)for(let k=0;k<N*N;k++)if(SG[k]>0&&SG[k]-HT[k]>2){const c=k%N,rr=(k/N)|0;
+        for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){const c2=c+dc,r2=rr+dr;if(c2<0||r2<0||c2>=N||r2>=N)continue;const k2=r2*N+c2;if(SG[k]>UP[k2])UP[k2]=SG[k];}}
+      const TX=new Float32Array(N*N*4);for(let k=0;k<N*N;k++){TX[4*k]=F[k];TX[4*k+1]=UP[k];TX[4*k+3]=1;}
+      const T=new THREE.DataTexture(TX,N,N,THREE.RGBAFormat,THREE.FloatType);T.magFilter=T.minFilter=THREE.NearestFilter;T.needsUpdate=true;
+      const U={uH:{value:T},uCut:{value:1.1},uHmin:{value:mn},uHmax:{value:mx}};
+      const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+      mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+        sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW;uniform sampler2D uH;uniform float uCut,uHmin,uHmax;')
+          .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+            if(abs(vW.x)>76.8||abs(vW.z)>76.8)discard;
+            vec2 hh=texture2D(uH,(vW.xz+76.8)/153.6).rg;
+            bool upper=hh.g>-900.&&vW.y>=hh.g-.5&&vW.y<=hh.g+uCut;
+            if(!upper&&vW.y>hh.r+uCut)discard;
+            if(upper&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.)discard;
+            bool capF=!gl_FrontFacing;`)
+          .replace('#include <dithering_fragment>',`#include <dithering_fragment>
+            gl_FragColor.rgb*=(.64+.3*clamp((vW.y-uHmin)/(uHmax-uHmin),0.,1.))*vec3(1.05,.96,.84);
+            if(capF)gl_FragColor.rgb=vec3(.23,.19,.16);`);};
+      const nm=new THREE.Mesh(g,mat);nm.name='planta';nm.receiveShadow=true;nm.castShadow=false;nm.frustumCulled=false;
+      sceneAddReal(nm);REAL.plan=nm;REAL.planU=U;
+      m.visible=false;for(const o of REAL.extras)o.visible=(o===REAL.ground);
+      REAL.ground.position.y=mn-.6;REAL.ground.material.color.setHex(0x3b3129);
+    }catch(e){try{console.warn('d2 planta: falhou',e&&e.message||e);}catch(_){}}})();
     /* v186: MIRAGE pela malha OFICIAL — chão, quarteirões e caixas gerados
        offline (tools/build_mirage.py) do nav mesh do CS2: o contorno das ruas
        é o do jogo, não a escada da grade. Puramente visual; a colisão continua
