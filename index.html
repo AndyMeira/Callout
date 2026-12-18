@@ -1487,16 +1487,22 @@ function segCircle(ax,az,bx,bz,cx,cz,r){
 const CT_BLOCK_H=9.5; // altura da estrutura sobre o spawn CT (fundo ~8 m até o topo ~17 m)
 /* v187: raio na oclusão 3D real (voxels de 30 cm da malha oficial). Pula
    35 cm em cada ponta: o próprio corpo/parede encostada não conta. */
+/* v197: o raio anda em 3D (não só no chão): de cima para baixo, quase na
+   vertical, o passo antigo media só a distância no chão e pulava a laje entre
+   os dois andares (quem estava quase em cima do outro se via e se acertava
+   através do piso). Bloqueio volta distância no chão um pouco menor que d. */
 function rayVox(ax,az,ay,bx,bz,by,d){
-  const V=REAL.vox,ux=(bx-ax)/d,uz=(bz-az)/d,sl=(by-ay)/d,end=d-.35;
-  for(let q=.35;q<=end;q+=VXS){const x=ax+ux*q,z=az+uz*q,y=ay+sl*q;
-    const c=Math.floor((x+76.8)/VXC),r=Math.floor((z+76.8)/VXC);if(c<0||r<0||c>=VXN||r>=VXN)return q;
-    const l=Math.floor((y+3)/VXD);if(l<0)return q;
-    if(l<VXL&&(V[(r*VXN+c)*VXW+(l>>5)]>>>(l&31))&1)return q;}
+  const V=REAL.vox,L=Math.hypot(d,by-ay);if(L<.75)return 1e9;
+  const st=Math.min(VXS,VXD*.7)/L,t1=1-.35/L;
+  for(let t=.35/L;t<=t1;t+=st){const x=ax+(bx-ax)*t,z=az+(bz-az)*t,y=ay+(by-ay)*t;
+    const c=Math.floor((x+76.8)/VXC),r=Math.floor((z+76.8)/VXC);if(c<0||r<0||c>=VXN||r>=VXN)return t*d-.01;
+    const l=Math.floor((y+3)/VXD);if(l<0)return t*d-.01;
+    if(l<VXL&&(V[(r*VXN+c)*VXW+(l>>5)]>>>(l&31))&1)return t*d-.01;}
   return 1e9;
 }
 function rayBlock(ax,az,ay,bx,bz,by){
   const dx=bx-ax,dz=bz-az,d=Math.hypot(dx,dz);
+  if(REAL.vox)return rayVox(ax,az,ay,bx,bz,by,d);
   if(d<1e-4){
     const c=Math.floor((ax+HALF)/CELL),r=Math.floor((az+HALF)/CELL);
     const slab=(c>=0&&r>=0&&c<N&&r<N&&REAL.ctSlabGrid)?REAL.ctSlabGrid[r*N+c]:-1;
@@ -1505,7 +1511,6 @@ function rayBlock(ax,az,ay,bx,bz,by){
     if(cb0>0&&Math.min(ay,by)<cb0+CT_BLOCK_H&&Math.max(ay,by)>cb0)return .01;
     return 1e9;
   }
-  if(REAL.vox)return rayVox(ax,az,ay,bx,bz,by,d);
   const ux=dx/d,uz=dz/d,slope=(by-ay)/d;
   let prevY=ay;
   for(let q=.3;q<=d;q+=.3){ // passo < célula (0,6): nunca pula uma parede/mureta fina
@@ -2424,7 +2429,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     for(const q of this.team.players){
       if(q===this||!q.alive)continue;
       const ex=nx-q.x,ez=nz-q.z,e=Math.hypot(ex,ez);
-      if(e>0&&e<1.7&&this.stuckT<.45){nx+=ex/e*(1.7-e)*.3;nz+=ez/e*(1.7-e)*.3;}
+      if(e>0&&e<1.7&&this.stuckT<.45&&Math.abs(hAtPlayer(this,this.x,this.z)-hAtPlayer(q,q.x,q.z))<2.2){nx+=ex/e*(1.7-e)*.3;nz+=ez/e*(1.7-e)*.3;} // v197: andar diferente não empurra
     }
     // sem progresso (preso entre quina de parede e caixa, vão menor que o corpo): usa folga menor para passar
     const rr=(this.stuckT>.45&&Math.hypot(this.x-this.lastX,this.z-this.lastZ)<.35)?.36:.7;
