@@ -1289,15 +1289,16 @@ function slabEdge(a,b){const SG=REAL.ctSlabGrid,CB=REAL.ctCeilGrid;
      bloqueio sobre o spawn CT (fundo a ~8 m): pular "através" do piso não vale */
   return !!SG&&SG[a]>0&&!(SG[b]>0)&&!(CB&&CB[b]>0&&CB[b]-HT[b]>2);}
 const ASTAR_MAX=1e9;let HW=1.3; // v200b: heurística levemente inflada: ~25% menos nós, rotas praticamente iguais
-function astarCells(sc,sr,ec,er,seed,strict,win,upper){
+function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
   const LT_=seed?laneT(seed):null;
   G_.fill(1e9);CLOSED.fill(0);PAR.fill(-1);
   const h=new Heap(),si=sr*N+sc,ei=er*N+ec,H=upper&&HTU?HTU:HT;
-  G_[si]=0;h.push(0,si);
+  G_[si]=0;h.push(0,si);let bI=si,bD=1e9;
   while(h.size){
     const cur=h.pop();if(CLOSED[cur])continue;CLOSED[cur]=1;
     if(cur===ei)break;
     const cc=cur%N,cr=(cur/N)|0;
+    if(best){const dd=Math.hypot(cc-ec,cr-er);if(dd<bD){bD=dd;bI=cur;}}
     for(const d of DIRS){
       const nc=cc+d[0],nr=cr+d[1];
       const hopC=HOPM&&solid[nr*N+nc]===2&&nc>0&&nr>0&&nc<N-1&&nr<N-1;
@@ -1323,8 +1324,8 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper){
       if(g<G_[ni]){G_[ni]=g;PAR[ni]=cur;h.push(g+Math.hypot(nc-ec,nr-er)*HW,ni);}
     }
   }
-  if(PAR[ei]===-1&&si!==ei)return null;
-  const out=[];let i=ei;while(i!==-1){out.push(i);i=PAR[i];}
+  let ei2=ei;if(PAR[ei]===-1&&si!==ei){if(!best||bI===si)return null;ei2=bI;}
+  const out=[];let i=ei2;while(i!==-1){out.push(i);i=PAR[i];}
   out.reverse();return out;
 }
 /* v184: com raio > 1 célula os 4 cantos ficam a mais de 2 células um do outro
@@ -1362,18 +1363,19 @@ function walkable(ax,az,bx,bz,upper){
    andar se a célula atual também é de dois andares; senão entra no andar mais
    perto do pé (não atravessa piso). Escada de mão liga pé e topo. */
 let G2=null,CL2=null,PA2=null,ST2=null,GEN2=0,LADAT=null;
-function astarML(sc,sr,sL,ec,er,seed,strict,win,eL){
+function astarML(sc,sr,sL,ec,er,seed,strict,win,eL,best){
   const LT_=seed?laneT(seed):null;
   const NN=N*N;if(!G2){G2=new Float32Array(2*NN);CL2=new Uint8Array(2*NN);PA2=new Int32Array(2*NN);ST2=new Uint32Array(2*NN);
     LADAT=new Map();for(const l of ML.lad){for(const kk of [l.bk,l.tk]){if(!LADAT.has(kk))LADAT.set(kk,[]);LADAT.get(kk).push(l);}}}
   GEN2++;const touch=i=>{if(ST2[i]!==GEN2){ST2[i]=GEN2;G2[i]=1e9;CL2[i]=0;PA2[i]=-1;}};let exp=0;
   const S=ML.S,H=ML.H,C=ML.CL,W=ML.NW,hp=new Heap(),si=sL*NN+sr*N+sc,ei=er*N+ec;
   const two=kk=>!S[0][kk]&&!S[1][kk]&&Math.abs(H[0][kk]-H[1][kk])>=.5;
-  touch(si);G2[si]=0;hp.push(0,si);let end=-1;
+  touch(si);G2[si]=0;hp.push(0,si);let end=-1,bI=si,bD=1e9;
   const relax=(cur,nn,cost)=>{touch(nn);if(CL2[nn])return;const g=G2[cur]+cost;if(g<G2[nn]){G2[nn]=g;PA2[nn]=cur;const k=nn%NN;hp.push(g+Math.hypot(k%N-ec,((k/N)|0)-er)*HW,nn);}};
   while(hp.size){
     const cur=hp.pop();if(CL2[cur])continue;CL2[cur]=1;if(++exp>ASTAR_MAX)return null;
     const L=cur>=NN?1:0,k=cur-L*NN;if(k===ei&&(eL===undefined||eL<0||L===eL)){end=cur;break;}
+    if(best){const dd=Math.hypot(k%N-ec,((k/N)|0)-er);if(dd<bD){bD=dd;bI=cur;}}
     const cc=k%N,cr=(k/N)|0,hc=H[L][k],tw=two(k);
     for(const d of DIRS){
       const nc=cc+d[0],nr=cr+d[1];if(nc<0||nr<0||nc>=N||nr>=N)continue;const nk=nr*N+nc;
@@ -1392,7 +1394,7 @@ function astarML(sc,sr,sL,ec,er,seed,strict,win,eL){
       if(k===l.tk&&Math.abs(hc-l.th)<1.2){const bL=Math.abs(H[1][l.bk]-l.bh)<Math.abs(H[0][l.bk]-l.bh)?1:0;if(!S[bL][l.bk])relax(cur,bL*NN+l.bk,4);}
     }
   }
-  if(end<0)return null;
+  if(end<0){if(!best||bI===si)return null;end=bI;}
   const out=[];let i=end;while(i!==-1){out.push(i);i=PA2[i];}
   return out.reverse();
 }
@@ -1413,6 +1415,7 @@ function findPathML(sx,sz,tx,tz,seed,win){
   /* v192: volta enorme por causa de passagem apertada → usa a rota livre se for bem mais curta */
   if(nodes&&nodes.length>1.5*Math.hypot(e[0]-s[0],e[1]-s[1])+6){const lo=astarML(s[0],s[1],L0,e[0],e[1],seed,false,win,eL);if(lo&&lo.length<nodes.length*.7)nodes=lo;}
   nodes=nodes||astarML(s[0],s[1],L0,e[0],e[1],seed,false,win,eL)||(eL>=0?astarML(s[0],s[1],L0,e[0],e[1],seed,false,win,-1):null);
+  let far_=false;if(!nodes){nodes=astarML(s[0],s[1],L0,e[0],e[1],seed,false,win,-1,true);far_=!!nodes;if(nodes){G.lrc=G.lrc||{};G.lrc.pf_best=(G.lrc.pf_best||0)+1;}}
   if(!nodes)return [{x:tx,z:tz,L:L0}];
   const pts=nodes.map(n=>{const L=n>=NN?1:0,k=n-L*NN;return {x:c2x(k%N),z:r2z((k/N)|0),L,k};});
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];
@@ -1421,7 +1424,7 @@ function findPathML(sx,sz,tx,tz,seed,win){
       else if(a.k===l.tk&&b.k===l.bk&&Math.abs(ML.H[a.L][a.k]-l.th)<1.2&&Math.abs(ML.H[b.L][b.k]-l.bh)<1.2){a.x=l.tx;a.z=l.tz;b.x=l.bx;b.z=l.bz;b.lad=1;}
     }}
   const lastL=pts[pts.length-1].L;
-  if(!ML.S[lastL][z2r(tz)*N+x2c(tx)]&&!pts[pts.length-1].lad){pts[pts.length-1].x=tx;pts[pts.length-1].z=tz;}
+  if(!far_&&!ML.S[lastL][z2r(tz)*N+x2c(tx)]&&!pts[pts.length-1].lad){pts[pts.length-1].x=tx;pts[pts.length-1].z=tz;}
   pts[0]={x:sx,z:sz,L:L0};
   const out=[];let i=0;
   while(i<pts.length-1){
@@ -1438,9 +1441,12 @@ function findPath(sx,sz,tx,tz,seed,win,upper){
   const s=nearestOpen(x2c(sx),z2r(sz)),e=nearestOpen(x2c(tx),z2r(tz));
   let cells=astarCells(s[0],s[1],e[0],e[1],seed,true,win,upper);
   if(!cells)cells=astarCells(s[0],s[1],e[0],e[1],seed,false,win,upper);
+  /* v204: destino inalcançável (topo de caixa, degrau alto): vai até o ponto alcançável mais perto,
+     em vez de andar em linha reta contra a parede (era a principal causa de bot travado) */
+  let far_=false;if(!cells){cells=astarCells(s[0],s[1],e[0],e[1],seed,false,win,upper,true);far_=true;G.lrc=G.lrc||{};G.lrc.pf_best=(G.lrc.pf_best||0)+1;}
   if(!cells)return [{x:tx,z:tz}];
   const pts=cells.map(i=>({x:c2x(i%N),z:r2z((i/N)|0)}));
-  const last=solidAt(tx,tz)?pts[pts.length-1]:{x:tx,z:tz};
+  const last=(far_||solidAt(tx,tz))?pts[pts.length-1]:{x:tx,z:tz};
   pts[pts.length-1]=last;
   pts[0]={x:sx,z:sz};
   // string pulling
@@ -2406,7 +2412,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     const cs0=this.steps&&this.steps[this.si],nx0=this.steps&&this.steps[this.si+1];
     const via0=!this.manual&&cs0&&cs0.t==='go'&&cs0.mode!=='rush'&&nx0&&(nx0.t==='go'||nx0.t==='hold');
     const hj_=TAC.hj&&!this.manual&&!via0,a=(this.slot*2.399+(this.team.side==='T'?0:1.3)+(via0?Math.random()*1.2:0)+(hj_?G.roundNo*2.31+this.slot*.9:0)),rad=(1.4+(this.slot%3)*.7)*(via0?2.6:1)*(hj_?1.6:1);if(hj_&&!exact){G.lrc=G.lrc||{};G.lrc.hj=(G.lrc.hj||0)+1;}
-    if(!exact)for(const k of [1,.6,.3]){const ox=tx+Math.cos(a)*rad*k,oz=tz+Math.sin(a)*rad*k;if(clearAt(ox,oz,.9)&&walkable(ox,oz,tx,tz,this.pathUpper)){tx=ox;tz=oz;break;}}
+    if(!exact)for(const k of [1,.6,.3]){const ox=tx+Math.cos(a)*rad*k,oz=tz+Math.sin(a)*rad*k;if(clearAt(ox,oz,.9)&&walkable(ox,oz,tx,tz,this.pathUpper)&&Math.abs(hAtGround(ox,oz)-hAtGround(tx,tz))<1){tx=ox;tz=oz;break;}}
     const cs=this.steps&&this.steps[this.si];HOPM=!!TAC.hp&&!this.manual;const sd_=this.manual&&TAC.rv?0:this.slot+1+(this.team.side==='T'?0:7)+(TAC.rv?G.roundNo*7.31+(Math.random()<.35?Math.floor(Math.random()*5)*3.7:0):0),win_=!!(cs&&cs.win);
     this.path=null;
     const vias=this.altVias(cs,tx,tz);
@@ -2766,7 +2772,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           if(s.kind==='flash'&&((this.team.side==='T'&&this.team.execd)||(this.team.side==='CT'&&R.planted))){this.team.flashAt=R.clock;if(this.team.isHuman&&Math.random()<.85)comm(this.team,this.name,pick(['Flash saindo, entrem!','Flash! Vai vai vai!','Flash no '+(typeof s.at==='string'?s.at:'site')+', entra!']),'you');}
         }
         if(st.thrown&&!st.proj){st.proj=R.projs[R.projs.length-1];}
-        if(st.thrown&&st.t-st.wind>.7&&!(TAC.fs&&(s.kind==='he'||s.kind==='molly')&&st.proj&&st.proj.by===this&&R.projs.includes(st.proj)&&st.t-st.wind<3.2))this.next();
+        if(st.thrown&&st.t-st.wind>.7&&!(TAC.fs&&(s.kind==='he'||s.kind==='molly')&&st.proj&&st.proj.by===this&&R.projs.includes(st.proj)&&st.t-st.wind<1.3))this.next();
         break;}
       case 'plant':{
         if(!this.hasBomb){this.next();break;}
