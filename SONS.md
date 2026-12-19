@@ -8,7 +8,7 @@ Todos os sons em `sfx.json` são de uso livre. Nenhum som do CS2 (Valve) é usad
 | Passos areia/pedra | Fantozzi's Footsteps (OpenGameArt) | CC0 |
 | Passos metal | Metal footsteps on concrete (OpenGameArt) | CC0 |
 | Quique de granada, vidro do molotov | 75 CC0 breaking/falling/hit sfx (OpenGameArt) | CC0 |
-| Explosões, faca, impactos | 150 Combat Sound Effects (OpenGameArt) | CC0 |
+| Explosões (HE: estalo BlastImpact + grave low_frequency + ronco), faca, impactos | 150 Combat Sound Effects (OpenGameArt); pedras: bfh (CC0) | CC0 |
 | Explosão distante | Muffled Distant Explosion, Nenad Simic (OpenGameArt) | CC0 |
 | Fogo | Fire Crackling (OpenGameArt) | CC0 |
 | Recarga | Gun reload sounds (OpenGameArt) | CC0 |
