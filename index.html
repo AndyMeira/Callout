@@ -1852,12 +1852,12 @@ function commKind(who,text,cls){
 const RADIO_RX=[[/^Contato|^Passos em|^Bomba caída/,'spotted'],[/[Rr]etake/,'retake'],[/Salva!|guarda!|guardando|^Guardar|Não vale arriscar/,'save'],
   [/^Executar A|bate A!|plantar no A/,'goa'],[/^Executar B|bate B!|plantar no B/,'gob'],[/^Rotaciona|rotacionou|Troca pro/,'rotate'],[/^Segura/,'hold'],
   [/Sai(ndo)? do raio/,'fallback'],[/Vou interromper|Ataca o defuse|Vai direto nele|^Tempo acabando/,'push'],[/tenho kit/,'defusing'],[/^Lurk|Dois no meio/,'affirm'],
-  [/^Clutch/,'oneleft'],[/^Peguei a bomba/,'roger'],[/apoio|pesado/,'taking'],[/livre\.$/,'clear']];
+  [/^Clutch/,'oneleft'],[/^Peguei a bomba|^(Copiado|Beleza|Fechou|Na call|Tô indo),/,'roger'],[/apoio|pesado/,'taking'],[/livre\.$/,'clear']];
 function radioKey(text){for(const [rx,k] of RADIO_RX)if(rx.test(text))return k;return null;}
 function comm(team,who,text,cls){
   if(team&&team!==G.human)return;
   G.comms.push({t:G.now,who,text,cls:cls||'you',k:commKind(who,text,cls)});G.fx.push({k:'radio',x:0,z:0});
-  if(team&&typeof SFX!=='undefined'&&SFX.voice&&!G.demo){const vk=radioKey(String(text||''));if(vk)SFX.voice(team.side,vk);}
+  if(team&&typeof SFX!=='undefined'&&SFX.voice&&!G.demo){const vk=radioKey(String(text||''));if(vk&&(vk!=='roger'||Math.random()<.3))SFX.voice(team.side,vk,false,who||team.side);}
   if(G.comms.length>40)G.comms.shift();
 }
 function sayAll(text,cls){G.comms.push({t:G.now,who:'',text,cls:cls||'warn'});if(G.comms.length>40)G.comms.shift();}
@@ -2313,7 +2313,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     G.killfeed.push({t:G.now,k:by?by.name:'?',ks:by?by.team.side:'T',v:this.name,vs:this.team.side,w:w?w.tag:'',head});
     if(G.killfeed.length>8)G.killfeed.shift();
     if(typeof SFX!=='undefined'&&SFX.voice&&!G.demo&&by&&G.human&&by.team===G.human&&this.team!==G.human){const left=this.team.players.filter(q=>q.alive&&q!==this).length;
-      if(left===1)SFX.voice(G.human.side,'oneleft');else if(left>1&&Math.random()<.4)SFX.voice(G.human.side,Math.random()<.8?'down':'nice');}
+      if(left===1)SFX.voice(G.human.side,'oneleft',false,by.name);else if(left>1&&Math.random()<.35)SFX.voice(G.human.side,Math.random()<.75?'down':'nice',false,by.name);}
     G.fx.push({k:'die',x:this.x,z:this.z,head:!!head,awp:!!(w&&w===WEAPONS.awp),bx:by?by.x:undefined,bz:by?by.z:undefined});
     if(TAC.kc&&by&&by!==this&&by.team!==this.team&&!R.over&&!G.demo&&this.team.alive().length===0&&(this.team.side==='CT'||!R.planted)){
       const K0=R.killcam;
@@ -2762,7 +2762,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           const T=clamp(d/20,s.kind==='he'?.9:.7,2);
           if(TAC.ph||s.lu){if(TAC.fw&&s.kind==='flash')this.team.flashWarn(this,pl_.x,pl_.z,pl_.T);R.projs.push({kind:s.kind,x0:this.x,z0:this.z,x1:pl_.x,z1:pl_.z,y1:pl_.y,t:0,T:pl_.T,path:pl_.path,bn:pl_.bn,bi:0,side:this.team.side,by:this,src:s.src||'script',org:s.org,org:s.org});}
           else R.projs.push({kind:s.kind,x0:this.x,z0:this.z,x1:tg.x+rnd(-1.2,1.2),z1:tg.z+rnd(-1.2,1.2),t:0,T,side:this.team.side,by:this,src:s.src||'script',org:s.org});
-          G.fx.push({k:'throw',x:this.x,z:this.z,kind:s.kind,side:this.team.side});this.utilCool=R.clock+(TAC.ag?1.2:2.5);
+          G.fx.push({k:'throw',x:this.x,z:this.z,kind:s.kind,side:this.team.side,who:this.name});this.utilCool=R.clock+(TAC.ag?1.2:2.5);
           if(s.kind==='flash'&&((this.team.side==='T'&&this.team.execd)||(this.team.side==='CT'&&R.planted))){this.team.flashAt=R.clock;if(this.team.isHuman&&Math.random()<.85)comm(this.team,this.name,pick(['Flash saindo, entrem!','Flash! Vai vai vai!','Flash no '+(typeof s.at==='string'?s.at:'site')+', entra!']),'you');}
         }
         if(st.thrown&&!st.proj){st.proj=R.projs[R.projs.length-1];}
@@ -5226,7 +5226,7 @@ function beginFreeze(){
   G.phase='freeze';G.phaseT=FREEZE_T;
   UI.onFreeze&&UI.onFreeze();
 }
-function beginLive(){G.phase='live';G.R.live=true;UI.onLive&&UI.onLive();if(typeof SFX!=='undefined'&&SFX.voice&&G.human&&!G.demo)SFX.voice(G.human.side,G.R&&G.human.buyMode==='eco'&&Math.random()<.5?'eco':'go',true);}
+function beginLive(){G.phase='live';G.R.live=true;UI.onLive&&UI.onLive();if(typeof SFX!=='undefined'&&SFX.voice&&G.human&&!G.demo){const al=G.human.players.filter(q=>q.alive),sp=al.length?al[Math.floor(Math.random()*al.length)].name:'';SFX.voice(G.human.side,G.R&&G.human.buyMode==='eco'&&Math.random()<.5?'eco':'go',true,sp);}}
 
 function endRound(side,reason){
   const R=G.R;if(R.over)return;
@@ -6787,7 +6787,7 @@ function renderWorld(dt){
       case 'molly':fxLight(0xff9a30,5,.5,f.x,f.z);SFX.molly(f.x,f.z);spawnPop(f.x,f.z,0xff9a30,3.4,.4);break;
       case 'radio':if(!G.demo)SFX.radio();break;
       case 'flash':fxLight(0xffffff,12,.3,f.x,f.z);SFX.flash(f.x,f.z);spawnPop(f.x,f.z,0xffffff,9,.3);spawnShock(f.x,f.z,6,0xffffff);break;
-      case 'throw':SFX.throw(f.x,f.z);if(!G.demo&&f.side&&G.human&&f.side===G.human.side&&Math.random()<.8)SFX.voice(f.side,{he:'fith',flash:'flash',smoke:'smoke',molly:'molly'}[f.kind]);break;
+      case 'throw':SFX.throw(f.x,f.z);if(!G.demo&&f.side&&G.human&&f.side===G.human.side&&Math.random()<.6)SFX.voice(f.side,{he:'fith',flash:'flash',smoke:'smoke',molly:'molly'}[f.kind],false,f.who);break;
       case 'plant':SFX.plant();if(!G.demo)SFX.voice('ann','planted',true);break;
       case 'boom':SFX.boom();cam.shake=4.2;spawnPop(f.x,f.z,0xffa040,22,.9);spawnShock(f.x,f.z,30,0xffb070);spawnScorch(f.x,f.z,7);spawnSparks(f.x,f.z,60,0xff9a40,30,2.4);boomFx.push({x:f.x,z:f.z,t:0,m:makeShock(f.x,f.z)});if(!G.demo)G.flashed=Math.max(G.flashed||0,Math.hypot(f.x-cam.tx,f.z-cam.tz)<40?.8:.25);break;
     }
@@ -6857,15 +6857,24 @@ const SFX=(()=>{
   }
   /* v202: pacote de sons reais (CC0: The Free Firearm Sound Library, OpenGameArt) + rádio (vozes neurais CC0/domínio público).
      Carrega depois do início, decodifica um por vez (não trava o celular). Sem o pacote, o jogo usa os sons sintetizados. */
-  const pack={};let packP=null;
+  const pack={},praw={},pdec=new Map();let packP=null;
+  /* falas de rádio ficam comprimidas na memória e só decodificam na hora (decodificadas seriam ~130 MB) */
+  function rawBuf(k,ti){const id=k+'#'+ti;let p=pdec.get(id);if(p){pdec.delete(id);pdec.set(id,p);return p;}
+    const u=praw[k][ti];p=dec(new Uint8Array(u));pdec.set(id,p);if(pdec.size>48)pdec.delete(pdec.keys().next().value);return p;}
   function dec(u){return new Promise(res=>{try{ctx.decodeAudioData(u.buffer,b=>res(b),()=>res(null));}catch(e){res(null);}});}
   function loadPack(){
     if(packP||!ctx)return;
-    packP=fetch('sfx.json?v=202').then(r=>r.ok?r.json():null).then(async o=>{if(!o)return;
+    const get=f=>fetch(f).then(r=>r.ok?r.json():null).then(async o=>{if(!o)return;
       const keys=Object.keys(o).sort((a,b)=>(a[0]==='w'?0:1)-(b[0]==='w'?0:1));
-      for(const k of keys){for(const b64 of o[k]){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
-        const b=await dec(u);if(b)(pack[k]=pack[k]||[]).push(b);}}
+      const jobs=[];for(const k of keys)for(const b64 of o[k])jobs.push([k,b64]);let ji=0;
+      /* decodifica em paralelo (8 de cada vez): em série o rádio levava minutos para ficar pronto */
+      const run=async()=>{while(ji<jobs.length){const [k,b64]=jobs[ji++],bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+        if(k[0]==='r'){(praw[k]=praw[k]||[]).push(u);continue;}
+        const b=await dec(u);if(b)(pack[k]=pack[k]||[]).push(b);}};
+      await Promise.all(Array.from({length:8},run));
     }).catch(()=>{});
+    /* efeitos primeiro; o rádio (3 vozes por lado, várias frases por fala) vem depois, em arquivo próprio */
+    packP=get('sfx.json?v=203').then(()=>get('radio.json?v=203'));
   }
   function pk(key,x,z,v,o){
     const arr=pack[key];if(!arr||!arr.length||!ctx)return null;o=o||{};
@@ -6880,20 +6889,36 @@ const SFX=(()=>{
   const near=(x,z)=>Math.hypot(x-cam.tx,z-cam.tz);
   const WPK={ak:'ak',m4:'m4',famas:'m4',galil:'galil',awp:'awp',scout:'scout',deagle:'deagle',glock:'glock',usp:'glock',p250:'p250',mac10:'mac10',mp9:'smg',nova:'nova',xm1014:'xm',g3sg1:'auto',scar20:'auto'};
   /* rádio: uma fala por vez, com chiado de abertura/fechamento; locutor (bomba, fim de round) sem filtro */
-  let vBusy=0;const vLast={};
+  let vBusy=0,vGap=0;const vLast={},vTake={};
+  /* cada jogador tem sua voz (1 de 3 por lado) e um tom próprio: o time não soa como uma pessoa só */
+  const vHash=w=>{let h=7;w=String(w||'');for(let i=0;i<w.length;i++)h=(h*31+w.charCodeAt(i))>>>0;return h;};
   function squelch(t,off){nz(master,t,off?.07:.05,off?1900:2600,3,'bandpass',off?.09:.12,.002);if(!off)tn(master,t+.03,.04,1450,null,'square',.035);}
-  function voice(side,key,force){
+  function voice(side,key,force,who){
     if(!ctx||muted||!key)return false;
-    const ann=side==='ann',k=ann?'ann_'+key:'r_'+String(side).toLowerCase()+'_'+key,arr=pack[k];if(!arr||!arr.length)return false;
-    const now=ctx.currentTime;
-    if(!force&&(now<vBusy||now-(vLast[k]||-99)<5))return false;
+    const ann=side==='ann',sd=String(side).toLowerCase(),h=vHash(who||String(Math.random()));
+    let k,arr;
+    if(ann){k='ann_'+key;arr=pack[k];}
+    else for(let i=0;i<3;i++){k='r_'+sd+((h+i)%3)+'_'+key;arr=praw[k];if(arr&&arr.length)break;}
+    if(!arr||!arr.length)return false;
+    const now=ctx.currentTime,kk=ann?k:key;
+    if(!force&&(now<vGap||now<vBusy||now-(vLast[kk]||-99)<(key==='spotted'||key==='down'?7:11)))return false;
     if(force&&vBusy-now>3)return false;
-    const b=arr[0],t0=Math.max(now,vBusy)+.03;
+    let ti=Math.floor(Math.random()*arr.length);if(arr.length>1&&ti===vTake[k])ti=(ti+1)%arr.length;vTake[k]=ti;
+    vLast[kk]=now;
+    if(ann){play(arr[ti],ann,h);return true;}
+    /* reserva a vez enquanto decodifica (alguns ms); a fala toca em seguida */
+    const pB=vBusy,pG=vGap,hold=now+2.5;vBusy=Math.max(vBusy,hold)+1e-4;vGap=Math.max(vGap,hold);const myHold=vBusy;
+    rawBuf(k,ti).then(b=>{const c=ctx.currentTime;if(vBusy===myHold){vBusy=Math.max(pB,c);vGap=Math.max(pG,c);}if(b&&!muted)play(b,false,h);});
+    return true;
+  }
+  function play(b,ann,h){
+    const now=ctx.currentTime,t0=Math.max(now,vBusy)+.03;
     if(!ann)squelch(t0);
-    const s=ctx.createBufferSource();s.buffer=b;const g=ctx.createGain();g.gain.value=ann?.9:.8;s.connect(g);g.connect(master);
+    const s=ctx.createBufferSource();s.buffer=b;if(!ann)s.playbackRate.value=.95+((h>>>4)%9)*.0125;
+    const g=ctx.createGain();g.gain.value=ann?.9:.8;s.connect(g);g.connect(master);
     if(ann){const w=ctx.createGain();w.gain.value=.22;g.connect(w);w.connect(rev);}
-    const st=t0+(ann?0:.07);s.start(st);const end=st+b.duration;if(!ann)squelch(end,true);
-    vBusy=end+.25;vLast[k]=now;return true;
+    const st=t0+(ann?0:.07);s.start(st);const end=st+b.duration/s.playbackRate.value;if(!ann)squelch(end,true);
+    vBusy=end+.25;vGap=end+(ann?.25:1.6+Math.random()*1.6);
   }
   /* Gancho para amostras próprias: SFX.loadSample('ak','url.ogg') e o jogo usa no lugar do som sintetizado. */
   function loadSample(name,url){return fetch(url).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buf=>{(samples[name]=samples[name]||[]).push(buf);}).catch(()=>{});}
@@ -6958,7 +6983,7 @@ const SFX=(()=>{
   };
   const CLS={glock:'pistol',usp:'pistol',p250:'pistol',deagle:'deagle',mac10:'smg',mp9:'smg',galil:'rifle',famas:'rifle',ak:'ak',m4:'rifle',awp:'awp',scout:'awp',g3sg1:'ak',scar20:'ak',nova:'deagle',xm1014:'deagle'};
   return {
-    init,kick,loadSample,samples,get packInfo(){return Object.fromEntries(Object.keys(pack).map(k=>[k,pack[k].length]));},get bankInfo(){return Object.fromEntries(Object.keys(bank).map(k=>[k,bank[k].length]));},
+    init,kick,loadSample,samples,get packInfo(){return Object.fromEntries([...Object.keys(pack).map(k=>[k,pack[k].length]),...Object.keys(praw).map(k=>[k,praw[k].length])]);},get bankInfo(){return Object.fromEntries(Object.keys(bank).map(k=>[k,bank[k].length]));},
     async loadFiles(files){
       init();if(!ctx)return 0;
       const W={ak:['ak47','ak-47','ak'],m4:['m4a4','m4a1','m4'],awp:['awp'],glock:['glock'],usp:['usp','hkp2000'],p250:['p250'],deagle:['deagle','deserteagle'],mac10:['mac10','mac-10'],mp9:['mp9'],galil:['galil'],famas:['famas']};
@@ -6982,8 +7007,8 @@ const SFX=(()=>{
       {const pkk=WPK[wk];if(pkk&&pack['w_'+pkk+'_n']){
         const d=near(x,z),nG=clamp(1-d/70,0,1),fG=clamp((d-10)/45,0,1),sup=wk==='usp',rate=wk==='famas'?1.07:wk==='mp9'?1.05:1;
         const base=CLS[wk]==='pistol'?.6:CLS[wk]==='smg'?.55:(wk==='awp'||wk==='scout')?.95:CLS[wk]==='deagle'?.8:.72;
-        if(nG>.03)pk('w_'+pkk+'_n',x,z,base*nG*(sup?.4:1),{rate,lp:sup?1500:0,wet:.8});
-        if(fG>.03&&!sup)pk('w_'+pkk+'_f',x,z,base*fG*.85/Math.max(.3,1-d/170),{rate,wet:1.2});
+        if(nG>.03)pk('w_'+pkk+'_n',x,z,base*nG*(sup?.4:1),{rate,lp:sup?1500:0,wet:.45});
+        if(fG>.03&&!sup)pk('w_'+pkk+'_f',x,z,base*fG*.55/Math.max(.3,1-d/170),{rate,wet:.9});
         return;}}
       {const bk=bank[wk==='awp'?'awp':wk==='deagle'?'deagle':CLS[wk]==='smg'?'smg':CLS[wk]==='pistol'?'pistol':'rifle'];
        if(bk&&bk.length){const t0=ctx.currentTime,P0=PROF[CLS[wk]||'rifle'],o=out(x,z,(wk==='awp'?.9:wk==='deagle'?.75:CLS[wk]==='smg'?.55:CLS[wk]==='pistol'?.6:.7),P0.wet);
