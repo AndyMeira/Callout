@@ -1,0 +1,19 @@
+# Sons do Callout
+
+Todos os sons em `sfx.json` são de uso livre. Nenhum som do CS2 (Valve) é usado.
+
+| Uso | Fonte | Licença |
+|---|---|---|
+| Tiros (perto e longe) | The Free Firearm Sound Library (OpenGameArt) | CC0 |
+| Passos areia/pedra | Fantozzi's Footsteps (OpenGameArt) | CC0 |
+| Passos metal | Metal footsteps on concrete (OpenGameArt) | CC0 |
+| Quique de granada, vidro do molotov | 75 CC0 breaking/falling/hit sfx (OpenGameArt) | CC0 |
+| Explosões, faca, impactos | 150 Combat Sound Effects (OpenGameArt) | CC0 |
+| Explosão distante | Muffled Distant Explosion, Nenad Simic (OpenGameArt) | CC0 |
+| Fogo | Fire Crackling (OpenGameArt) | CC0 |
+| Recarga | Gun reload sounds (OpenGameArt) | CC0 |
+| Capacete | 4 Metal Dings/Rings (OpenGameArt) | CC0 |
+| Rádio CT e locutor | Piper TTS, voz en_US "joe" (dataset CC0) | CC0 |
+| Rádio TR | Piper TTS, voz en_US "john" (dataset LibriVox, domínio público) | Domínio público |
+
+O rádio passa por filtro de banda (420–3300 Hz) e compressão para soar como rádio.
