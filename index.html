@@ -356,6 +356,7 @@ body.nogl #nogl-note{display:block}
       <button class="btn" data-spd="4">4×</button>
       <button class="btn" id="bCam" title="Câmera automática (G)">Câmera: auto <span class="kbd">G</span></button>
       <button class="btn" id="bSnd">Som: on</button>
+      <button class="btn" id="bGun" title="Escolha o som dos tiros">Tiros: clássico</button>
       <button class="btn" id="bAuto" title="Liga ou desliga o uso automático de utilitárias pelo seu time. Suas ordens manuais continuam valendo.">Utilitárias do time: auto</button>
       <button class="btn" id="bMinMap" title="Minimizar o mapa tático">Mapa ▾</button>
       <button class="btn" id="bMinCards" title="Minimizar o resumo de vida">Jogadores ▾</button>
@@ -2740,12 +2741,12 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           // trajetória prevista (com quique): só sai se o ponto de queda não pegar o próprio jogador nem colegas; senão tenta outra mira
           let pl_=null;
           if(s.lu){ /* v200: LINEUP: arco alto conhecido (por cima dos telhados) até o ponto exato de queda dos pros */
-            const y0=hAtPlayer(this,this.x,this.z)+1.7,gt=hAt(tg.x,tg.z)+NADE_R,TT=clamp(d/20,1.1,3),vx=(tg.x-this.x)/TT,vz=(tg.z-this.z)/TT,vy=(gt-y0+.5*NADE_G*TT*TT)/TT,path=[];
+            const y0=hAtPlayer(this,this.x,this.z)+1.7,gt=hAt(tg.x,tg.z)+NADE_R,TT=clamp(d/22,1,2.6),vx=(tg.x-this.x)/TT,vz=(tg.z-this.z)/TT,vy=(gt-y0+.5*NADE_G*TT*TT)/TT,path=[];
             for(let k=0;k<=Math.ceil(TT*30);k++){const t=Math.min(TT,k/30);path.push({t,x:this.x+vx*t,y:y0+vy*t-.5*NADE_G*t*t,z:this.z+vz*t});}
             pl_={path,bn:[{t:TT,x:tg.x,z:tg.z,w:0,s:8}],T:TT,x:tg.x,z:tg.z,y:gt,bounces:1};
             if(this.airT<=0)this.airT=.55;this.say='Lineup '+UNAME[s.kind]+' '+nearestPlace(tg.x,tg.z);
           }else if(TAC.ph){
-            const T0=s.kind==='smoke'||s.kind==='molly'?clamp(d/15,.7,3.2):clamp(d/18,s.kind==='he'?.8:.6,1.55); /* v200b: tempo de voo do CS2 (1,6-2 s até o 1º impacto num arremesso médio) */let okk=false;
+            const T0=s.kind==='smoke'||s.kind==='molly'?clamp(d/19,.65,2.3):clamp(d/18,s.kind==='he'?.8:.6,1.55); /* v200b: tempo de voo do CS2 (1,6-2 s até o 1º impacto num arremesso médio) */let okk=false;
             for(let a_=0;a_<(TAC.fs?5:1);a_++){
               pl_=planNade(s.kind,this.x,this.z,tg.x+rnd(-1.2,1.2),tg.z+rnd(-1.2,1.2),T0,hAtPlayer(this,this.x,this.z)+1.7);
               if(!TAC.fs||!this.team.landUnsafe(this,s.kind,pl_.x,pl_.z,pl_.T)){okk=true;break;}
@@ -5482,7 +5483,7 @@ function simNade(kind,x0,z0,y0,vx,vy,vz){
     x=nx;y=ny;z=nz;t+=dt;
     if((++k&1)===0)path.push({t,x,y,z});
     if(kind==='molly'&&landed!==null)break;
-    if(kind==='smoke'&&landed!==null&&t>landed+.35&&(Math.hypot(vx,vz)<.9||t>landed+1.7))break; // CS2: estoura ~1-2 s depois de tocar o chão
+    if(kind==='smoke'&&landed!==null&&t>landed+.3&&(Math.hypot(vx,vz)<1.6||t>landed+1))break; // v206: estoura ~0,3-1 s depois de tocar o chão (antes até 1,7 s: parecia eterno) // CS2: estoura ~1-2 s depois de tocar o chão
     if(landed!==null&&vx===0&&vz===0&&vy===0&&kind!=='flash'&&kind!=='he')break;
     if((kind==='flash'||kind==='he')&&t>=fuse)break;
   }
@@ -5490,7 +5491,7 @@ function simNade(kind,x0,z0,y0,vx,vy,vz){
   return {path,bn,T:t,x,z,y,bounces};
 }
 function planNade(kind,x0,z0,tx,tz,T0,yEye){
-  const y0=yEye!=null?yEye:hAt(x0,z0)+1.7,cap=kind==='flash'||kind==='he'?1.55:3.4;
+  const y0=yEye!=null?yEye:hAt(x0,z0)+1.7,cap=kind==='flash'||kind==='he'?1.55:2.6;
   let best=null,be=1e9;
   for(const m of [1,1.25,.82,1.55,.66,1.9,2.3]){
     const T=Math.min(cap,Math.max(.45,T0*m));
@@ -5779,6 +5780,10 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
   for(let i=0;i<nv;i++){pos[3*i]=q[3*i]/65535*160-80;pos[3*i+1]=q[3*i+1]/65535*60-20;pos[3*i+2]=q[3*i+2]/65535*160-80;}
   const co=8+nv*6,mo=co+nv*3;let io=mo+(hasM?nv:0);io+=(4-io%4)%4;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  {/* v206: triângulos sem textura com laranja-telha forte (bordas de telhado, vigas) viravam traços laranja vistos de cima: puxa para o tom de pedra */
+   const VC=new Uint8Array(raw,co,nv*3),MI=hasM?new Uint8Array(raw,mo,nv):null;
+   for(let i=0;i<nv;i++){if(MI&&MI[i]<254)continue;const r=VC[3*i],g_=VC[3*i+1],b_=VC[3*i+2];if(r>g_*1.2&&r-b_>60){const y=.3*r+.59*g_+.11*b_;
+     VC[3*i]=Math.round(y+(r-y)*.3+8);VC[3*i+1]=Math.round(y+(g_-y)*.3+3);VC[3*i+2]=Math.round(y+(b_-y)*.3-6);}}}
   g.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(raw,co,nv*3),3,true));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(raw,io,ni),1));g.computeVertexNormals();
   /* v199: TEXTURAS reais do CS2 (pak01): 8 camadas 512² por mapa num só
@@ -5788,7 +5793,7 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
   let TA=null;
   if(hasM&&renderer.capabilities.isWebGL2)try{
     g.setAttribute('mid',new THREE.BufferAttribute(new Uint8Array(raw,mo,nv),1));
-    const img=new Image();img.src=(IS_MIR?'mir':'d2')+'-tex.jpg?v=199';await img.decode();
+    const img=new Image();img.src=(IS_MIR?'mir':'d2')+'-tex.jpg?v=206';await img.decode();
     const S=img.width,L=Math.round(img.height/S),cv=document.createElement('canvas');cv.width=S;cv.height=S*L;
     const cx=cv.getContext('2d');cx.drawImage(img,0,0);const px=cx.getImageData(0,0,S,S*L).data;
     TA=new THREE.DataTexture2DArray(new Uint8Array(px.buffer),S,S,L);TA.format=THREE.RGBAFormat;TA.wrapS=TA.wrapT=THREE.RepeatWrapping;
@@ -6866,6 +6871,7 @@ const SFX=(()=>{
   /* v202: pacote de sons reais (CC0: The Free Firearm Sound Library, OpenGameArt) + rádio (vozes neurais CC0/domínio público).
      Carrega depois do início, decodifica um por vez (não trava o celular). Sem o pacote, o jogo usa os sons sintetizados. */
   const pack={},praw={},pdec=new Map();let packP=null;
+  let gunSet='classic';try{gunSet=localStorage.getItem('callout.guns')||'classic';}catch(e){}
   /* falas de rádio ficam comprimidas na memória e só decodificam na hora (decodificadas seriam ~130 MB) */
   function rawBuf(k,ti){const id=k+'#'+ti;let p=pdec.get(id);if(p){pdec.delete(id);pdec.set(id,p);return p;}
     const u=praw[k][ti];p=dec(new Uint8Array(u));pdec.set(id,p);if(pdec.size>48)pdec.delete(pdec.keys().next().value);return p;}
@@ -6888,11 +6894,11 @@ const SFX=(()=>{
     const arr=pack[key];if(!arr||!arr.length||!ctx)return null;o=o||{};
     const b=arr[Math.floor(Math.random()*arr.length)],s=ctx.createBufferSource();s.buffer=b;
     s.playbackRate.value=(o.rate||1)*(o.jit===0?1:.97+Math.random()*.06);
-    let dst;if(x==null){dst=ctx.createGain();dst.gain.value=v;dst.connect(master);}else dst=out(x,z,v,o.wet);
+    let dst;if(x==null){dst=ctx.createGain();dst.gain.value=v;dst.connect(master);}else dst=out(x,z,v,o.wet,o.bus);
     const t=ctx.currentTime+(o.delay||0);
     if(o.loop){const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(1,t+.25);g.gain.setValueAtTime(1,t+Math.max(.3,o.loop-1));g.gain.linearRampToValueAtTime(.0001,t+o.loop);g.connect(dst);dst=g;s.loop=true;}
     if(o.lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=o.lp;f.connect(dst);dst=f;}
-    s.connect(dst);s.start(t);if(o.loop)s.stop(t+o.loop+.05);return s;
+    s.connect(dst);s.start(t);if(o.loop)s.stop(t+o.loop+.05);if(o.bus)gunVoice(s,dst,b.duration);return s;
   }
   const near=(x,z)=>Math.hypot(x-cam.tx,z-cam.tz);
   const WPK={ak:'ak',m4:'m4',famas:'m4',galil:'galil',awp:'awp',scout:'scout',deagle:'deagle',glock:'glock',usp:'glock',p250:'p250',mac10:'mac10',mp9:'smg',nova:'nova',xm1014:'xm',g3sg1:'auto',scar20:'auto'};
@@ -6948,11 +6954,19 @@ const SFX=(()=>{
     return {v,pan:clamp(dx/70,-1,1),lp,wet:Math.min(wet,1.1)};
   }
   /* saída espacial: estéreo, filtro de distância, envio de reverb */
-  function out(x,z,gain,wetMul){
+  /* v206: canal próprio das armas com limitador rápido: muitos tiros juntos não distorcem o som todo */
+  let gBus=null;
+  function gunBus(){if(!gBus){const c=ctx.createDynamicsCompressor();c.threshold.value=-16;c.knee.value=6;c.ratio.value=12;c.attack.value=.001;c.release.value=.12;
+    gBus=ctx.createGain();gBus.gain.value=.9;gBus.connect(c);c.connect(master);}return gBus;}
+  const gunV=[];
+  function gunVoice(src,g,dur){const now=ctx.currentTime;for(let i=gunV.length-1;i>=0;i--)if(gunV[i].end<now)gunV.splice(i,1);
+    if(gunV.length>=8){const o=gunV.shift();try{o.g.gain.setTargetAtTime(0,now,.015);o.s.stop(now+.08);}catch(e){}}
+    gunV.push({s:src,g,end:now+dur});}
+  function out(x,z,gain,wetMul,bus){
     const sp=spat(x,z),g=ctx.createGain(),lp=ctx.createBiquadFilter(),pn=ctx.createStereoPanner?ctx.createStereoPanner():null;
     g.gain.value=gain*sp.v;lp.type='lowpass';lp.frequency.value=sp.lp;
     g.connect(lp);let last=lp;if(pn){pn.pan.value=sp.pan;lp.connect(pn);last=pn;}
-    last.connect(master);
+    last.connect(bus||master);
     const w=ctx.createGain();w.gain.value=sp.wet*(wetMul==null?1:wetMul);last.connect(w);w.connect(rev);
     return g;
   }
@@ -7007,21 +7021,24 @@ const SFX=(()=>{
       }
       return n;
     },get muted(){return muted;},
+    get gunSet(){return gunSet;},setGunSet(v){gunSet=v;try{localStorage.setItem('callout.guns',v);}catch(e){}},
     setMuted(m){muted=m;if(master)master.gain.value=m?0:.8*TUNE.vol;try{localStorage.setItem('callout.mute',m?'1':'0');}catch(e){}},
     setVol(v){if(master)master.gain.value=muted?0:.8*v;},
     shot(x,z,awp,wk){
       if(!ctx||muted)return;const now=performance.now();if(now-shotWin>1000){shotWin=now;shotCount=0;}if(++shotCount>16)return;
       if(playSample('shot_'+wk,x,z,.8))return;
-      {const pkk=WPK[wk];if(pkk&&pack['w_'+pkk+'_n']){
+      {const pkk=WPK[wk];if(gunSet==='real'&&pkk&&pack['w_'+pkk+'_n']){const bus=gunBus();
         const d=near(x,z),nG=clamp(1-d/115,0,1),fG=clamp((d-25)/50,0,1),sup=wk==='usp',rate=wk==='famas'?1.07:wk==='mp9'?1.05:1;
         /* v203b: volumes ~2x (o rádio estava ~16 dB acima do tiro num combate a 30 m) */
-        const base=1.9*(CLS[wk]==='pistol'?.6:CLS[wk]==='smg'?.58:(wk==='awp'||wk==='scout')?.95:CLS[wk]==='deagle'?.8:.72);
-        if(nG>.03)pk('w_'+pkk+'_n',x,z,base*nG*(sup?.4:1),{rate,lp:sup?1500:0,wet:.45});
-        if(fG>.03&&!sup)pk('w_'+pkk+'_f',x,z,base*fG*.55/Math.max(.3,1-d/170),{rate,wet:.9});
+        const base=1.35*(CLS[wk]==='pistol'?.6:CLS[wk]==='smg'?.58:(wk==='awp'||wk==='scout')?.95:CLS[wk]==='deagle'?.8:.72);
+        if(nG>.03)pk('w_'+pkk+'_n',x,z,base*nG*(sup?.4:1),{rate,lp:sup?1500:0,wet:.45,bus});
+        if(fG>.03&&!sup)pk('w_'+pkk+'_f',x,z,base*fG*.55/Math.max(.3,1-d/170),{rate,wet:.9,bus});
         return;}}
       {const bk=bank[wk==='awp'?'awp':wk==='deagle'?'deagle':CLS[wk]==='smg'?'smg':CLS[wk]==='pistol'?'pistol':'rifle'];
-       if(bk&&bk.length){const t0=ctx.currentTime,P0=PROF[CLS[wk]||'rifle'],o=out(x,z,(wk==='awp'?.9:wk==='deagle'?.75:CLS[wk]==='smg'?.55:CLS[wk]==='pistol'?.6:.7),P0.wet);
-         const s=ctx.createBufferSource();s.buffer=bk[Math.floor(Math.random()*bk.length)];s.playbackRate.value=.97+Math.random()*.06;s.connect(o);s.start(t0);
+       if(bk&&bk.length){const t0=ctx.currentTime,P0=PROF[CLS[wk]||'rifle'],o=out(x,z,1.25*(wk==='awp'?.9:wk==='deagle'?.75:CLS[wk]==='smg'?.55:CLS[wk]==='pistol'?.6:.7),P0.wet,gunBus());
+         const PIT={ak:.93,galil:.97,m4:1.04,famas:1.08,scout:1.06,g3sg1:.95,scar20:.98,glock:1.06,usp:1.12,p250:.98,mac10:1.04,mp9:1.1,nova:.9,xm1014:.95};
+         const s=ctx.createBufferSource();s.buffer=bk[Math.floor(Math.random()*bk.length)];s.playbackRate.value=(PIT[wk]||1)*(.98+Math.random()*.04);s.connect(o);s.start(t0);gunVoice(s,o,s.buffer.duration);
+         if(wk==='usp'){o.gain.value*=.35;}
          // grave sintético por baixo (as gravações perdem peso nos graves)
          tn(o,t0,P0.dur*1.2,P0.thump*1.5,P0.thump*.5,'sine',wk==='awp'?.7:.4);return;}}
       const P=PROF[CLS[wk]||(awp?'awp':'rifle')],t=ctx.currentTime,o=out(x,z,P.v*.5,P.wet),j=.92+Math.random()*.16;
@@ -7490,6 +7507,8 @@ function toggleCam(){cam.mode=cam.mode==='auto'?'free':'auto';$('bCam').firstChi
 $('bCam').onclick=toggleCam;
 $('bSnd').onclick=()=>{SFX.init();SFX.setMuted(!SFX.muted);$('bSnd').textContent='Som: '+(SFX.muted?'off':'on');if(!SFX.muted)SFX.click();};
 $('bSnd').textContent='Som: '+(SFX.muted?'off':'on');
+$('bGun').textContent='Tiros: '+(SFX.gunSet==='real'?'real':'clássico');
+$('bGun').onclick=()=>{SFX.init();SFX.setGunSet(SFX.gunSet==='real'?'classic':'real');$('bGun').textContent='Tiros: '+(SFX.gunSet==='real'?'real':'clássico');SFX.shot(cam.tx+3,cam.tz,false,'ak');};
 try{if(localStorage.getItem('callout.autoUtil')==='0')G.autoUtil=false;}catch(e){}
 const aLab=()=>{$('bAuto').textContent='Utilitárias do time: '+(G.autoUtil===false?'só manual':'auto');};aLab();
 $('bAuto').onclick=()=>{SFX.click();G.autoUtil=G.autoUtil===false;try{localStorage.setItem('callout.autoUtil',G.autoUtil===false?'0':'1');}catch(e){}aLab();};
