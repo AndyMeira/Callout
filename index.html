@@ -6892,7 +6892,7 @@ const SFX=(()=>{
   let vBusy=0,vGap=0;const vLast={},vTake={};
   /* cada jogador tem sua voz (1 de 3 por lado) e um tom próprio: o time não soa como uma pessoa só */
   const vHash=w=>{let h=7;w=String(w||'');for(let i=0;i<w.length;i++)h=(h*31+w.charCodeAt(i))>>>0;return h;};
-  function squelch(t,off){nz(master,t,off?.07:.05,off?1900:2600,3,'bandpass',off?.09:.12,.002);if(!off)tn(master,t+.03,.04,1450,null,'square',.035);}
+  function squelch(t,off){nz(master,t,off?.07:.05,off?1900:2600,3,'bandpass',off?.06:.08,.002);if(!off)tn(master,t+.03,.04,1450,null,'square',.022);}
   function voice(side,key,force,who){
     if(!ctx||muted||!key)return false;
     const ann=side==='ann',sd=String(side).toLowerCase(),h=vHash(who||String(Math.random()));
@@ -6915,7 +6915,7 @@ const SFX=(()=>{
     const now=ctx.currentTime,t0=Math.max(now,vBusy)+.03;
     if(!ann)squelch(t0);
     const s=ctx.createBufferSource();s.buffer=b;if(!ann)s.playbackRate.value=.95+((h>>>4)%9)*.0125;
-    const g=ctx.createGain();g.gain.value=ann?.9:.8;s.connect(g);g.connect(master);
+    const g=ctx.createGain();g.gain.value=ann?.6:.42;s.connect(g);g.connect(master);
     if(ann){const w=ctx.createGain();w.gain.value=.22;g.connect(w);w.connect(rev);}
     const st=t0+(ann?0:.07);s.start(st);const end=st+b.duration/s.playbackRate.value;if(!ann)squelch(end,true);
     vBusy=end+.25;vGap=end+(ann?.25:1.6+Math.random()*1.6);
@@ -7005,8 +7005,9 @@ const SFX=(()=>{
       if(!ctx||muted)return;const now=performance.now();if(now-shotWin>1000){shotWin=now;shotCount=0;}if(++shotCount>16)return;
       if(playSample('shot_'+wk,x,z,.8))return;
       {const pkk=WPK[wk];if(pkk&&pack['w_'+pkk+'_n']){
-        const d=near(x,z),nG=clamp(1-d/70,0,1),fG=clamp((d-10)/45,0,1),sup=wk==='usp',rate=wk==='famas'?1.07:wk==='mp9'?1.05:1;
-        const base=CLS[wk]==='pistol'?.6:CLS[wk]==='smg'?.55:(wk==='awp'||wk==='scout')?.95:CLS[wk]==='deagle'?.8:.72;
+        const d=near(x,z),nG=clamp(1-d/115,0,1),fG=clamp((d-25)/50,0,1),sup=wk==='usp',rate=wk==='famas'?1.07:wk==='mp9'?1.05:1;
+        /* v203b: volumes ~2x (o rádio estava ~16 dB acima do tiro num combate a 30 m) */
+        const base=1.9*(CLS[wk]==='pistol'?.6:CLS[wk]==='smg'?.58:(wk==='awp'||wk==='scout')?.95:CLS[wk]==='deagle'?.8:.72);
         if(nG>.03)pk('w_'+pkk+'_n',x,z,base*nG*(sup?.4:1),{rate,lp:sup?1500:0,wet:.45});
         if(fG>.03&&!sup)pk('w_'+pkk+'_f',x,z,base*fG*.55/Math.max(.3,1-d/170),{rate,wet:.9});
         return;}}
@@ -7022,7 +7023,7 @@ const SFX=(()=>{
       if(wk==='awp')nz(o,t+.02,.45,420,.6,'lowpass',.5,.01);
     },
     hit(x,z,armor){
-      if(!ctx||muted)return;if(playSample('hit',x,z,.5))return;if(pk('hit_flesh',x,z,armor?.35:.45))return;const t=ctx.currentTime,o=out(x,z,.3,.4);
+      if(!ctx||muted)return;if(playSample('hit',x,z,.5))return;if(pk('hit_flesh',x,z,armor?.55:.7))return;const t=ctx.currentTime,o=out(x,z,.3,.4);
       if(armor){tn(o,t,.08,520,260,'triangle',.7);nz(o,t,.05,3000,2,'bandpass',.5);}else{nz(o,t,.06,900,1.2,'bandpass',.8);tn(o,t,.07,200,90,'sine',.6);}
     },
     headshot(x,z){if(!ctx||muted)return;if(playSample('headshot',x,z,.6))return;if(pk('hit_helmet',x,z,.5)){pk('hit_flesh',x,z,.35,{delay:.01});return;}const t=ctx.currentTime,o=out(x,z,.55,.5);nz(o,t,.006,3600,.9,'highpass',.8);tn(o,t,.16,2350,2350,'sine',.6);tn(o,t+.015,.12,3520,3520,'sine',.32);},
