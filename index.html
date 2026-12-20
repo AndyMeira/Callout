@@ -3035,7 +3035,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3774,7 +3774,24 @@ class Team{
     const free=spots.slice(),stay=[];
     const ps=this.alive().filter(p=>!(p.manual&&p.steps[p.si]));
     for(const p of ps){const dB=Math.hypot(p.x-bp.x,p.z-bp.z);
-      if(TAC.pp2&&dB>8&&dB<30&&gridLOS(p.x,p.z,bp.x,bp.z)&&!p.hasBomb&&stay.length<2){stay.push(p);this.give(p,[hold({x:p.x,z:p.z},{x:bp.x,z:bp.z})],{manual:false,delay:0});G.lrc=G.lrc||{};G.lrc.pp_stay=(G.lrc.pp_stay||0)+1;}}
+      if(TAC.pp2&&dB>(TAC.pp3?13:8)&&dB<30&&gridLOS(p.x,p.z,bp.x,bp.z)&&!p.hasBomb&&stay.length<2){stay.push(p);this.give(p,[hold({x:p.x,z:p.z},{x:bp.x,z:bp.z})],{manual:false,delay:0});G.lrc=G.lrc||{};G.lrc.pp_stay=(G.lrc.pp_stay||0)+1;}}
+    /* v210: posições do pós-plant calculadas na hora, como nas demos: longe da bomba (14–26 m) mas vendo ela,
+       encostado em parede (cobertura), perto de onde o jogador já está e em ângulos diferentes dos colegas
+       (fogo cruzado: quem entra para defusar não consegue olhar todos). Antes o T ficava a ~10 m da bomba e junto */
+    if(TAC.pp3){const R=G.R,bp=R&&R.bomb&&R.bomb.x!=null&&R.planted?{x:R.bomb.x,z:R.bomb.z}:PLANT_SPOT[site];const angs=stay.map(p=>Math.atan2(p.x-bp.x,p.z-bp.z)),fr=[...this.intel.values()].filter(v=>R.clock-v.t<8);
+      const cand=[];for(let i=0;i<220;i++){const a=Math.random()*6.283,d=14+Math.random()*12,x=bp.x+Math.sin(a)*d,z=bp.z+Math.cos(a)*d;
+        if(!clearAt(x,z,.95)||climbAt(x,z)||!gridLOS(x,z,bp.x,bp.z))continue;
+        let cv=0;for(let j=0;j<8;j++){const b2=j*.785;if(solidAt(x+Math.sin(b2)*1.6,z+Math.cos(b2)*1.6))cv++;}
+        if(cv===0||fr.some(v=>Math.hypot(v.x-x,v.z-z)<12))continue;cand.push({x,z,a,cv});}
+      const rest=ps.filter(p=>!stay.includes(p)).sort((a,b)=>Math.hypot(a.x-bp.x,a.z-bp.z)-Math.hypot(b.x-bp.x,b.z-bp.z));
+      for(const p of rest){let best=null,bs=-1e9;
+        for(const c of cand){const dp=Math.hypot(c.x-p.x,c.z-p.z);if(dp>38)continue;
+          let sep=Math.PI;for(const a2 of angs)sep=Math.min(sep,Math.abs(angDiff(c.a,a2)));
+          const sc=-dp*.12+Math.min(c.cv,4)*.5+(angs.length?Math.min(sep,1.4)*2.2:0);if(sc>bs){bs=sc;best=c;}}
+        if(best){angs.push(best.a);G.lrc=G.lrc||{};G.lrc.pp3=(G.lrc.pp3||0)+1;
+          this.give(p,[go(best,Math.hypot(best.x-p.x,best.z-p.z)>10?'run':'walk'),hold(best,{x:bp.x,z:bp.z})],{manual:false,delay:rnd(.1,.5)});continue;}
+        const sp=free.length?free.splice(0,1)[0]:spots[p.slot%spots.length];this.give(p,[go(sp,'run'),hold(sp,{x:bp.x,z:bp.z})],{manual:false,delay:rnd(.2,.8)});}
+      return;}
     ps.filter(p=>!stay.includes(p)).sort((a,b)=>Math.hypot(a.x-bp.x,a.z-bp.z)-Math.hypot(b.x-bp.x,b.z-bp.z)).forEach(p=>{
       let k=p.slot%spots.length;
       if(TAC.pp2&&free.length){let bd=1e9;for(let j=0;j<free.length;j++){const d=Math.hypot(free[j].x-p.x,free[j].z-p.z);if(d<bd){bd=d;k=j;}}}
