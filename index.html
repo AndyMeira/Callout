@@ -1908,6 +1908,8 @@ const ROLE_LABEL={T:['Entry','Suporte','AWP','Lurker','Plantador'],CT:['Âncora 
 const IGL_NAMES=new Set(['karrigan','apEX','Aleksib','FalleN','Boombl4','bLitz']);
 const ROLE_KEY=['entry','support','awp','lurk','anchor'];
 const UTIL_WANT={entry:[0,2,0,1],support:[1,1,1,1],awp:[1,0,0,0],lurk:[0,1,1,1],anchor:[1,0,1,1]};
+/* v211: T com compra cheia leva smoke em quase todo mundo (pro: 3–4 smokes por round no execute) */
+const UTIL_WANT_T={entry:[1,2,0,1],support:[1,1,1,1],awp:[1,1,0,0],lurk:[1,1,1,0],anchor:[1,0,1,1]};
 const UTIL_WANT2={entry:[0,2,0,0],support:[1,1,1,1],awp:[1,0,0,0],lurk:[0,1,1,0],anchor:[1,0,1,1]}; // HE só com quem tem função de limpar/negar; o resto da grana fica para o próximo round
 const FOV_HALF=1.15,VIS_RANGE=74,THROW_R=52; /* v200: alcance medido nas demos: mediana 35–46, p75 ~60 (antes 40) */
 const DIFF={easy:{aim:.86,react:1.25,learn:.15},normal:{aim:1,react:1,learn:.5},hard:{aim:1.08,react:.85,learn:.9}};
@@ -2778,13 +2780,18 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       case 'util':{
         /* v200: drop de granada no começo do round (como os pros): quem tem a jogada planejada e não
            comprou aquela granada recebe de um colega que tenha sobrando (sem jogada própria dela) */
-        if(!this.nades[s.kind]&&!st.thrown&&!this.manual&&G.R&&G.R.clock<14&&s.src!=='auto'){
+        if(!this.nades[s.kind]&&!st.thrown&&!this.manual&&G.R&&(G.R.clock<14||TAC.ub)&&s.src!=='auto'){
           const R0=G.R,mine=q=>q.steps.slice(q.si).some(x=>x.t==='util'&&x.kind===s.kind);
           const giver=this.team.players.filter(q=>q!==this&&q.alive&&q.nades[s.kind]>0&&(q.nades[s.kind]>1||!mine(q))).sort((a,b)=>Math.hypot(a.x-this.x,a.z-this.z)-Math.hypot(b.x-this.x,b.z-this.z))[0];
           if(giver&&Math.hypot(giver.x-this.x,giver.z-this.z)<30){giver.nades[s.kind]--;this.nades[s.kind]++;G.lrc=G.lrc||{};G.lrc.drop_nade=(G.lrc.drop_nade||0)+1;
             if(this.team.isHuman&&Math.random()<.5)comm(this.team,giver.name,'Dropei a '+UNAME[s.kind].toLowerCase()+' pro '+this.name+'.','you');}
         }
-        if(!this.nades[s.kind]&&!st.thrown){this.next();break;}
+        if(!this.nades[s.kind]&&!st.thrown){
+          /* v211: sem a granada na hora, um colega perto que tenha sobrando joga no lugar (a jogada não some) */
+          if(TAC.ub&&s.src!=='auto'&&s.src!=='hand'&&!this.manual&&G.R&&G.R.live){const mine=q=>q.steps.slice(q.si).some(x=>x.t==='util'&&x.kind===s.kind);
+            const h=this.team.alive().filter(q=>q!==this&&!q.manual&&!q.target&&!q.planting&&!q.pending&&q.nades[s.kind]>0&&(q.nades[s.kind]>1||!mine(q))&&!(q.steps[q.si]&&['util','plant'].includes(q.steps[q.si].t))&&Math.hypot(q.x-this.x,q.z-this.z)<24).sort((a,b)=>Math.hypot(a.x-this.x,a.z-this.z)-Math.hypot(b.x-this.x,b.z-this.z))[0];
+            if(h){this.team.give(h,[Object.assign({},s,{src:'hand'})],{insert:true,delay:rnd(.05,.25)});G.lrc=G.lrc||{};G.lrc['hand_'+s.kind]=(G.lrc['hand_'+s.kind]||0)+1;}}
+          this.next();break;}
         if(TAC.ju&&!st.ju&&!this.manual&&s.kind!=='smoke'&&typeof s.at==='string'){st.ju=1;const o=resolve(s.at);
           for(let i=0;i<10;i++){const a2=Math.random()*6.283,r2=.8+Math.random()*2.6,x=o.x+Math.cos(a2)*r2,z=o.z+Math.sin(a2)*r2;
             if(clearAt(x,z,.6)&&gridLOSsolid(o.x,o.z,x,z)&&this.team.lobOK(this,x,z)){s.at={x,z};break;}}}
@@ -3035,7 +3042,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3489,9 +3496,9 @@ class Team{
       if(TAC.pe){
         const dd=Math.hypot(cx-p.x,cz-p.z),near=this.players.some(q=>q.alive&&Math.hypot(q.x-cx,q.z-cz)<10);
         let k=null;
-        if(p.nades.flash>0&&dd>10&&dd<34&&!near&&this.lobOK(p,cx,cz))k='flash';
+        if(p.nades.flash>0&&!this.utilRsv(p,'flash')&&dd>10&&dd<34&&!near&&this.lobOK(p,cx,cz))k='flash';
         else if(p.nades.he>0&&dd>HE_R+3&&dd<THROW_R-4&&!this.players.some(q=>q.alive&&Math.hypot(q.x-cx,q.z-cz)<HE_R+1)&&this.lobOK(p,cx,cz))k='he';
-        else if(p.nades.molly>0&&dd>9&&dd<THROW_R-4&&!near&&this.lobOK(p,cx,cz))k='molly';
+        else if(p.nades.molly>0&&!this.utilRsv(p,'molly')&&dd>9&&dd<THROW_R-4&&!near&&this.lobOK(p,cx,cz))k='molly';
         if(k){steps.push(Object.assign(util(k,{x:cx,z:cz}),{src:'auto'}));G.lrc=G.lrc||{};G.lrc.pingU=(G.lrc.pingU||0)+1;}
       }
       if(best&&Math.hypot(best.x-p.x,best.z-p.z)>1.5)steps.push(go(best,tg?'run':'walk'));
@@ -3499,6 +3506,14 @@ class Team{
       this.give(p,steps,{insert:true,delay:TAC.tr2?rnd(.08,.3):rnd(.25,.6)});
       if(!said&&this.isHuman&&Math.random()<.8){said=1;comm(this,p.name,pick(['Cobrindo você em '+nearestPlace(cx,cz)+'.','Apoio, vou trocar.','Tô na troca, '+by.name+'.']),this.side);}
     }
+  }
+  /* v211: reserva de utilitária — o T guarda smoke, flash e molotov para o execute (os pros não gastam no default);
+     e ninguém gasta a granada que o próprio plano ainda vai pedir */
+  utilRsv(p,kind){
+    if(!TAC.ur)return false;const R=G.R;if(!R||R.planted)return false;
+    let plan=0;for(let i=p.si;i<p.steps.length;i++){const s=p.steps[i];if(s.t==='util'&&s.kind===kind&&s.src!=='auto')plan++;}
+    if(plan>0&&p.nades[kind]<=plan)return true;
+    return this.side==='T'&&!this.execd&&kind!=='he'&&R.timeLeft>35&&p.nades[kind]<=1;
   }
   syncReady(tag){
     for(const p of this.players){
@@ -4171,7 +4186,7 @@ class Team{
       if(kind!=='smoke'&&TAC.sw&&!(o&&o.bypass)&&this.swept(x,z,12,6)&&!this.hotNear(x,z))return null;
       let best=null,bd=1e9;
       for(const p of alive){
-        if(!p.nades[kind]||bz(p))continue;if(!(o&&o.loose?(!p.flashT&&!p.pending&&!p.planting&&!p.defusing&&(p.utilCool||0)<=R.clock&&!(p.steps[p.si]&&p.steps[p.si].t==='util')&&!(p.target&&Math.hypot(p.target.x-p.x,p.target.z-p.z)<9)):free(p)))continue;
+        if(!p.nades[kind]||bz(p)||this.utilRsv(p,kind))continue;if(!(o&&o.loose?(!p.flashT&&!p.pending&&!p.planting&&!p.defusing&&(p.utilCool||0)<=R.clock&&!(p.steps[p.si]&&p.steps[p.si].t==='util')&&!(p.target&&Math.hypot(p.target.x-p.x,p.target.z-p.z)<9)):free(p)))continue;
         if(o&&o.except&&p===o.except)continue;
         const d=Math.hypot(p.x-x,p.z-z);
         if(d<minD||d>maxD)continue;
@@ -4529,7 +4544,7 @@ function makePlan(p,mode){
   let left=p.money;
   const rifle=side==='T'?'ak':'m4',smg=side==='T'?'mac10':'mp9',mid=side==='T'?'galil':'famas';
   const buy=(c)=>{if(left>=c){left-=c;return true;}return false;};
-  const want=(TAC.ug&&side==='CT'?UTIL_WANT2:UTIL_WANT)[p.roleKey];
+  const want=(TAC.ug&&side==='CT'?UTIL_WANT2:TAC.ub&&side==='T'?UTIL_WANT_T:UTIL_WANT)[p.roleKey];
   const addUtil=(budgetKeep)=>{
     if(plan.smoke<want[0]&&left-300>=budgetKeep&&buy(300))plan.smoke++;
     while(plan.flash<want[1]&&left-200>=budgetKeep&&buy(200))plan.flash++;
@@ -4598,6 +4613,23 @@ function makePlan(p,mode){
   // eco: guarda dinheiro
   if(left>=2800&&armorLevel(p)<1&&buy(650))plan.armor=1;
   return plan;
+}
+/* v211: compra pelo plano — com a estratégia escolhida, cada um compra as granadas que os próprios passos pedem
+   (antes a compra seguia só o papel, e metade das granadas do roteiro do execute não existia na hora) */
+function planBuy(t){
+  if(t.buyMode==='eco'||(G.R&&G.R.pistol))return;
+  for(const p of t.players){
+    const need={smoke:0,flash:0,he:0,molly:0};
+    for(const s of p.steps||[])if(s.t==='util'&&s.src!=='auto'&&need[s.kind]!==undefined)need[s.kind]++;
+    for(const k of ['smoke','flash','molly','he']){
+      const cap=k==='flash'?2:1,pr=k==='molly'?mollyPrice(t.side):UTIL_PRICE[k];
+      while(p.nades[k]<Math.min(cap,need[k])){
+        const tot=p.nades.smoke+p.nades.flash+p.nades.he+p.nades.molly;
+        if(tot>=4){const ex=['he','flash','molly','smoke'].find(q=>q!==k&&p.nades[q]>need[q]);if(!ex)break;p.nades[ex]--;p.money+=Math.round((ex==='molly'?mollyPrice(t.side):UTIL_PRICE[ex])*.5);}
+        if(p.money<pr)break;p.money-=pr;p.nades[k]++;G.lrc=G.lrc||{};G.lrc['ub_'+k]=(G.lrc['ub_'+k]||0)+1;
+      }
+    }
+  }
 }
 /* o rico dropa um rifle para quem ficou sem arma principal (e paga colete se sobrar) */
 function aiDrops(t){
@@ -5462,6 +5494,7 @@ function beginFreeze(){
   if(TAC.ex){expoGrid('CT');expoGrid('T');}
   for(const t of G.teams)if(t.ai){t.ai.reset();t.ai.chooseStrategy();}
   if(G.human&&G.human.ai&&!G.human.ai.lastKey)G.human.ai.chooseStrategy();
+  if(TAC.ub)for(const t of G.teams)if(t.ai&&(!t.isHuman||G.autoplay))planBuy(t);
   G.phase='freeze';G.phaseT=FREEZE_T;
   UI.onFreeze&&UI.onFreeze();
 }
