@@ -81,6 +81,7 @@ body.qlow #vig{display:none}
 #kf{position:absolute;top:10px;right:max(10px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:3px;align-items:flex-end;pointer-events:none}
 .kfi{background:var(--panel);border:1px solid var(--line);padding:3px 9px;font:600 12px var(--ui);display:flex;gap:7px;align-items:center;animation:kf 7s forwards}
 .kfi .w{font:600 10px var(--mono);color:var(--mute)}
+.kfi .kwi{height:15px;vertical-align:middle;opacity:.9;display:inline-block}
 @keyframes kf{0%,80%{opacity:1}100%{opacity:0}}
 .T{color:var(--t)} .CT{color:var(--ct)}
 #comms{position:absolute;left:50%;transform:translateX(-50%);bottom:176px;width:min(560px,92vw);display:flex;flex-direction:column;gap:2px;pointer-events:none}
@@ -6113,15 +6114,35 @@ function wtex(kind){
     if(kind==='olive')for(let i=0;i<40;i++){x.fillStyle='rgba(25,32,18,'+(.15+rn()*.2)+')';x.beginPath();x.arc(rn()*S,rn()*S,1+rn()*4,0,7);x.fill();}
   }
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;
+  if(TAC.wv){const r={poly:3,tan:2.5,olive:2.5,steel:2.2,wood:1.6}[kind]||1;t.repeat.set(r,r);}
   return WTEX[kind]=t;
 }
 const WMAT={};
+/* reflexo de ambiente para as armas: céu claro, horizonte areia e chão escuro (o metal precisa refletir algo para parecer metal) */
+let _wEnv=null;
+function wEnv(){
+  if(_wEnv!==null)return _wEnv;_wEnv=false;
+  try{if(typeof renderer==='undefined'||!renderer||!THREE.PMREMGenerator)return _wEnv;
+    const es=new THREE.Scene(),ge=new THREE.SphereGeometry(10,24,12),col=[],P=ge.attributes.position;
+    for(let i=0;i<P.count;i++){const y=P.getY(i)/10;const c=y>0?new THREE.Color(0xdfe8f2).lerp(new THREE.Color(0xfff4dc),1-y):new THREE.Color(0xb89a72).lerp(new THREE.Color(0x2a2219),Math.min(1,-y*2.5));col.push(c.r,c.g,c.b);}
+    ge.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    es.add(new THREE.Mesh(ge,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+    const sun=new THREE.Mesh(new THREE.SphereGeometry(1.2,12,8),new THREE.MeshBasicMaterial({color:0xffffff}));sun.position.set(4,7,3);es.add(sun);
+    const pm=new THREE.PMREMGenerator(renderer);_wEnv=pm.fromScene(es,.02).texture;pm.dispose();
+  }catch(e){_wEnv=false;}
+  return _wEnv;
+}
 function wmat(kind){
   if(WMAT[kind])return WMAT[kind];
   const t=wtex(kind==='steel2'?'steel':kind);
   const o={map:t,bumpMap:t,bumpScale:.04,roughness:kind.startsWith('sk')?.55:kind==='steel'?.5:kind==='steel2'?.36:kind==='wood'?.6:.8,metalness:kind==='steel'||kind==='steel2'?.45:.05};
+  if(TAC.wv){ // v208c: materiais reais — aço oxidado escuro e metálico, madeira de nogueira, polímero fosco; reflexo de ambiente
+    Object.assign(o,{bumpScale:.025,roughness:{steel:.42,steel2:.28,wood:.55,poly:.72,tan:.7,olive:.7}[kind]??.5,metalness:{steel:.75,steel2:.9}[kind]??(kind.startsWith('sk')?.3:0)});
+    const env=wEnv();if(env){o.envMap=env;o.envMapIntensity={steel:.9,steel2:1.1,wood:.08,poly:.06,tan:.08,olive:.08}[kind]??.3;}
+  }
   const m=new THREE.MeshStandardMaterial(o);
   if(kind==='steel2')m.color.setHex(0xb8bcc4);
+  if(TAC.wv){if(kind==='wood')m.color.setHex(0x9a6a4e);else if(kind==='steel')m.color.setHex(0xa8adb4);else if(kind==='tan')m.color.setHex(0xd8c8a8);}
   return WMAT[kind]=m;
 }
 const glassMat=new THREE.MeshStandardMaterial({color:0x6fb5ff,emissive:0x1a4f99,roughness:.1,metalness:.3});
@@ -6129,15 +6150,44 @@ function wbox(g,w,h,d,x,y,z,m,rx){const o=new THREE.Mesh(RBGEO,m);o.scale.set(w,
 function wcyl(g,r,len,x,y,z,m,r2){const ge=new THREE.CylinderGeometry(r,r2===undefined?r:r2,len,16);const o=new THREE.Mesh(ge,m);o.rotation.x=Math.PI/2;o.position.set(x,y,z);o.castShadow=false;g.add(o);return o;}
 /* v208: perfis laterais extrudados (quinas chanfradas, peças encostadas) no lugar das caixas arredondadas */
 const WBOXS=new THREE.BoxGeometry(1,1,1);
-function wboxS(g,w,h,d,x,y,z,m,rx){const o=new THREE.Mesh(WBOXS,m);o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);if(rx)o.rotation.x=rx;return o;}
-function wprof(g,pts,w,m,o){o=o||{};
+function wboxS(g,w,h,d,x,y,z,m,rx){if(WREC&&!rx&&Math.abs(x)<.06)WREC.push({p:[[z-d/2,y-h/2],[z+d/2,y-h/2],[z+d/2,y+h/2],[z-d/2,y+h/2]]});const o=new THREE.Mesh(WBOXS,m);o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);if(rx)o.rotation.x=rx;return o;}
+let WREC=null; // v208c: grava os perfis para desenhar o ícone 2D da arma (killfeed)
+function wprof(g,pts,w,m,o){o=o||{};if(WREC)WREC.push({p:pts,h:o.hole,x:o.x||0,w});
   const sh=new THREE.Shape();pts.forEach((q,i)=>i?sh.lineTo(q[0],q[1]):sh.moveTo(q[0],q[1]));
   if(o.hole){const h=new THREE.Path();o.hole.forEach((q,i)=>i?h.lineTo(q[0],q[1]):h.moveTo(q[0],q[1]));sh.holes.push(h);}
   const bv=o.bv!=null?o.bv:Math.min(.014,w*.18),dp=Math.max(.002,w-2*bv);
   const ge=new THREE.ExtrudeGeometry(sh,{depth:dp,bevelEnabled:bv>0,bevelThickness:bv,bevelSize:bv*.8,bevelSegments:1,curveSegments:6});
   ge.translate(0,0,-dp/2);ge.rotateY(-Math.PI/2);
   const me=new THREE.Mesh(ge,m);me.position.x=o.x||0;g.add(me);return me;}
-function wtube(g,r,z0,z1,y,m,x,r2){return wcyl(g,r2===undefined?r:r2,z1-z0,x||0,y,(z0+z1)/2,m,r);} // r atrás, r2 na frente
+function wtube(g,r,z0,z1,y,m,x,r2){if(WREC&&Math.abs(x||0)<.06){const q=r2===undefined?r:r2;WREC.push({p:[[z0,y-r],[z1,y-q],[z1,y+q],[z0,y+r]]});}return wcyl(g,r2===undefined?r:r2,z1-z0,x||0,y,(z0+z1)/2,m,r);} // r atrás, r2 na frente
+/* v208c: pose por classe (coordenadas do corpo): arma no ombro com a coronha no peito, mão direita no punho, esquerda no guarda-mão */
+function wPose(k){
+  const c=k==='knife'?'knife':(WCLS[k]||'rifle');
+  if(c==='pistol')return {o:[.08,1.86,.92],R:[.08,1.74,.9],L:[.02,1.72,.93]};
+  if(c==='knife')return {o:[.32,1.5,.8],R:[.32,1.48,.8],L:[-.12,1.42,.62]};
+  if(c==='smg')return k==='mac10'?{o:[.18,1.84,.62],R:[.18,1.72,.68],L:[.12,1.68,.74]}:{o:[.18,1.88,.6],R:[.18,1.76,.53],L:[.17,1.74,.8]};
+  if(c==='shotgun')return {o:[.18,1.94,.64],R:[.18,1.8,.62],L:[.15,1.88,1.0]};
+  if(c==='awp')return {o:[.18,1.95,.7],R:[.18,1.82,.68],L:[.15,1.88,.98]};
+  return {o:[.18,1.95,.62],R:[.18,1.8,.6],L:[.15,1.88,.95]};
+}
+const WICON={},WTAG={};
+function wIcon(tag){
+  if(!TAC.wv)return null;if(WICON[tag]!==undefined)return WICON[tag];
+  if(!Object.keys(WTAG).length)for(const k in WEAPONS)WTAG[WEAPONS[k].tag]=k;
+  const k=WTAG[tag];if(!k){WICON[tag]=null;return null;}
+  WREC=[];let ok=true;try{const g=buildWeapon_(k,0);g.traverse(o=>{if(o.isMesh)o.geometry.dispose();});}catch(e){ok=false;}
+  const R=WREC;WREC=null;if(!ok||!R.length){WICON[tag]=null;return null;}
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const r of R)for(const [u,v] of r.p){x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v);}
+  const H=40,sc=Math.min((H-6)/(y1-y0),150/(x1-x0)),W=Math.ceil((x1-x0)*sc+6),c=document.createElement('canvas');c.width=W;c.height=H;const g2=c.getContext('2d');
+  const tx=u=>3+(u-x0)*sc,ty=v=>H-3-(v-y0)*sc;
+  g2.fillStyle='#e8e4da';
+  for(const r of R){g2.beginPath();r.p.forEach(([u,v],i)=>i?g2.lineTo(tx(u),ty(v)):g2.moveTo(tx(u),ty(v)));g2.closePath();
+    if(r.h){r.h.forEach(([u,v],i)=>i?g2.lineTo(tx(u),ty(v)):g2.moveTo(tx(u),ty(v)));g2.closePath();g2.fill('evenodd');}else g2.fill();}
+  return WICON[tag]=c.toDataURL();
+}
+/* brilho da luneta: visível de longe quando o sniper está mirando ou segurando ângulo */
+const GLINT_TEX=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.18,'rgba(220,240,255,.9)');g.addColorStop(1,'rgba(160,200,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+  x.globalCompositeOperation='lighter';x.fillStyle='rgba(255,255,255,.7)';x.fillRect(0,30,64,4);x.fillRect(30,0,4,64);return new THREE.CanvasTexture(c);})();
 const WCACHE={},WSC=.62; // v208b: escala real (AK ~metade da altura do boneco)
 /* junta as peças de uma arma por material: 1 malha por material (de ~30 peças para ~4 chamadas de desenho) */
 function wMerge(g){
@@ -6606,6 +6656,7 @@ function makeMesh(p){
   const wgrp=new THREE.Group();wgrp.position.set(.3,1.5,.55);Wc.add(wgrp);
   const bomb=makeC4('--:--');bomb.scale.setScalar(.42);bomb.rotation.x=-Math.PI/2;bomb.position.set(0,1.5,-.72);Cc.add(bomb);
   const flash=new THREE.Object3D();flash.position.set(.3,1.5,1.6);Wc.add(flash);
+  {const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLINT_TEX,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0}));gl.visible=false;gl.renderOrder=4;Wc.add(gl);flash.userData.glint=gl;}
   const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false}));
   ring.rotation.x=-Math.PI/2;ring.position.y=.08;ring.renderOrder=3;ring.visible=false;scene.add(ring);
   /* v176: farda sóbria se confunde com o chão visto de cima — anel discreto
@@ -7087,7 +7138,7 @@ function renderWorld(dt){
     m.flash.intensity=p.muzzleT>0&&p.alive?2.6:0;if(m.flash.intensity>0&&_mzN<2){m.flash.getWorldPosition(_mzV);mzPool[_mzN].position.copy(_mzV);mzPool[_mzN].intensity=2.6;_mzN++;}
     if(!NOGL&&p.alive){const wk=WK.get(p.wpn);
      const wsk=(p.wsk===undefined?(p.wsk=[0,0,0,1,2,3][[...p.name].reduce((a,c)=>a+c.charCodeAt(0),0)%6]):p.wsk),wkk=wk+'|'+wsk;
-     if(m.wk!==wkk){m.wk=wkk;while(m.wgrp.children.length)m.wgrp.remove(m.wgrp.children[0]);const w=buildWeapon(wk,wk==='knife'||WCLS[wk]==='pistol'&&wsk>1?0:wsk);m.wgrp.add(w);m.flash.position.set(.3,1.5,.55+w.userData.len);}
+     if(m.wk!==wkk){m.wk=wkk;while(m.wgrp.children.length)m.wgrp.remove(m.wgrp.children[0]);const w=buildWeapon(wk,wk==='knife'||WCLS[wk]==='pistol'&&wsk>1?0:wsk);m.wgrp.add(w);const ps=TAC.wv?wPose(wk):null;if(ps){m.wgrp.position.set(...ps.o);m.handR.position.set(...ps.R);m.handL.position.set(...ps.L);}else{m.wgrp.position.set(.3,1.5,.55);m.handR.position.set(.34,1.5,.84);m.handL.position.set(-.04,1.46,.94);}m.wz=m.wgrp.position.z;m.flash.position.set(m.wgrp.position.x,m.wgrp.position.y,m.wz+w.userData.len);}
      const mv=p.moving?(p.walking?.5:1):0,off=m.hv?m.hv[2]*6.28:0,now=G.now;
      m.mvK=(m.mvK||0)+(mv-(m.mvK||0))*Math.min(1,dt*8);const mk=m.mvK;
      m.t+=dt*(mv?(p.walking?7:11):0);
@@ -7138,7 +7189,14 @@ function renderWorld(dt){
      const lowT=p.planting||p.defusing?.85:aim||p.muzzleT>0?0:(mv?(p.walking?.12:.34):(p.holding||p.relT>0?.06:.16));
      m.wl=(m.wl||0)+(lowT-(m.wl||0))*Math.min(1,dt*7);
      m.Wp.rotation.x=m.wl-(p.muzzleT>0?.05:0)+Math.sin(ph*2)*.025*mk+rk*.18;m.Wp.rotation.y=Math.sin(ph)*.03*mk;m.Wp.rotation.z=rk*.4;
-     const rec=p.muzzleT>0?.12:0;m.wgrp.position.z=.55-rec;m.wgrp.rotation.x=p.muzzleT>0?-.06:0;
+     const rec=p.muzzleT>0?.12:0;m.wgrp.position.z=(m.wz!=null?m.wz:.55)-rec;
+     if(TAC.wv){ // v208c: de longe (câmera tática) a arma cresce para continuar legível; sniper mirando mostra o brilho da luneta
+       const dC=camera.position.distanceTo(m.g.position),f=1+clamp((dC-18)/45,0,1)*.75;m.wgrp.scale.setScalar(f);
+       const gl=m.flash.userData.glint,sn=WCLS[wk]==='awp';
+       if(gl){const on=sn&&(aim||p.holding);gl.visible=on;if(on){const F={awp:[.62,.25],scout:[.5,.21]}[wk]||[.57,.26],k2=WSC*f;
+         gl.position.set(m.wgrp.position.x,m.wgrp.position.y+F[1]*k2,m.wgrp.position.z+F[0]*k2);const sz=clamp(dC/22,.35,2.2)*(.75+.25*Math.sin(now*5+off));gl.scale.set(sz,sz,1);
+         gl.material.opacity=aim?.95:.55+.3*Math.sin(now*2.3+off);}}
+     }m.wgrp.rotation.x=p.muzzleT>0?-.06:0;
      m.Wp.updateMatrix();
      {const hr=m.handR.position,hl=m.handL.position,sw2=Math.sin(ph*2)*.025*mk,pull=rk*(.5+.5*Math.sin(now*9));
       _sR.set(.44,1.8+(m.shR.position.y-1.9),.02);_sL.set(-.44,1.8+(m.shL.position.y-1.9),.02);
@@ -7778,7 +7836,7 @@ function updateHUD(){
     kf._n=need;kf._last=(G.killfeed[need-1]||{}).t;kf.innerHTML='';
     G.killfeed.filter(k=>G.now-k.t<7).forEach(k=>{
       const d=document.createElement('div');d.className='kfi';
-      d.innerHTML='<span class="'+k.ks+'">'+k.k+'</span><span class="w">'+k.w+(k.head?' ◉':'')+'</span><span class="'+k.vs+'">'+k.v+'</span>';kf.appendChild(d);});
+      const ic=wIcon(k.w);d.innerHTML='<span class="'+k.ks+'">'+k.k+'</span><span class="w">'+(ic?'<img class="kwi" alt="'+k.w+'" src="'+ic+'">':k.w)+(k.head?' ◉':'')+'</span><span class="'+k.vs+'">'+k.v+'</span>';kf.appendChild(d);});
   }
   // comms
   const cm=$('comms');
