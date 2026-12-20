@@ -5472,7 +5472,11 @@ function lgWrongFloor(pl_,tg,thr){
 /* efeito de granada em (x,z,y) não chega em q se estão em andares diferentes
    da Varanda ou se a laje/prédio fica no meio (só na região da Varanda) */
 function lgSep(x,z,y,q){
-  if(IS_MIR||!REAL.ctSlabGrid||!lgNear(x,z,q.x,q.z))return false;
+  /* v207e: Mirage também (Passagem do Rato × Meio, Sala da Escada, Varanda): HE, flash e fogo
+     não atravessam o piso — antes valia só na Dust2. Mesmo andar (altura parecida) não muda nada */
+  if(IS_MIR){if(!REAL.vox||y==null)return false;const qy=hAtPlayer(q,q.x,q.z);if(Math.abs(qy-y)<1.5)return false;
+    return rayBlock(x,z,y+.3,q.x,q.z,qy+1.4)<1e8;}
+  if(!REAL.ctSlabGrid||!lgNear(x,z,q.x,q.z))return false;
   const qy=hAtPlayer(q,q.x,q.z);
   if(Math.abs(qy-y)>3.5)return true;
   return rayBlock(x,z,y+.3,q.x,q.z,qy+1.4)<1e8;
@@ -5956,8 +5960,14 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
     if(D[nk]<0){D[nk]=D[k]+1;F[nk]=F[k];Q.push(nk);}else if(D[nk]===D[k]+1&&F[k]>F[nk])F[nk]=F[k];}}
   /* andar de cima: laje do Extended A (ctSlabGrid), alargada 2 células */
   const UP=new Float32Array(N*N).fill(-999),SG=IS_MIR?null:REAL.ctSlabGrid;
-  if(ML)for(let k=0;k<N*N;k++)if(!ML.S[1][k]&&ML.H[1][k]-ML.H[0][k]>2){const c=k%N,rr=(k/N)|0; // Mirage: Varanda, Sala da Escada
-    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const c2=c+dc,r2=rr+dr;if(c2<0||r2<0||c2>=N||r2>=N)continue;const k2=r2*N+c2;if(ML.H[1][k]>UP[k2])UP[k2]=ML.H[1][k];}}
+  /* v207e: cada célula de dois andares guarda o PRÓPRIO piso de cima; a borda (1 célula) herda do vizinho só
+     onde não tem piso próprio. Antes a borda pegava o maior valor: o piso sobre a Passagem do Rato (5,7 m)
+     virava a altura da sacada ao lado (8,9 m) e era descartado — o chão ficava aberto */
+  if(ML){const own=new Uint8Array(N*N);
+    for(let k=0;k<N*N;k++)if(!ML.S[1][k]&&!ML.S[0][k]&&ML.H[1][k]-ML.H[0][k]>2){UP[k]=ML.H[1][k];own[k]=1;}
+    const UP0=UP.slice();
+    for(let k=0;k<N*N;k++)if(own[k]){const c=k%N,rr=(k/N)|0;
+      for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const c2=c+dc,r2=rr+dr;if(c2<0||r2<0||c2>=N||r2>=N)continue;const k2=r2*N+c2;if(!own[k2]&&UP0[k]>UP[k2])UP[k2]=UP0[k];}}}
   if(SG)for(let k=0;k<N*N;k++)if(SG[k]>0&&SG[k]-HT[k]>2){const c=k%N,rr=(k/N)|0;
     for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){const c2=c+dc,r2=rr+dr;if(c2<0||r2<0||c2>=N||r2>=N)continue;const k2=r2*N+c2;if(SG[k]>UP[k2])UP[k2]=SG[k];}}
   const TX=new Float32Array(N*N*4);for(let k=0;k<N*N;k++){TX[4*k]=F[k];TX[4*k+1]=UP[k];TX[4*k+3]=1;}
@@ -5981,7 +5991,6 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
         vec2 hh=texture2D(uH,(vW.xz+76.8)/153.6).rg;
         bool upper=hh.g>-900.&&vW.y>=hh.g-.5&&vW.y<=hh.g+uCut;
         if(!upper&&vW.y>hh.r+uCut)discard;
-        if(upper&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.)discard;
         bool capF=!gl_FrontFacing;`)
       .replace('#include <dithering_fragment>',`#include <dithering_fragment>
         gl_FragColor.rgb*=(.64+.3*clamp((vW.y-uHmin)/(uHmax-uHmin),0.,1.))*vec3(1.05,.96,.84);
@@ -5990,6 +5999,22 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
   scene.add(nm);REAL.plan=nm;REAL.planU=U;
   REAL.ground.position.y=mn-.6;REAL.ground.material.color.setHex(0x3b3129);
 }catch(e){try{console.warn('d2 planta: falhou',e&&e.message||e);}catch(_){}}})();
+/* v207e: silhueta de quem está embaixo de outro andar (Passagem do Rato, Sala da Escada, Varanda):
+   3 passadas — mapa; silhueta com teste de profundidade invertido (só onde o mapa tapa o boneco); boneco */
+const SIL_L={CT:3,T:4};
+const SIL_M={CT:new THREE.MeshBasicMaterial({color:0x6fb4ff,transparent:true,opacity:.78,depthFunc:THREE.GreaterDepth,depthWrite:false}),
+  T:new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.78,depthFunc:THREE.GreaterDepth,depthWrite:false})};
+sun.shadow.camera.layers.enable(SIL_L.CT);sun.shadow.camera.layers.enable(SIL_L.T);
+function renderScene(){
+  /* luzes valem para todas as camadas (senão o boneco sai preto): revisa de tempos em tempos (fogo/C4 criam luzes) */
+  if(((renderScene.k=(renderScene.k||0)+1)%30)===1)scene.traverse(o=>{if(o.isLight)o.layers.enableAll();});
+  const ac=renderer.autoClear,su=renderer.shadowMap.autoUpdate;
+  camera.layers.set(0);renderer.render(scene,camera);
+  renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;const bg=scene.background;scene.background=null;
+  for(const sd of ['CT','T']){camera.layers.set(SIL_L[sd]);scene.overrideMaterial=SIL_M[sd];renderer.render(scene,camera);}
+  scene.overrideMaterial=null;camera.layers.set(SIL_L.CT);camera.layers.enable(SIL_L.T);renderer.render(scene,camera);
+  camera.layers.set(0);scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
+}
 /* jogadores */
 const ringGeo=new THREE.RingGeometry(1.45,1.85,28),TRING_GEO=new THREE.RingGeometry(.68,.98,24);
 const meshes={};
@@ -6277,6 +6302,9 @@ function makeMesh(p){
   const tring=new THREE.Mesh(TRING_GEO,new THREE.MeshBasicMaterial({color:COL[side],transparent:true,opacity:.8,depthWrite:false}));
   tring.rotation.x=-Math.PI/2;tring.renderOrder=2;tring.visible=false;scene.add(tring);
   scene.add(g);
+  /* v207e: o boneco vive numa camada própria por time: o mapa é desenhado antes, depois a SILHUETA
+     (só onde o boneco está atrás/embaixo de algo: piso de cima, laje, mureta) e por fim o boneco normal */
+  {const LY=side==='CT'?SIL_L.CT:SIL_L.T;g.traverse(o=>o.layers.set(LY));}
   const tag=document.createElement('div');tag.className='tag';
   tag.innerHTML='<span class="nm"></span><span class="hpb"><i></i></span><span class="prog" hidden><i></i></span><span class="sx" hidden></span>';
   $('tags').appendChild(tag);
@@ -7761,7 +7789,7 @@ function frame(t){
   if(!NOGL&&!G.paused&&!G.demo&&QUAL==='high'&&fpsChecks<3&&G.phase==='live'){fpsN++;fpsT+=dtr;if(fpsT>=4){const f=fpsN/fpsT;fpsN=0;fpsT=0;fpsChecks++;if(f<26){setQuality('low',true);qLab();sayAll('Desempenho baixo ('+Math.round(f)+' fps): qualidade reduzida. Dá para mudar no botão Qualidade.','warn');}}}
   updateCamera(dtr);
   renderWorld(dtr);
-  if(!NOGL)renderer.render(scene,camera);
+  if(!NOGL)renderScene();
   hudAcc+=dtr;radarAcc+=dtr;
   if(!$('hud').hidden){
     if(hudAcc>.1){hudAcc=0;updateHUD();if(G.phase==='buy'){$('bt-time').textContent='Começa em '+Math.ceil(G.phaseT)+'s';}
