@@ -7369,7 +7369,7 @@ function renderWorld(dt){
      const hv=m.hv||[.5,.5,.5];m.inner.scale.set(1.1*(.94+.1*hv[1]),(.96+.08*hv[0]),1.1*(.94+.1*hv[1]));} // v176: largura 1.1 (era 1.3: corpo atarracado)
     const own=p.team===G.human&&!G.demo;
     m.ring.visible=false;m.ring.position.set(p.x,gy+.08,p.z);
-    if(m.tring){m.tring.visible=p.alive;m.tring.position.set(p.x,gy+.06,p.z);}
+    if(m.tring){m.tring.visible=p.alive&&seen;/* v213: o anel do inimigo só aparece enquanto alguém do time o vê */m.tring.position.set(p.x,gy+.06,p.z);}
     // linha de ordem
     let showLine=false;
     if(own&&p.alive&&p.path&&p.pi<p.path.length&&(G.sel.has(p.slot)||p.manual)){
