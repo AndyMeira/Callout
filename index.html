@@ -1250,7 +1250,7 @@ const MC=IS_MIR?MIRAGE.MC:{
   ctLanes:[['Esquina Long',['Portas Long','Long','Long Baixo','Long Direita','Fora do Long','Esquina Long','Pit']],['Escada Short',['Short','Escada Short']],['Portas do Meio',['Meio','Topo do Meio','Portas do Meio','Suicídio','Meio Baixo']],['Saída Túneis',['Túneis','Saída Túneis','Túneis Alto','Túneis Baixos','Túneis Fundo']],['Portas B',['Portas B','Janela','Canto B']]],
   ctDef:{A:'Esquina Long',B:'Saída Túneis'},
   tHe:{A:['Rampa CT','Escada Short','Esquina Long','Pit'],B:['Portas B','Saída Túneis','Fundo B']},
-  lurk:['Portas do Meio','Topo do Meio','Saída Túneis'],lurk2:{A:['Topo do Meio','Portas do Meio'],B:['Portas do Meio','Meio CT']},
+  lurk:['Túneis Alto','Suicídio','Fora do Long'],lurkLook:{'Túneis Alto':'Saída Túneis','Suicídio':'Portas do Meio','Fora do Long':'Portas Long'}, /* v207b: lurk cedo no lado do T (no lado CT morria aos 20 s para o AWP das Portas do Meio) */lurk2:{A:['Topo do Meio','Portas do Meio'],B:['Portas do Meio','Meio CT']},
   cntLong:['Pit','Long','Canto Pit','Esquina Long','Portas Long','Long Baixo','Long Direita','Goose'],cntTun:['Túneis','Saída Túneis','Fundo B','Canto B'],
   hide:{T:['Túneis Baixos','Túneis Fundo','Túneis Fundo Oeste','Pátio T','Fundo T','Canto T','Fora do Long','Meio Baixo Oeste','Long Baixo Leste','Túneis Oeste Baixo','Saída T'],CT:['Spawn CT','CT Oeste','Rampa CT','Meio CT','Goose Fundo','Fundo A','Fundo B','Canto B','B Sul','Site A Oeste','Janela Oeste']},
   smPP:{A:['Rampa CT','Escada Short','A Baixo'],B:['Portas B','Janela','Caixas B']},ppRot:{A:['Rampa CT','Spawn CT'],B:['Portas B','Janela']},
@@ -1468,7 +1468,9 @@ function findPath(sx,sz,tx,tz,seed,win,upper){
   let cells=astarCells(s[0],s[1],e[0],e[1],seed,true,win,upper);
   /* v207: a folga exigida tirava a escada do Short (e outras passagens estreitas) das rotas: o CT ia segurar
      o Short dando a volta pelo Meio e morria no caminho. Se a volta for grande, usa a rota livre */
-  if(cells&&cells.length>1.5*Math.hypot(e[0]-s[0],e[1]-s[1])+6){const lo=astarCells(s[0],s[1],e[0],e[1],seed,false,win,upper);if(lo&&lo.length<cells.length*.7)cells=lo;}
+  /* v207b: rota livre só se não pisa na laje da Varanda (lá vale a rota estrita, que só desce pela borda) */
+  if(cells&&!upper&&cells.length>1.5*Math.hypot(e[0]-s[0],e[1]-s[1])+6){const lo=astarCells(s[0],s[1],e[0],e[1],seed,false,win,upper);const SG_=REAL.ctSlabGrid;
+    if(lo&&lo.length<cells.length*.7&&!(SG_&&lo.some(k=>SG_[k]>0)))cells=lo;}
   if(!cells)cells=astarCells(s[0],s[1],e[0],e[1],seed,false,win,upper);
   /* v204: destino inalcançável (topo de caixa, degrau alto): vai até o ponto alcançável mais perto,
      em vez de andar em linha reta contra a parede (era a principal causa de bot travado) */
@@ -3814,7 +3816,10 @@ class Team{
       if(this.pickT<=0){
         this.pickT=1;
         const ready=this.alive().filter(p=>!p.target&&!p.steps.slice(p.si).some(s=>s.t==='pickup'));
-        if(ready.length&&!this.alive().some(p=>p.steps[p.si]&&p.steps[p.si].t==='pickup')){
+        /* v207b: bomba caída no ângulo de quem matou o portador: não manda ninguém buscar enquanto o inimigo foi visto ali há pouco (com tempo sobrando) */
+        const hotB=R.timeLeft>25&&[...this.intel.values()].some(v=>R.clock-v.t<5&&Math.hypot(v.x-R.bomb.x,v.z-R.bomb.z)<24);
+        if(hotB){G.lrc=G.lrc||{};G.lrc.bomb_wait=(G.lrc.bomb_wait||0)+1;}
+        if(!hotB&&ready.length&&!this.alive().some(p=>p.steps[p.si]&&p.steps[p.si].t==='pickup')){
           ready.sort((a,b)=>Math.hypot(a.x-R.bomb.x,a.z-R.bomb.z)-Math.hypot(b.x-R.bomb.x,b.z-R.bomb.z));
           const p=ready[0];p.steps.splice(p.si,0,{t:'pickup'},{t:'plant'});p.st=null;p.path=null;
         }
@@ -4587,7 +4592,7 @@ class IGL{
         const lk=alive.find(p=>p.roleKey==='lurk'&&!p.hasBomb&&!p.manual&&!p.pending&&!p.saving&&!p.target&&!p.planting);
         if(lk&&alive.length>=4){
           const sp=pick(MC.lurk);
-          team.give(lk,[go(sp,'run'),hold(sp,IS_MIR?(sp==='Conector'?'Meio':'Conector'):'Meio CT',rnd(16,28))],{delay:rnd(.1,.5)});
+          team.give(lk,[go(sp,'run'),hold(sp,IS_MIR?(sp==='Conector'?'Meio':'Conector'):(MC.lurkLook&&MC.lurkLook[sp]||'Meio CT'),rnd(16,28))],{delay:rnd(.1,.5)});
           G.lrc=G.lrc||{};G.lrc.lu=(G.lrc.lu||0)+1;
           if(team.isHuman)comm(team,lk.name,'Lurk em '+sp+'.','you');
         }
