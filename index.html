@@ -3051,7 +3051,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:0};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:0,sms:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -6174,6 +6174,8 @@ const SIL_L={CT:3,T:4};
 const SIL_M={CT:new THREE.MeshBasicMaterial({color:0x6fb4ff,transparent:true,opacity:.78,depthFunc:THREE.GreaterDepth,depthWrite:false}),
   T:new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.78,depthFunc:THREE.GreaterDepth,depthWrite:false})};
 sun.shadow.camera.layers.enable(SIL_L.CT);sun.shadow.camera.layers.enable(SIL_L.T);
+/* v213: quem está dentro da smoke aparece só como silhueta escura (desenhada por cima da fumaça, sem detalhe nem cor de time) */
+const SMK_L=5,SMK_M=new THREE.MeshBasicMaterial({color:0x23262b,transparent:true,opacity:.62,depthWrite:false});
 function renderScene(){
   /* luzes valem para todas as camadas (senão o boneco sai preto): revisa de tempos em tempos (fogo/C4 criam luzes) */
   if(((renderScene.k=(renderScene.k||0)+1)%30)===1)scene.traverse(o=>{if(o.isLight)o.layers.enableAll();});
@@ -6182,6 +6184,7 @@ function renderScene(){
   renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;const bg=scene.background;scene.background=null;
   for(const sd of ['CT','T']){camera.layers.set(SIL_L[sd]);scene.overrideMaterial=SIL_M[sd];renderer.render(scene,camera);}
   scene.overrideMaterial=null;camera.layers.set(SIL_L.CT);camera.layers.enable(SIL_L.T);renderer.render(scene,camera);
+  if(TAC.sms){camera.layers.set(SMK_L);scene.overrideMaterial=SMK_M;renderer.render(scene,camera);scene.overrideMaterial=null;}
   camera.layers.set(0);scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
 }
 /* jogadores */
@@ -7262,6 +7265,8 @@ function renderWorld(dt){
       if(m.far!==far){m.far=far;for(const o of m.det)o.visible=!far;}
     }
     const gy=hAtPlayer(p,p.x,p.z)+(p.jy||0);m.g.position.set(p.x,gy,p.z);m.g.rotation.y=p.face;
+    if(TAC.sms){const Rr=G.R,ins=!!(Rr&&p.alive&&Rr.smokes&&Rr.smokes.some(s=>s.r>1.2&&Math.hypot(s.x-p.x,s.z-p.z)<s.r*.85&&(s.y==null||Math.abs(s.y-gy)<4)));
+      if(m.inSm!==ins){m.inSm=ins;const LY=ins?SMK_L:(p.team.side==='CT'?SIL_L.CT:SIL_L.T);m.g.traverse(o=>o.layers.set(LY));}}
     m.bomb.visible=p.hasBomb&&p.alive;m.packG.visible=p.hasBomb&&p.alive;
     if(p.alive&&p.moving&&!p.walking&&!G.paused){m.stepT=(m.stepT||0)-dt;if(m.stepT<=0){m.stepT=.34+Math.random()*.06;if(G.demo||seen)SFX.step(p.x,p.z,true);}}
     // vivo: boneco animado; morto: cai para trás (em vez da caixa) e fica no chão
@@ -7282,7 +7287,7 @@ function renderWorld(dt){
     if(!p.alive){const u_=m.flash.userData;if(u_.mz)u_.mz.visible=false;if(u_.glint)u_.glint.visible=false;if(u_.mag)u_.mag.visible=false;m.mzT=0;}
     if(!NOGL&&p.alive){const wk=WK.get(p.wpn);
      const wsk=(p.wsk===undefined?(p.wsk=[0,0,0,1,2,3][[...p.name].reduce((a,c)=>a+c.charCodeAt(0),0)%6]):p.wsk),wkk=wk+'|'+wsk;
-     if(m.wk!==wkk){m.wk=wkk;while(m.wgrp.children.length)m.wgrp.remove(m.wgrp.children[0]);const w=buildWeapon(wk,wk==='knife'||WCLS[wk]==='pistol'&&wsk>1?0:wsk);m.wgrp.add(w);const ps=TAC.wv?wPose(wk):null;if(ps){m.wgrp.position.set(...ps.o);m.handR.position.set(...ps.R);m.handL.position.set(...ps.L);}else{m.wgrp.position.set(.3,1.5,.55);m.handR.position.set(.34,1.5,.84);m.handL.position.set(-.04,1.46,.94);}m.wz=m.wgrp.position.z;m.flash.position.set(m.wgrp.position.x,m.wgrp.position.y,m.wz+w.userData.len);}
+     if(m.wk!==wkk){m.wk=wkk;while(m.wgrp.children.length)m.wgrp.remove(m.wgrp.children[0]);const w=buildWeapon(wk,wk==='knife'||WCLS[wk]==='pistol'&&wsk>1?0:wsk);m.wgrp.add(w);{const LY=m.g.layers.mask;w.traverse(o=>o.layers.mask=LY);}const ps=TAC.wv?wPose(wk):null;if(ps){m.wgrp.position.set(...ps.o);m.handR.position.set(...ps.R);m.handL.position.set(...ps.L);}else{m.wgrp.position.set(.3,1.5,.55);m.handR.position.set(.34,1.5,.84);m.handL.position.set(-.04,1.46,.94);}m.wz=m.wgrp.position.z;m.flash.position.set(m.wgrp.position.x,m.wgrp.position.y,m.wz+w.userData.len);}
      const mv=p.moving?(p.walking?.5:1):0,off=m.hv?m.hv[2]*6.28:0,now=G.now;
      m.mvK=(m.mvK||0)+(mv-(m.mvK||0))*Math.min(1,dt*8);const mk=m.mvK;
      m.t+=dt*(mv?(p.walking?7:11):0);
