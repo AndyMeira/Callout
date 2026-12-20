@@ -2363,12 +2363,16 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       }
       // trade/refrag: o colega mais próximo (já perto) aperta o ponto de onde veio o tiro, junto com a morte
       if(TAC.trd&&by.alive&&!R.over&&G.now-(this.team.tradeT||-9)>3){
-        let tb=null,td=1e9;
+        let tb=null,td=1e9,tb2=null,td2=1e9;
         for(const m2 of this.team.alive()){
           if(m2.manual||m2.planting||m2.defusing||m2.hasBomb&&!R.planted||m2.flashT>0||m2.pending)continue;
           const d=Math.hypot(m2.x-this.x,m2.z-this.z),dk=Math.hypot(m2.x-by.x,m2.z-by.z);
-          if(d<34&&dk<48&&dk>8&&d<td&&!(m2.steps[m2.si]&&m2.steps[m2.si].t==='util')){td=d;tb=m2;}
+          if(d<34&&dk<48&&dk>8&&!(m2.steps[m2.si]&&m2.steps[m2.si].t==='util')){if(d<td){tb2=tb;td2=td;td=d;tb=m2;}else if(d<td2){td2=d;tb2=m2;}}
         }
+        /* v209: segundo homem da troca, quando está perto, vai junto (troca em dupla) */
+        if(TAC.tr2&&tb2&&td2<20&&!tb2.target&&clearAt(by.x,by.z,.8)){G.lrc=G.lrc||{};G.lrc.trd2=(G.lrc.trd2||0)+1;
+          const vx=this.x,vz=this.z,sees=gridLOS(vx,vz,by.x,by.z)&&clearAt(vx,vz,.8);
+          this.team.give(tb2,sees?[go({x:vx,z:vz},'run'),hold({x:vx,z:vz},{x:by.x,z:by.z},2.5)]:[go({x:by.x,z:by.z},'run')],{insert:true,delay:rnd(.3,.6)});}
         if(tb&&clearAt(by.x,by.z,.8)){
           this.team.tradeT=G.now;G.lrc=G.lrc||{};G.lrc.trd=(G.lrc.trd||0)+1;
           tb.say='Trocando o tiro!';
@@ -3030,7 +3034,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3469,7 +3473,7 @@ class Team{
     // todo mundo por perto vira o olhar para o contato (reação mais rápida)
     for(const q of this.players)if(q.alive&&q!==by&&!q.target&&!q.alert&&Math.hypot(q.x-cx,q.z-cz)<38)q.alert={x:cx,z:cz,t:1.5};
     if(TAC.dy&&this.isHuman&&n>=2&&R.clock-(this.helpT||-99)>6){this.helpT=R.clock;comm(this,by.name,pick(['Dois em '+nearestPlace(cx,cz)+', preciso de apoio!','Tá pesado em '+nearestPlace(cx,cz)+', vem gente!','Vários em '+nearestPlace(cx,cz)+'! Não dá pra segurar sozinho.']),this.side);}
-    const k=Math.min(n>=2?2:1,cand.length);let said=0;
+    const k=Math.min(n>=2||(TAC.tr2&&tg)?2:1,cand.length);let said=0;
     for(let i=0;i<k;i++){
       const p=cand[i].p;let best=null,bd=1e9;
       for(let j=0;j<22;j++){
@@ -3491,7 +3495,7 @@ class Team{
       }
       if(best&&Math.hypot(best.x-p.x,best.z-p.z)>1.5)steps.push(go(best,tg?'run':'walk'));
       steps.push(hold(null,{x:cx,z:cz},4.5));
-      this.give(p,steps,{insert:true,delay:rnd(.25,.6)});
+      this.give(p,steps,{insert:true,delay:TAC.tr2?rnd(.08,.3):rnd(.25,.6)});
       if(!said&&this.isHuman&&Math.random()<.8){said=1;comm(this,p.name,pick(['Cobrindo você em '+nearestPlace(cx,cz)+'.','Apoio, vou trocar.','Tô na troca, '+by.name+'.']),this.side);}
     }
   }
