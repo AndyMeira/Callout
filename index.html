@@ -6138,7 +6138,7 @@ function wprof(g,pts,w,m,o){o=o||{};
   ge.translate(0,0,-dp/2);ge.rotateY(-Math.PI/2);
   const me=new THREE.Mesh(ge,m);me.position.x=o.x||0;g.add(me);return me;}
 function wtube(g,r,z0,z1,y,m,x,r2){return wcyl(g,r2===undefined?r:r2,z1-z0,x||0,y,(z0+z1)/2,m,r);} // r atrás, r2 na frente
-const WCACHE={};
+const WCACHE={},WSC=.62; // v208b: escala real (AK ~metade da altura do boneco)
 /* junta as peças de uma arma por material: 1 malha por material (de ~30 peças para ~4 chamadas de desenho) */
 function wMerge(g){
   g.updateMatrixWorld(true);const by=new Map();
@@ -6155,8 +6155,9 @@ function wMerge(g){
 }
 function buildWeapon(k,skin){
   const ck=k+'|'+(skin||0);
-  if(TAC.wv&&WCACHE[ck]){const c=WCACHE[ck].clone(true);c.userData={...WCACHE[ck].userData};return c;}
-  let g0=buildWeapon_(k,skin);if(TAC.wv){g0=wMerge(g0);WCACHE[ck]=g0;}return TAC.wv?(()=>{const c=g0.clone(true);c.userData={...g0.userData};return c;})():g0;
+  if(!TAC.wv)return buildWeapon_(k,skin);
+  if(!WCACHE[ck])WCACHE[ck]=wMerge(buildWeapon_(k,skin));
+  const c=WCACHE[ck].clone(true);c.scale.setScalar(WSC);c.userData={...WCACHE[ck].userData,len:WCACHE[ck].userData.len*WSC};return c;
 }
 
 /* ---- modelos v208 (perfil lateral: u = para a frente (+z), v = para cima) ---- */
@@ -7208,7 +7209,7 @@ function renderWorld(dt){
         if(kind==='nade'){if(u.kk!==d.key)setProjKind(m,d.key);m.scale.setScalar(.56);}
         else{u.kk=null;u.cap.visible=u.lev.visible=u.rag.visible=false;m.scale.setScalar(1);}}
       {const wm=m.userData.wm||(m.userData.wm={});for(const kk in wm)wm[kk].visible=false;
-        if(w){let a=wm[d.key];if(!a){a=buildWeapon(d.key);const sc=(w.slot===1?1.6:1.5);a.scale.setScalar(sc);a.rotation.y=Math.PI/2;a.position.y=.18;m.add(a);wm[d.key]=a;}a.visible=true;}}
+        if(w){let a=wm[d.key];if(!a){a=buildWeapon(d.key);const sc=(w.slot===1?1.6:1.5);a.scale.setScalar(sc*(TAC.wv?WSC*1.3:1));a.rotation.y=Math.PI/2;a.position.y=.18;m.add(a);wm[d.key]=a;}a.visible=true;}}
       const col=d.type==='nade'?DROP_COL[d.key]:d.type==='kit'?0x3a8fe0:0x2b2f36;
       m.material.color.setHex(col);m.material.emissive.setHex(d.type==='nade'?col:d.type==='kit'?0x1d5a99:0x7a5a14);
       m.position.set(d.x,hAt(d.x,d.z)+.3+.06*Math.sin(G.now*3+d.id),d.z);m.rotation.y=d.ang;});
