@@ -1719,7 +1719,7 @@ function execA(style){if(IS_MIR)return execA_M(style);
   const slowPlant=[...PL_,syncs('a1'),wait(3.5),go('Long','walk'),go('Esquina Long'),go('Site A'),plant('A')];
   // grupo do Short: smoke do Xbox (corta a visão do meio), cat -> rampa e flash por cima do site
   const shortA=[go('Meio'),go('Topo do Meio'),syncs('a1'),util('smoke','Portas do Meio'),util('flash','Escada Short'),util('he','Escada Short'),util('molly','Goose'),go('Short'),go('Escada Short','rush'),go('Site A','rush'),hold('Site A','Rampa CT',5)];
-  const shortB=[go('Meio'),go('Topo do Meio'),syncs('a1'),util('smoke','Rampa CT'),util('he','Escada Short'),util('molly','Site A'),go('Short'),go('Escada Short','rush'),go('Varanda','rush'),hold('Varanda','Rampa CT',2.5),go('Site A','rush'),hold('Site A','Rampa CT',5)]; // v207b: limpa a Varanda (caminho real do Short para o A nas demos)
+  const shortB=[go('Meio'),go('Topo do Meio'),syncs('a1'),util('smoke','Rampa CT'),util('he','Escada Short'),util('molly','Site A'),go('Short'),go('Escada Short','rush'),go('Varanda','rush'),go('Site A','rush'),hold('Site A','Rampa CT',5)]; // v207b: limpa a Varanda (caminho real do Short para o A nas demos)
   const shortPlant=[go('Meio'),go('Topo do Meio'),syncs('a1'),util('smoke','Portas do Meio'),util('molly','Goose'),go('Short'),go('Escada Short'),go('Site A'),plant('A')];
   if(st==='combo'){
     /* combo de smokes no Short (Vanguard/Donk): duas smokes juntas isolam o CT e o Meio; crossover do Fundo pelo Long */
@@ -1830,7 +1830,7 @@ const cellH=(c,r,look,dur)=>hold(cell(c,r),look,dur);
 const CT_STRATS=IS_MIR?MCT_STRATS:{
   standard:{name:'Padrão 2-1-2',desc:'Dois no A, um no meio, dois no B. Equilibrado.',build:()=>[
     [hold(pick(['Esquina Long','Canto Pit']),'Portas Long')],
-    [pick([hold(pick(['A Baixo','Escada Short','Escada Short Baixo']),'Short'),hold('Varanda','Escada Short'),hold('Varanda','Escada Short')])],
+    [pick([hold(pick(['A Baixo','Escada Short','Escada Short Baixo']),'Short'),hold(pick(['A Baixo','Escada Short','Escada Short Baixo']),'Short'),hold('Varanda','Escada Short')])],
     [hold(pick(['CT Oeste','Meio CT']),'Portas do Meio')],
     [pick([cellH(14,41,'Saída Túneis'),hold('Canto B','Saída Túneis'),hold('Fundo B','Site B'),hold('B Sul','Saída Túneis')])],
     pick([[hold(pick(['Portas B','Janela Oeste']),'Janela')],[hold(pick(['Portas B','Janela Oeste']),'Janela')],[go('Meio CT'),go('Janela'),gow('Caixas Meio'),gow('Janela Alto'),holdw('Janela Alto','Site B',70)]])]},
@@ -2203,7 +2203,7 @@ class Player{
   fight(dt){
     if(this.opAge>0)this.opAge-=dt;
     let t=this.target;
-    if(t&&(!t.alive||!this.vis.includes(t))){this.lostT=.5;this.lostA=Math.atan2(t.x-this.x,t.z-this.z);t=null;}
+    if(t&&(!t.alive||!this.vis.includes(t))){if(t.alive||!TAC.tk2){this.lostT=.5;this.lostA=Math.atan2(t.x-this.x,t.z-this.z);}else this.lostT=0;t=null;} // v207d: matar não dá bônus de reação no mesmo ângulo (era o colega vindo trocar que pagava)
     if(!t&&this.vis.length){
       let b=null,bd=1e9;
       for(const e of this.vis){const d=Math.hypot(e.x-this.x,e.z-this.z);if(d<bd){bd=d;b=e;}}
@@ -3014,7 +3014,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3735,9 +3735,17 @@ class Team{
   postPlant(site){
     const spots=POST_PLANT[site];
     const bp=PLANT_SPOT[site];
-    this.alive().forEach((p,i)=>{
-      if(p.manual&&p.steps[p.si])return;
-      const sp=spots[p.slot%spots.length];
+    /* v207d: andar depois do plant era o que mais matava o TR (Dust2: 55 de 134 mortes pós-plant em deslocamento).
+       Como nas demos: quem já vê a C4 de longe fica onde está; os outros vão ao ponto livre MAIS PERTO
+       (antes cada um ia ao ponto do seu número, às vezes atravessando o site inteiro) */
+    const free=spots.slice(),stay=[];
+    const ps=this.alive().filter(p=>!(p.manual&&p.steps[p.si]));
+    for(const p of ps){const dB=Math.hypot(p.x-bp.x,p.z-bp.z);
+      if(TAC.pp2&&dB>8&&dB<30&&gridLOS(p.x,p.z,bp.x,bp.z)&&!p.hasBomb&&stay.length<2){stay.push(p);this.give(p,[hold({x:p.x,z:p.z},{x:bp.x,z:bp.z})],{manual:false,delay:0});G.lrc=G.lrc||{};G.lrc.pp_stay=(G.lrc.pp_stay||0)+1;}}
+    ps.filter(p=>!stay.includes(p)).sort((a,b)=>Math.hypot(a.x-bp.x,a.z-bp.z)-Math.hypot(b.x-bp.x,b.z-bp.z)).forEach(p=>{
+      let k=p.slot%spots.length;
+      if(TAC.pp2&&free.length){let bd=1e9;for(let j=0;j<free.length;j++){const d=Math.hypot(free[j].x-p.x,free[j].z-p.z);if(d<bd){bd=d;k=j;}}}
+      const sp=TAC.pp2&&free.length?free.splice(k,1)[0]:spots[k];
       this.give(p,[go(sp,'run'),hold(sp,{x:bp.x,z:bp.z})],{manual:false,delay:rnd(.2,.8)});
     });
   }
