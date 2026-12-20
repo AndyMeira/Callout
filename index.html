@@ -559,10 +559,12 @@ function tOpen_M(dur){
   const D=()=>dur===undefined?Infinity:rnd(dur*.75,dur*1.25);
   return [
     [Object.assign(util('smoke',{x:-14.6,z:-6.5}),{lu:1}),go('Beco T'),go('Topo do Meio'),hold('Topo do Meio','Meio',D())], // v200: smoke da Janela de lineup, do spawn T no começo do round (como os pros)
-    [go('Beco T'),go('Topo do Meio'),hold('Topo do Meio','Conector',D())],
+    /* v212: divisão de mapa das demos aos 15 s — 1 no meio, 2 nos Apartamentos (um até o fim, olhando a Cozinha), 1 na Rampa e 1 no Palácio
+       (antes eram 2 no Topo do Meio e o B ficava sem ninguém) */
+    TAC.mo2?[go('Beco T'),go('Apartamentos T'),go('Casa'),go('Apartamentos'),hold('Apartamentos','Cozinha',D())]:[go('Beco T'),go('Topo do Meio'),hold('Topo do Meio','Conector',D())],
     [go('Fundo T'),go('Beco Palácio'),hold(pick(['Palácio Fundo','Beco Palácio']),'Palácio',D())],
-    [go('Beco T'),go('Apartamentos T'),hold(pick(['Apartamentos T','Casa']),'Apartamentos',D())],
-    [go('Fundo T'),go('Telhado T'),hold('Telhado T','Rampa',D())]
+    [go('Beco T'),go('Apartamentos T'),hold(TAC.mo2?'Casa':pick(['Apartamentos T','Casa']),'Apartamentos',D())],
+    TAC.mo2?[go('Fundo T'),go('Telhado T'),go('Rampa'),hold('Rampa','Tetris',D())]:[go('Fundo T'),go('Telhado T'),hold('Telhado T','Rampa',D())]
   ];
 }
 function tDefault_M(){return tOpen_M();}
@@ -979,6 +981,10 @@ if(!IS_MIR)(function(){
   wall(78,80,37,38); // 1) vão sob a crista (x -30.3..-29.1)
   wall(154,157,35,39); // 2) escadinha FALSA do bolsão CT pra varanda do A (x 15.9..17.7, z -55.5..-53.1)
   wall(156,156,34,34); // 2) degrau do topo da escadinha
+  /* v212: mureta do spawn TR (x -10..10, z 54..55.5): o pulo por cima dela travava os TR no começo do round
+     (o bot ficava empurrando o vão de uma célula ao lado do muro). Vira parede; a rota contorna pela passagem aberta em x≈10 */
+  for(let r=z2r(53.9);r<=z2r(55.5);r++)for(let c=x2c(-10.2);c<=x2c(9.6);c++){const i=r*N+c;if(solid[i]===2)solid[i]=1;}
+  {const i=z2r(54.6)*N+x2c(-9.8);if(solid[i]===0)solid[i]=1;}
 })();
 const climbAt=(x,z)=>{const c=Math.floor((x+HALF)/CELL),r=Math.floor((z+HALF)/CELL);return c<0||r<0||c>=N||r>=N?0:CLIMB[r*N+c];};
 const solidCell=(c,r)=>c<0||r<0||c>=N||r>=N||solid[r*N+c]>0;
@@ -1336,7 +1342,8 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
       if(solidCell(nc,nr)&&!hopC)continue;
       if(upper&&USOL&&USOL[nr*N+nc])continue; // v207f: parede do andar de cima (malha 3D)
       if(CLIMB[nr*N+nc]&&!win)continue; // degraus/peitoril da janela só em rotas marcadas (win)
-      if(!win&&!hopC&&H[nr*N+nc]-H[cur]>1.35)continue; // despenhado não é escada: só sobe rampa/escada de verdade (descer sempre pode)
+      if(!win&&!hopC&&H[nr*N+nc]-H[cur]>1.35)continue;
+      if(hopC&&!win&&H[nr*N+nc]-H[cur]>1.7)continue; // v212: caixa pulável não vira escada para um desnível (travava o CT na Rampa CT) // despenhado não é escada: só sobe rampa/escada de verdade (descer sempre pode)
       let edgeJ=false;
       if(!upper&&!hopC&&H[cur]-H[nr*N+nc]>1.35){const SGa=REAL.ctSlabGrid,ni_=nr*N+nc;
         if(SGa&&SGa[ni_]>0&&SGa[ni_]-HT[ni_]>2)continue;} // não cai para baixo da laje pela lateral dela
@@ -2735,7 +2742,9 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(TAC.pk&&s.at&&st.arrived&&!this.manual&&!this.target&&!this.pk&&st.t>.8&&(this.pkCd||0)<=G.R.clock&&!this.flashT&&!this.planting&&!this.defusing)this.pkTry();
         if(s.at&&!st.arrived){
           this.say='Indo: '+(typeof s.at==='string'?s.at:'posição');
-          if(this.followPath(dt,stop,s.mode||'run')){st.arrived=true;if(!(TAC.hk&&st.rh))st.t=0;st.rh=1;st.reT=(TAC.hk?st.t:0)+(TAC.dy?5:14)+this.slot*(TAC.dy?1.2:3)+Math.random()*(TAC.dy?6:9);if(s.look)this.lookBase=this.lookAt(s.look);}
+          /* v212: ponto já ocupado por um colega e estou a menos de 2,6 m: chegou (antes ficava empurrando o colega) */
+          const tg_=resolve(s.at),occ_=tg_&&Math.hypot(tg_.x-this.x,tg_.z-this.z)<2.6&&this.team.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-tg_.x,q.z-tg_.z)<1.3);
+          if(occ_||this.followPath(dt,stop,s.mode||'run')){st.arrived=true;if(occ_){this.path=null;this.moving=false;}if(!(TAC.hk&&st.rh))st.t=0;st.rh=1;st.reT=(TAC.hk?st.t:0)+(TAC.dy?5:14)+this.slot*(TAC.dy?1.2:3)+Math.random()*(TAC.dy?6:9);if(s.look)this.lookBase=this.lookAt(s.look);}
           break;}
         if(!s.at&&s.look)this.lookBase=this.lookAt(s.look);
         this.say='Segurando'+(s.look&&typeof s.look==='string'?' '+s.look:'');
@@ -3042,7 +3051,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
