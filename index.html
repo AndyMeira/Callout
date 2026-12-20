@@ -2727,7 +2727,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(TAC.pk&&s.at&&st.arrived&&!this.manual&&!this.target&&!this.pk&&st.t>.8&&(this.pkCd||0)<=G.R.clock&&!this.flashT&&!this.planting&&!this.defusing)this.pkTry();
         if(s.at&&!st.arrived){
           this.say='Indo: '+(typeof s.at==='string'?s.at:'posição');
-          if(this.followPath(dt,stop,s.mode||'run')){st.arrived=true;st.t=0;st.reT=(TAC.dy?5:14)+this.slot*(TAC.dy?1.2:3)+Math.random()*(TAC.dy?6:9);if(s.look)this.lookBase=this.lookAt(s.look);}
+          if(this.followPath(dt,stop,s.mode||'run')){st.arrived=true;if(!(TAC.hk&&st.rh))st.t=0;st.rh=1;st.reT=(TAC.hk?st.t:0)+(TAC.dy?5:14)+this.slot*(TAC.dy?1.2:3)+Math.random()*(TAC.dy?6:9);if(s.look)this.lookBase=this.lookAt(s.look);}
           break;}
         if(!s.at&&s.look)this.lookBase=this.lookAt(s.look);
         this.say='Segurando'+(s.look&&typeof s.look==='string'?' '+s.look:'');
@@ -3029,7 +3029,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3532,8 +3532,19 @@ class Team{
   applyLists(lists,label,o){
     o=o||{};
     const gate=TAC.up&&this.side==='T'&&o.site&&!o.manual;let nUtil=0;const built={};
+    // portador da bomba nunca fica com papel de segurar/lurk: troca de lista com quem leva a bomba no plano (slot 4)
+    const LS={};
+    if(TAC.bc&&this.side==='T'&&!o.noPlant&&!(G.R&&G.R.planted)){
+      const cr=this.alive().find(p=>p.hasBomb&&!p.manual);
+      const act=L=>(L||[]).some(s=>s.t==='plant'||(s.t==='go'&&s.mode==='rush'));
+      if(cr&&cr.slot!==4&&!act(lists[cr.slot])&&act(lists[4])){
+        const q=this.players[4];
+        if(q&&q.alive&&!q.manual){LS[cr.slot]=4;LS[4]=cr.slot;}else LS[cr.slot]=4;
+        G.lrc=G.lrc||{};G.lrc.bc_sw=(G.lrc.bc_sw||0)+1;
+      }
+    }
     for(const p of this.alive()){
-      let steps=(lists[p.slot]||[]).map(s=>({...s}));
+      let steps=(lists[LS[p.slot]!=null?LS[p.slot]:p.slot]||[]).map(s=>({...s}));
       if(this.side==='T'&&(o.site||o.burst))steps=this.withBurst(p,steps,o.site||o.burst);
       if(TAC.ft){   // flash sempre por último: logo depois dela vem a entrada (HE/molotov antes), para sair no tempo do estouro
         for(let i=0;i<steps.length;i++){
@@ -4120,7 +4131,8 @@ class Team{
     const cd=this.utilCd||(this.utilCd={}),rec=this.utilRec||(this.utilRec=[]);
     while(rec.length&&R.clock-rec[0].t>(TAC.ag?6:11))rec.shift();
     const ready=k=>(cd[k]||0)<=R.clock;
-    const free=p=>!p.flashT&&!p.pending&&(p.utilCool||0)<=R.clock&&!p.planting&&!p.defusing&&!p.target&&!(p.steps[p.si]&&p.steps[p.si].t==='util')&&!p.steps.slice(p.si).some(s=>s.t==='util'&&s.manualU);
+    const bz=p=>TAC.bc&&p.hasBomb&&!R.planted&&(R.timeLeft<45||!!this.execd);
+    const free=p=>!bz(p)&&!p.flashT&&!p.pending&&(p.utilCool||0)<=R.clock&&!p.planting&&!p.defusing&&!p.target&&!(p.steps[p.si]&&p.steps[p.si].t==='util')&&!p.steps.slice(p.si).some(s=>s.t==='util'&&s.manualU);
     const used=(x,z)=>rec.some(r=>Math.hypot(r.x-x,r.z-z)<7);
     const throwIt=(p,kind,x,z,cool,ex)=>{
       if(TAC.ju&&kind!=='smoke'){const x0=x,z0=z;for(let i=0;i<8;i++){const a2=Math.random()*6.283,r2=.6+Math.random()*2.2,jx=x0+Math.cos(a2)*r2,jz=z0+Math.sin(a2)*r2;if(clearAt(jx,jz,.6)&&gridLOSsolid(x0,z0,jx,jz)&&this.lobOK(p,jx,jz)&&!mates(jx,jz,kind==='he'?HE_R:5,p)){x=jx;z=jz;break;}}}
@@ -4135,7 +4147,7 @@ class Team{
       if(kind!=='smoke'&&TAC.sw&&!(o&&o.bypass)&&this.swept(x,z,12,6)&&!this.hotNear(x,z))return null;
       let best=null,bd=1e9;
       for(const p of alive){
-        if(!p.nades[kind])continue;if(!(o&&o.loose?(!p.flashT&&!p.pending&&!p.planting&&!p.defusing&&(p.utilCool||0)<=R.clock&&!(p.steps[p.si]&&p.steps[p.si].t==='util')&&!(p.target&&Math.hypot(p.target.x-p.x,p.target.z-p.z)<9)):free(p)))continue;
+        if(!p.nades[kind]||bz(p))continue;if(!(o&&o.loose?(!p.flashT&&!p.pending&&!p.planting&&!p.defusing&&(p.utilCool||0)<=R.clock&&!(p.steps[p.si]&&p.steps[p.si].t==='util')&&!(p.target&&Math.hypot(p.target.x-p.x,p.target.z-p.z)<9)):free(p)))continue;
         if(o&&o.except&&p===o.except)continue;
         const d=Math.hypot(p.x-x,p.z-z);
         if(d<minD||d>maxD)continue;
