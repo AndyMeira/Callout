@@ -3035,7 +3035,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3433,7 +3433,7 @@ class Team{
     const aims=[1.0,.97,1.04,.95,.93],reacts=[.27,.30,.30,.32,.33];
     this.players=names.map((n,i)=>{const k=skills&&skills[i];return new Player(this,i,n,k?k.aim:aims[i],k?k.react:reacts[i],k?k.rating:0,k?k.est:false);});
     this.intel=new Map();this.mem=[];this.aimMul=1;this.reactMul=1;this.ai=null;this.stratKey=null;this.execd=null;this.mode='';
-    this.lastContact=-9;this.retakeAt=0;this.retaken=false;this.lastCall=-99;this.buyMode='';
+    this.lastContact=-9;this.retakeAt=0;this.retaken=false;this.rsvSave=false;this.rsvKey="";this.lastCall=-99;this.buyMode='';
   }
   get enemy(){return G.teams[0]===this?G.teams[1]:G.teams[0];}
   alive(){return this.players.filter(p=>p.alive);}
@@ -3655,6 +3655,7 @@ class Team{
     const cand=this.alive().filter(p=>Math.hypot(p.x-c.x,p.z-c.z)>24).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z)).slice(0,count);
     const spots=MC.rotSpots[site];
     const stage=MC.stage[site];
+    if(G.R&&!G.R.planted&&!G.R.ctRot&&cand.length&&!o.manual)G.R.ctRot={site,t:G.R.clock};
     cand.forEach((p,i)=>{const sp=spots[i%spots.length];
       const pre=(TAC.rr&&i===0&&site==='B'&&p.nades.smoke>0&&PLACES[MC.rotMid]&&Math.hypot(p.x-PLACES[MC.rotMid].x,p.z-PLACES[MC.rotMid].z)<46)?[util('smoke',MC.rotMid)]:(TAC.rr&&i===0&&p.nades.flash>0&&Math.random()<.5?[util('flash',stage)]:[]);
       this.give(p,[...pre,go(stage,'run'),hold(sp[0],sp[1])],{manual:!!o.manual,ack:o.ack?'rotacionando '+site:''});});
@@ -4854,8 +4855,17 @@ class IGL{
     /* v209: abate de abertura perto de um site = espaço ganho ali; o IGL tende a converter nesse site */
     if(TAC.ib&&team.pick&&R.clock-team.pick.t<22&&!late&&Math.random()<.7){site=team.pick.z;this.pickCall=1;if(team.isHuman)comm(team,'IGL','Abrimos o '+site+', vamos converter!','you');}
     if(team.stratKey&&T_STRATS[team.stratKey].site&&!T_STRATS[team.stratKey].auto&&!late)site=T_STRATS[team.stratKey].site;
-    if(Math.random()<.18&&!late&&site==='B'){team.applyLists(fakeA(),'fake',{delay:rnd(.2,.6)});team.execd='B';team.execT=R.clock;team.execAlive=team.alive().length;return;}
-    if(TAC.rs&&Math.random()<.14&&!late&&site==='A'){team.applyLists(fakeB(),'fake B',{delay:rnd(.2,.6)});team.execd='A';team.execT=R.clock;team.execAlive=team.alive().length;if(team.isHuman)comm(team,'IGL','Fake B, bate A!','you');return;}
+    /* v209: fake com propósito — o IGL lembra se o CT rotacionou cedo nos últimos rounds; contra quem rotaciona rápido,
+       fakeia o site para onde eles correm e bate no outro; contra quem segura posição, quase não fakeia */
+    if(TAC.fk2&&!late&&!this.pickCall){const H_=(G.history.ctRot||[]).slice(-4),rot=H_.filter(Boolean),fast=rot.length;
+      const pf=fast>=2?.45:fast===1?.2:.06,toA=rot.filter(x=>x.site==='A').length,toB=fast-toA;
+      if(Math.random()<pf){G.lrc=G.lrc||{};G.lrc.fk2=(G.lrc.fk2||0)+1;
+        const fA=toA>toB||(toA===toB&&Math.random()<.5);
+        if(fA){team.applyLists(fakeA(),'fake',{delay:rnd(.2,.6)});team.execd='B';}else{team.applyLists(fakeB(),'fake B',{delay:rnd(.2,.6)});team.execd='A';}
+        team.execT=R.clock;team.execAlive=team.alive().length;
+        if(team.isHuman)comm(team,'IGL','Eles rodam rápido: fake '+(fA?'A':'B')+', bate '+(fA?'B':'A')+'!','you');return;}}
+    else if(Math.random()<.18&&!late&&site==='B'){team.applyLists(fakeA(),'fake',{delay:rnd(.2,.6)});team.execd='B';team.execT=R.clock;team.execAlive=team.alive().length;return;}
+    if(!TAC.fk2&&TAC.rs&&Math.random()<.14&&!late&&site==='A'){team.applyLists(fakeB(),'fake B',{delay:rnd(.2,.6)});team.execd='A';team.execT=R.clock;team.execAlive=team.alive().length;if(team.isHuman)comm(team,'IGL','Fake B, bate A!','you');return;}
     let style=site==='A'?pick(['long','split','short','combo']):pick(['mid','tunnel','split','wall']),why='';
     if(su&&!late&&!this.pickCall){
       if(su.A>=3){site='B';style=su.M>=2?pick(['tunnel','split']):pick(['mid','split']);why='A stackado ('+su.A+'): vai B';}
@@ -5174,6 +5184,18 @@ Object.assign(Team.prototype,{
     const en=this.enemy.alive().length;
     const need=Math.min(...alive.map(p=>Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)*1.3/6.8+(p.kit?5:10)-(p.defP||0)));
     if(R.bomb.defuser&&R.bomb.defuser.alive&&R.bomb.defuser.defusing&&R.bomb.t>(R.bomb.defuser.kit?5:10)-R.bomb.defuser.defP)return;
+    /* v209: o IGL decide retake ou save logo depois do plant (e de novo quando o número muda), pesando a desvantagem,
+       as granadas que sobram, o kit, o tempo e o dinheiro do time; em desvantagem o CT profissional quase sempre salva */
+    if(TAC.rsv&&!this.rsvSave){const key=alive.length+'x'+en;
+      if(this.rsvKey!==key&&R.bomb.t>8){this.rsvKey=key;const diff=en-alive.length;
+        if(diff>=1){let ut=0;for(const p of alive)ut+=(p.nades.smoke||0)+(p.nades.flash||0)+(p.nades.molly||0);
+          const kit=alive.some(p=>p.kit),avg=this.players.reduce((a,p)=>a+(p.money||0),0)/Math.max(1,this.players.length);
+          const sc=-1.45*diff+.14*Math.min(ut,6)+(kit?.3:0)+(R.bomb.t>30?.2:0)-(avg<3000?.3:0)+(alive.length>=3?.25:0)+rnd(-.3,.3);
+          G.lrc=G.lrc||{};G.lrc['rsv_'+(sc>-.05?'go':'save')]=(G.lrc['rsv_'+(sc>-.05?'go':'save')]||0)+1;
+          if(sc<=-.05){this.rsvSave=true;
+            for(const p of alive){if(p.saving||p.manual||p.defusing||p.target||(p.vis&&p.vis.length))continue;if(Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)<6&&p.defP>0)continue;this.saveOne(p,1);}
+            this.sitFact('nores','IGL: '+alive.length+' contra '+en+' sem utilitária, sem retake. Salva as armas.');return;}
+          else if(this.isHuman&&R.bomb.t>20)comm(this,'IGL',alive.length+' contra '+en+', dá pra retake: junta e entra com utilitária.','you');}}}
     const t=R.bomb.t,hopeless=t<need+1.5||(t<(alive[0]&&alive[0].kit?17:21)&&alive.length<=1&&en>=2)||(alive.length===1&&en>=3&&t<32);
     if(!hopeless)return;
     for(const p of alive){
@@ -5357,7 +5379,7 @@ function spawnPlayers(){
   for(const t of G.teams){
     const sp=t.side==='T'?T_SPAWNS:CT_SPAWNS;
     t.players.forEach((p,i)=>p.resetRound(sp[i]));
-    t.intel.clear();t.retaken=false;t.mode='';t.execd=null;t.lastContact=-9;
+    t.intel.clear();t.retaken=false;t.rsvSave=false;t.rsvKey="";t.mode='';t.execd=null;t.lastContact=-9;
     /* v200: marcas de tempo do round anterior (R.clock) travavam decisões no round novo até o relógio passar o valor velho */
     for(const o of [t,...t.players])for(const k of ['execT','diT','vlT','rsT','rotT','roT','prAt','ppT','pfT','lastPing','hpHear','hpDefT','helpT','flashAtT','expoCv'])if(k in o)o[k]=undefined;
   }
@@ -5447,6 +5469,7 @@ function endRound(side,reason){
   // histórico para a IA aprender
   if(typeof dgDecay==='function')dgDecay();
   if(G.human&&R.tFirst){const H_=G.history;H_.tFirst=(H_.tFirst||[]);H_.tFirst.push(R.tFirst);if(H_.tFirst.length>12)H_.tFirst.shift();}
+  {const H_=G.history;H_.ctRot=H_.ctRot||[];H_.ctRot.push(R.ctRot||null);if(H_.ctRot.length>8)H_.ctRot.shift();}
   if(G.human&&!G.demo){
     if(G.human.side==='CT'){
       const z={A:0,B:0,M:0};for(const p of G.human.players)if(p.alive||true)z[zoneOf(p.sx||p.x,p.sz||p.z)]++;
