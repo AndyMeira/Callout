@@ -6103,7 +6103,10 @@ function wtex(kind){
     for(let i=0;i<22;i++){x.strokeStyle='rgba(40,18,6,'+(.1+rn()*.15)+')';x.lineWidth=.7;x.beginPath();const py=rn()*S;x.moveTo(0,py);x.bezierCurveTo(S*.3,py+(rn()-.5)*8,S*.6,py+(rn()-.5)*8,S,py+(rn()-.5)*6);x.stroke();}
     for(let i=0;i<8;i++){x.fillStyle='rgba(30,12,4,.35)';x.beginPath();x.ellipse(rn()*S,rn()*S,2+rn()*3,1+rn()*1.5,0,0,7);x.fill();}
   }else if(kind==='sk1'||kind==='sk2'||kind==='sk3'){
-    if(kind==='sk1'){fill('#25282e');x.fillStyle='#c0392b';for(let i=-S;i<S*2;i+=26){x.save();x.translate(i,0);x.rotate(.5);x.fillRect(0,-S,7,S*3);x.restore();}}
+    if(TAC.wv&&kind==='sk1'){fill('#1f2226');for(let i=0;i<9;i++){x.strokeStyle='rgba(230,120,40,'+(.35+rn()*.3)+')';x.lineWidth=1.2;x.beginPath();x.moveTo(0,rn()*S);x.bezierCurveTo(S*.3,rn()*S,S*.7,rn()*S,S,rn()*S);x.stroke();}} // grafite com veios laranja
+    else if(TAC.wv&&kind==='sk2'){fill('#b49a6c');for(let i=0;i<26;i++){x.fillStyle=['#7d6744','#5a4a30','#cdb58a'][i%3];x.beginPath();const cx=rn()*S,cy=rn()*S;x.moveTo(cx,cy);for(let k=0;k<7;k++){const a=k/7*6.283,r=6+rn()*14;x.lineTo(cx+Math.cos(a)*r*1.6,cy+Math.sin(a)*r*.7);}x.closePath();x.fill();}} // camuflado deserto em manchas
+    else if(TAC.wv&&kind==='sk3'){fill('#8c96a2');for(let i=0;i<18;i++){x.fillStyle=['#5c6672','#b8c0ca','#3e4650'][i%3];x.beginPath();const cx=rn()*S,cy=rn()*S;x.moveTo(cx,cy);x.lineTo(cx+10+rn()*30,cy+rn()*8-4);x.lineTo(cx+rn()*12,cy+8+rn()*16);x.closePath();x.fill();}} // estilhaço ártico
+    else if(kind==='sk1'){fill('#25282e');x.fillStyle='#c0392b';for(let i=-S;i<S*2;i+=26){x.save();x.translate(i,0);x.rotate(.5);x.fillRect(0,-S,7,S*3);x.restore();}}
     else if(kind==='sk2'){fill('#a28a5e');for(let i=0;i<90;i++){x.fillStyle=['#7a6644','#c3aa78','#5e5136'][i%3];x.fillRect(Math.floor(rn()*16)*8,Math.floor(rn()*16)*8,8+8*Math.floor(rn()*2),8);}}
     else{fill('#d6dbe2');x.strokeStyle='#2c6fb0';x.lineWidth=3;for(let i=0;i<7;i++){x.beginPath();x.moveTo(0,i*20+rn()*10);x.lineTo(S,i*20+rn()*10-30);x.stroke();}}
     for(let i=0;i<700;i++){x.fillStyle='rgba(0,0,0,'+rn()*.07+')';x.fillRect(rn()*S,rn()*S,1,1);}
@@ -6188,6 +6191,32 @@ function wIcon(tag){
 /* brilho da luneta: visível de longe quando o sniper está mirando ou segurando ângulo */
 const GLINT_TEX=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.18,'rgba(220,240,255,.9)');g.addColorStop(1,'rgba(160,200,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
   x.globalCompositeOperation='lighter';x.fillStyle='rgba(255,255,255,.7)';x.fillRect(0,30,64,4);x.fillRect(30,0,4,64);return new THREE.CanvasTexture(c);})();
+/* v208d: clarão de disparo (estrela + chama lateral), cápsulas ejetadas e carregador na recarga */
+const MZ_TEX=(()=>{const S=128,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');x.translate(S/2,S/2);
+  x.globalCompositeOperation='lighter';
+  for(let i=0;i<7;i++){const a=i/7*6.283+(i%2)*.2,L=S*(.32+.16*((i*37)%5)/5);x.save();x.rotate(a);const g=x.createLinearGradient(0,0,L,0);g.addColorStop(0,'rgba(255,240,200,.95)');g.addColorStop(.5,'rgba(255,170,60,.6)');g.addColorStop(1,'rgba(255,120,30,0)');x.fillStyle=g;x.beginPath();x.moveTo(0,-S*.035);x.lineTo(L,0);x.lineTo(0,S*.035);x.fill();x.restore();}
+  const g=x.createRadialGradient(0,0,0,0,0,S*.22);g.addColorStop(0,'rgba(255,255,240,1)');g.addColorStop(.4,'rgba(255,210,120,.8)');g.addColorStop(1,'rgba(255,140,40,0)');x.fillStyle=g;x.fillRect(-S/2,-S/2,S,S);
+  return new THREE.CanvasTexture(c);})();
+const MZ_SIZE={glock:.3,p250:.32,deagle:.55,usp:.1,mac10:.34,mp9:.3,galil:.48,famas:.46,ak:.55,m4:.45,awp:.95,scout:.6,g3sg1:.62,scar20:.6,nova:.75,xm1014:.7};
+const MAG_SZ={rifle:[.05,.17,.08],smg:[.04,.18,.05],pistol:[.035,.1,.05],awp:[.05,.07,.09]};
+const SHELL={N:96,i:0,mesh:null,p:[],v:[],l:[],r:[],w:[]};
+function shellInit(){if(SHELL.mesh||typeof scene==='undefined')return;
+  const ge=new THREE.CylinderGeometry(.022,.022,.08,6);ge.rotateX(Math.PI/2);
+  const m=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.85,roughness:.3});const env=wEnv();if(env){m.envMap=env;m.envMapIntensity=1;}
+  const im=new THREE.InstancedMesh(ge,m,SHELL.N);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.frustumCulled=false;im.count=SHELL.N;
+  const z=new THREE.Matrix4().makeScale(0,0,0),col=new THREE.Color(0xd4a84a);for(let i=0;i<SHELL.N;i++){im.setMatrixAt(i,z);im.setColorAt(i,col);SHELL.p.push(new THREE.Vector3());SHELL.v.push(new THREE.Vector3());SHELL.l.push(0);SHELL.r.push(new THREE.Euler());SHELL.w.push(new THREE.Vector3());}
+  scene.add(im);SHELL.mesh=im;}
+function shellSpawn(pos,vel,red){shellInit();if(!SHELL.mesh)return;const i=SHELL.i;SHELL.i=(i+1)%SHELL.N;
+  SHELL.p[i].copy(pos);SHELL.v[i].copy(vel);SHELL.l[i]=1.6;SHELL.r[i].set(Math.random()*6,Math.random()*6,0);SHELL.w[i].set(rnd(-14,14),rnd(-14,14),rnd(-6,6));
+  SHELL.mesh.setColorAt(i,new THREE.Color(red?0xb8322a:0xd4a84a));SHELL.mesh.instanceColor.needsUpdate=true;}
+const _shM=new THREE.Matrix4(),_shQ=new THREE.Quaternion(),_shS=new THREE.Vector3(),_shZ=new THREE.Matrix4().makeScale(0,0,0);
+function shellStep(dt){if(!SHELL.mesh)return;let ch=false;
+  for(let i=0;i<SHELL.N;i++){if(SHELL.l[i]<=0)continue;ch=true;SHELL.l[i]-=dt;const p=SHELL.p[i],v=SHELL.v[i];
+    v.y-=22*dt;p.addScaledVector(v,dt);const gy=hAtGround(p.x,p.z)+.02;
+    if(p.y<gy){p.y=gy;if(v.y<-1.2){v.y*=-.35;v.x*=.55;v.z*=.55;SHELL.w[i].multiplyScalar(.5);}else{v.set(0,0,0);SHELL.w[i].set(0,0,0);}}
+    SHELL.r[i].x+=SHELL.w[i].x*dt;SHELL.r[i].y+=SHELL.w[i].y*dt;SHELL.r[i].z+=SHELL.w[i].z*dt;
+    if(SHELL.l[i]<=0)SHELL.mesh.setMatrixAt(i,_shZ);else{_shQ.setFromEuler(SHELL.r[i]);const k=Math.min(1,SHELL.l[i]*3);_shS.set(k,k,k);_shM.compose(p,_shQ,_shS);SHELL.mesh.setMatrixAt(i,_shM);}}
+  if(ch)SHELL.mesh.instanceMatrix.needsUpdate=true;}
 const WCACHE={},WSC=.62; // v208b: escala real (AK ~metade da altura do boneco)
 /* junta as peças de uma arma por material: 1 malha por material (de ~30 peças para ~4 chamadas de desenho) */
 function wMerge(g){
@@ -6657,6 +6686,10 @@ function makeMesh(p){
   const bomb=makeC4('--:--');bomb.scale.setScalar(.42);bomb.rotation.x=-Math.PI/2;bomb.position.set(0,1.5,-.72);Cc.add(bomb);
   const flash=new THREE.Object3D();flash.position.set(.3,1.5,1.6);Wc.add(flash);
   {const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLINT_TEX,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0}));gl.visible=false;gl.renderOrder=4;Wc.add(gl);flash.userData.glint=gl;}
+  {const mzm=new THREE.MeshBasicMaterial({map:MZ_TEX,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,side:THREE.DoubleSide});const mz=new THREE.Group();
+   const pg=new THREE.PlaneGeometry(1,1);const f0=new THREE.Mesh(pg,mzm);mz.add(f0);const f1=new THREE.Mesh(pg,mzm);f1.rotation.y=Math.PI/2;f1.scale.set(1.8,.8,1);f1.position.z=.35;mz.add(f1);const f2=new THREE.Mesh(pg,mzm);f2.rotation.set(Math.PI/2,0,Math.PI/2);f2.scale.set(1.8,.8,1);f2.position.z=.35;mz.add(f2);
+   mz.visible=false;mz.renderOrder=4;Wc.add(mz);flash.userData.mz=mz;
+   const mg=new THREE.Mesh(WBOXS,wmat('steel'));mg.visible=false;handL.add(mg);flash.userData.mag=mg;}
   const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false}));
   ring.rotation.x=-Math.PI/2;ring.position.y=.08;ring.renderOrder=3;ring.visible=false;scene.add(ring);
   /* v176: farda sóbria se confunde com o chão visto de cima — anel discreto
@@ -7107,6 +7140,7 @@ function renderWorld(dt){
   const R=G.R;if(!R)return;
   const showLines=!G.demo&&G.human;
   let _mzN=0;mzPool[0].intensity=0;mzPool[1].intensity=0;
+  if(TAC.wv)shellStep(Math.min(dt||.016,.05));
   for(const t of G.teams)for(const p of t.players){
     const m=meshes[p.id];if(!m)continue;
     const seen=seenByMe(p);
@@ -7196,6 +7230,14 @@ function renderWorld(dt){
        if(gl){const on=sn&&(aim||p.holding);gl.visible=on;if(on){const F={awp:[.62,.25],scout:[.5,.21]}[wk]||[.57,.26],k2=WSC*f;
          gl.position.set(m.wgrp.position.x,m.wgrp.position.y+F[1]*k2,m.wgrp.position.z+F[0]*k2);const sz=clamp(dC/22,.35,2.2)*(.75+.25*Math.sin(now*5+off));gl.scale.set(sz,sz,1);
          gl.material.opacity=aim?.95:.55+.3*Math.sin(now*2.3+off);}}
+       const ud=m.flash.userData,wc=WCLS[wk]||(wk==='knife'?'knife':'rifle'),wl=(m.wgrp.children[0]&&m.wgrp.children[0].userData.len)||.8,see=G.demo||seenByMe(p);
+       const shot=p.muzzleT>0&&wk!=='knife';
+       if(ud.mz){ud.mz.visible=shot&&see&&QUAL!=='low';if(ud.mz.visible){const sz=(MZ_SIZE[wk]||.4)*f*rnd(.8,1.15);ud.mz.position.set(m.wgrp.position.x,m.wgrp.position.y,m.wgrp.position.z+wl*f+sz*.25);ud.mz.scale.set(sz,sz,sz);ud.mz.children[0].rotation.z=Math.random()*6.28;}}
+       if(shot&&!m.mzOn&&see&&QUAL!=='low'){ // cápsula pela janela de ejeção, para a direita e para cima
+         const pp=m.wgrp.localToWorld(_hv.set(.06,.04,.12*f)),q0=pp.clone(),dir=m.wgrp.localToWorld(_hv.set(1.06,.9,-.25)).sub(q0).normalize();
+         shellSpawn(q0,dir.multiplyScalar(rnd(2.6,3.6)),wc==='shotgun');}
+       m.mzOn=shot;
+       if(ud.mag){const ms=MAG_SZ[wc];const on=!!ms&&rk>.35;ud.mag.visible=on;if(on){ud.mag.scale.set(ms[0],ms[1],ms[2]);ud.mag.position.set(0,-.08,.02);ud.mag.rotation.x=-.2;}}
      }m.wgrp.rotation.x=p.muzzleT>0?-.06:0;
      m.Wp.updateMatrix();
      {const hr=m.handR.position,hl=m.handL.position,sw2=Math.sin(ph*2)*.025*mk,pull=rk*(.5+.5*Math.sin(now*9));
