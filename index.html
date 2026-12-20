@@ -6117,7 +6117,7 @@ function wtex(kind){
     if(kind==='olive')for(let i=0;i<40;i++){x.fillStyle='rgba(25,32,18,'+(.15+rn()*.2)+')';x.beginPath();x.arc(rn()*S,rn()*S,1+rn()*4,0,7);x.fill();}
   }
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;
-  if(TAC.wv){const r={poly:3,tan:2.5,olive:2.5,steel:2.2,wood:1.6}[kind]||1;t.repeat.set(r,r);}
+  if(TAC.wv){const r={poly:3,tan:2.5,olive:2.5,steel:2.2,wood:1.6,sk1:2,sk2:1.6,sk3:2.6}[kind]||1;t.repeat.set(r,r);}
   return WTEX[kind]=t;
 }
 const WMAT={};
