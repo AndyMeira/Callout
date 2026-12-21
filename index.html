@@ -196,6 +196,8 @@ table.bt .cost{font:600 12px var(--mono);color:var(--mute);white-space:nowrap}
 #rend .card{pointer-events:auto;width:min(760px,100%);margin-bottom:14px;background:rgba(10,14,20,.94)}
 #rend .res{font:800 54px/1 var(--display);text-transform:uppercase}
 #rend .rs{font:500 14px var(--ui);color:#b9c3d0;margin:6px 0 12px}
+.deb{margin:0 0 10px;font:500 13px/1.45 var(--ui);text-align:left}.deb b{font-weight:700}.deb ul{margin:4px 0 0;padding-left:18px}.deb li{margin:2px 0}.deb .tip{margin-top:6px;padding:6px 8px;background:#1b2330;border-left:3px solid var(--ok)}
+.erd{margin:-4px 0 12px;padding:6px 8px;background:#121821;border:1px solid var(--line);font:600 12px var(--ui);text-align:left}
 .ecr{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
 .ecr div{background:#121821;border:1px solid var(--line);padding:6px 8px;font:600 12px var(--ui)}
 .ecr small{display:block;font:600 11px var(--mono);color:var(--mute)}
@@ -411,7 +413,9 @@ body.nogl #nogl-note{display:block}
     <div class="card">
       <div class="res" id="rRes"></div>
       <div class="rs" id="rSub"></div>
+      <div class="deb" id="rDeb"></div>
       <div class="ecr" id="rEco"></div>
+      <div class="erd" id="rErd"></div>
       <div class="bar" style="margin:0"><span class="sp"></span><span id="rAuto" class="lbl"></span><button class="btn primary" id="bNext">Próximo round <span class="kbd">Enter</span></button></div>
     </div>
   </div>
@@ -2403,6 +2407,10 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       }
     }
     R.killsBy[this.team.side]++;
+    /* v214: registro do round para a análise pós-round (abertura, trocas, granadas que morreram sem uso) */
+    {const KL=R.klog||(R.klog=[]),nd=this.nades;
+      if(by&&by.team!==this.team)for(const e of KL)if(!e.tr&&e.by===this&&e.v.team===by.team&&R.clock-e.t<=5)e.tr={by,dt:R.clock-e.t};
+      KL.push({t:R.clock,v:this,by:by&&by!==this?by:null,pl:nearestPlace(this.x,this.z),nn:nd.smoke+nd.flash+nd.he+nd.molly,tr:null});}
     if(!R.first&&by)R.first={by,v:this};
     G.killfeed.push({t:G.now,k:by?by.name:'?',ks:by?by.team.side:'T',v:this.name,vs:this.team.side,w:w?w.tag:'',head});
     if(G.killfeed.length>8)G.killfeed.shift();
@@ -3673,6 +3681,7 @@ class Team{
     o=o||{};
     const lists=site==='A'?execA(style||'split'):execB(style||'tunnel');
     this.execd=site;this.execT=G.R.clock;this.execAlive=this.alive().length;
+    if(G.R&&!G.R.execSnap)G.R.execSnap={site,t:G.R.clock,tA:this.execAlive,ctN:this.enemy.alive().filter(p=>zoneOf(p.x,p.z)===site).length};
     this.applyLists(lists,'executando '+site,{manual:!!o.manual,ack:o.ack,forcePlant:true,site,delay:o.delay});
   }
   rotateTo(site,count,o){
@@ -5339,6 +5348,7 @@ function newRound(){
           R.projs.splice(i,1);
           let x=q.x1,z=q.z1;
           if(solidAt(x,z)){const [c,r]=nearestOpen(x2c(x),z2r(z));x=c2x(c);z=r2z(r);}
+          if(!R.over&&q.side){const U=R.ut||(R.ut={CT:{},T:{}});U[q.side][q.kind]=(U[q.side][q.kind]||0)+1;}
           {const L=G.lrc=G.lrc||{},en=(q.by&&q.by.team?q.by.team.enemy:G.teams.find(t=>t.side!==q.side)).players,rr=q.kind==='smoke'?32:q.kind==='flash'?20:14,k='n_'+q.kind+'_'+(q.src||'?')+(q.org?'@'+q.org:'');
            L[k]=(L[k]||0)+1;if(!en.some(e=>e.alive&&Math.hypot(e.x-x,e.z-z)<rr))L['w'+k.slice(1)]=(L['w'+k.slice(1)]||0)+1;}
           if(q.kind==='smoke'){R.smokes.push({x,z,y:q.y1!=null?q.y1-NADE_R:null,r:0,maxR:5.6,t:0,life:20,side:q.side}) /* v200: CS2: raio ~4,9 (bloqueio = 0,88 r), ~20 s */;G.fx.push({k:'smoke',x,z});R.fires=R.fires.filter(f=>Math.hypot(f.x-x,f.z-z)>7||(q.y1!=null&&f.y!=null&&Math.abs(f.y-q.y1)>3.5));}
@@ -5412,7 +5422,7 @@ function newRound(){
     },
     plantBomb(p,site){
       const R=this,b=R.bomb;
-      b.state='planted';b.x=p.x;b.z=p.z;b.site=site;b.t=BOMB_T;R.planted=true;p.hasBomb=false;p.planting=false;
+      b.state='planted';b.x=p.x;b.z=p.z;b.site=site;b.t=BOMB_T;R.planted=true;R.plantAt=R.clock;p.hasBomb=false;p.planting=false;
       p.money=Math.min(MONEY_MAX,p.money+300);
       G.fx.push({k:'plant',x:p.x,z:p.z});
       sayAll('Bomba plantada no '+site+'!','warn');
@@ -8105,6 +8115,7 @@ UI.onFreeze=()=>{
   SFX.horn();
   const tm=me.stratKey&&(me.side==='T'?T_STRATS:CT_STRATS)[me.stratKey];
   comm(me,'IGL',(tm?tm.name+'. ':'')+'Vamos nessa.','you');
+  if(G.ecoRd&&G.roundNo>1)comm(me,'IGL','Leitura: '+G.ecoRd.txt,'warn');
   refreshSel();
 };
 UI.onLive=()=>{if(G.demo)return;showBanner('','');};
@@ -8125,8 +8136,52 @@ UI.onSummary=()=>{
   for(const p of me.players){
     const d=document.createElement('div');d.innerHTML='<b>'+p.name+'</b>'+(p.alive?'':' <span class="lbl">morto</span>')+'<small>'+p.roundK+(p.roundK===1?' abate · ':' abates · ')+Math.round(p.roundDmg)+' dano<br>'+fmt$(p.money)+'</small>';eco.appendChild(d);
   }
+  try{$('rDeb').innerHTML=roundDebrief(R,me);}catch(e){$('rDeb').innerHTML='';}
+  try{const er=ecoRead(G.ai);G.ecoRd=er;$('rErd').innerHTML=er?er.html:'';}catch(e){$('rErd').innerHTML='';}
   $('rend').hidden=false;
 };
+/* v214: análise do round para o IGL: o que decidiu o round e uma lição curta */
+function roundDebrief(R,me){
+  const KL=R.klog||[],en=me.enemy,sec=t=>Math.round(t)+' s',UT=R.ut||{CT:{},T:{}};
+  const nm=p=>'<b style="color:'+COLCSS[p.team.side]+'">'+p.name+'</b>';
+  const L=[];let tip='';
+  const f=KL.find(e=>e.by);
+  if(f){const mine=f.v.team===me;
+    L.push('Abertura: '+nm(f.by)+' matou '+nm(f.v)+' em '+f.pl+' aos '+sec(f.t)+(f.tr?' — trocado por '+nm(f.tr.by)+' em '+f.tr.dt.toFixed(1)+' s':' — sem troca')+'.');
+    if(mine&&!f.tr)tip='A primeira morte foi de graça: quem abre o ângulo em '+f.pl+' precisa de um colega perto para trocar, ou de uma flash antes de aparecer.';}
+  const md=KL.filter(e=>e.v.team===me&&e.by),tr=md.filter(e=>e.tr).length,ek=KL.filter(e=>e.v.team===en&&e.by),etr=ek.filter(e=>e.tr).length;
+  if(md.length||ek.length)L.push('Trocas: '+(md.length?tr+' de '+md.length+' mortes suas trocadas':'nenhuma morte sua')+' · '+(ek.length?etr+' de '+ek.length+' do inimigo':'nenhuma do inimigo')+' (pros: ~1 em 3).');
+  if(!tip&&md.length>=2&&tr===0)tip='Nenhuma morte foi trocada: o time está jogando espalhado. Andem em duplas nos pontos de contato.';
+  const uf=s=>{const u=UT[s]||{};return (u.smoke||0)+' smoke · '+(u.flash||0)+' flash · '+(u.molly||0)+' molotov · '+(u.he||0)+' HE';};
+  L.push('Granadas: vocês '+uf(me.side)+' | inimigo '+uf(en.side)+'.');
+  const wasted=KL.filter(e=>e.v.team===me).reduce((a,e)=>a+e.nn,0);
+  if(wasted>=2){L.push(wasted+' granadas suas morreram sem uso.');if(!tip&&wasted>=3)tip='Vocês morreram com '+wasted+' granadas na mão: utilitária guardada não ganha round. Use antes do contato.';}
+  const X=R.execSnap,T=me.side==='T'?me:en;
+  if(X){const pl=R.planted&&R.bomb&&R.bomb.site;
+    L.push('Entrada do TR no '+X.site+' aos '+sec(X.t)+' com '+X.tA+' vivos contra '+X.ctN+' CT no site'+(pl?'; bomba plantada no '+pl:'')+'.');
+    if(!tip&&me.side==='T'&&R.winner!==me.side){
+      if(X.tA<=3)tip='Vocês entraram com só '+X.tA+': perderam gente antes da execução. Decida o site mais cedo ou jogue o default mais junto.';
+      else if(X.t>70)tip='A execução saiu tarde ('+sec(X.t)+'): sobrou pouco tempo para plantar e segurar. Chame o site antes dos 60 s.';
+      else if(X.ctN>=3)tip='O site estava cheio ('+X.ctN+' CT): o CT leu o ataque. Varie o site ou faça um fake antes.';}
+    if(!tip&&me.side==='CT'&&R.winner!==me.side&&X.ctN<=1)tip='Só '+X.ctN+' de vocês no '+X.site+' quando o TR entrou: atrasem a entrada com utilitária e rodem mais cedo pela informação.';}
+  else if(R.planted&&R.bomb)L.push('Bomba plantada no '+R.bomb.site+(R.plantAt!=null?' aos '+sec(R.plantAt):'')+'.');
+  else if(me.side==='T')L.push('O TR não chegou a executar um site.');
+  if(!tip&&R.winner===me.side)tip=f&&f.by&&f.by.team===me?'Abertura a favor e round convertido. Repita a ideia.':'Round ganho mesmo sem a abertura: boa reação do time.';
+  return '<ul>'+L.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+(tip?'<div class="tip">'+tip+'</div>':'');
+}
+/* v214: leitura da economia do inimigo (o que um IGL estima pelo bônus de derrota e pelas armas que sobreviveram) */
+function ecoRead(t){
+  if(!t)return null;const P=t.players,side=t.side,full=side==='T'?3700:4100;
+  const avg=P.reduce((a,p)=>a+p.money,0)/P.length,kept=P.filter(p=>p.primary).length,can=P.filter(p=>p.primary||p.money>=full).length;
+  const est=Math.round(avg/500)*500,lb=LOSS_BONUS[Math.min(t.lossStreak,4)];
+  const half=G.cfg&&G.cfg.half,nr=G.roundNo+1,pistol=nr===1||nr===half+1;
+  let k,c;if(pistol){k='Round de pistola';c='var(--mute)';}
+  else if(can>=4){k='Compra cheia provável';c='var(--bomb)';}
+  else if(can>=2||avg>=2400){k='Force ou meia compra provável';c='#e0a040';}
+  else{k='Eco provável';c='var(--ok)';}
+  const html='Leitura da economia '+(side==='T'?'do TR':'do CT')+': <b style="color:'+c+'">'+k+'</b> · ~'+fmt$(est)+' em média · '+can+' de 5 com fuzil ou dinheiro para ele'+(kept?' ('+kept+' guardaram a arma)':'')+' · se perderem o próximo, recebem '+fmt$(lb)+' cada.';
+  return {k,html,txt:k+' do inimigo (~'+fmt$(est)+' em média).'};
+}
 UI.onNextRound=()=>{$('rend').hidden=true;};
 UI.onMatchEnd=(winner)=>{
   if(G.demo)return;
