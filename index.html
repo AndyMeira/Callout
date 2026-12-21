@@ -1880,6 +1880,7 @@ const CT_STRATS=IS_MIR?MCT_STRATS:{
 /* ---- elencos reais: top 10 do ranking HLTV de 14/12/2026 (lido por sites que reproduzem a HLTV; a HLTV bloqueia acesso direto).
    Ordem: entry, suporte, AWP, lurker, âncora. Rating = Rating 3.0 do ranking de 09/11/2026 (arquivo enviado pelo Meira).
    [nome, rating, 1] = rating ESTIMADO pelo jogo (aparece com ~ na tela): jogadores sem dado e o elenco novo da 1win.
+   Elencos, funções (AWP/IGL) e IGLs conferidos no Liquipedia em 21/12/2026; ratings de HeavyGod, MATYS, r1nkle e SunPayus = HLTV (3 meses).
    Falcons (#12; karrigan e kyousuke no banco depois do Major), MongolZ e Legacy ficam como reserva, com dados antigos. ---- */
 const REAL_TEAMS={
  furia:{name:'FURIA',rank:1,base:1.10,pl:[['YEKINDAR',1.11],['yuurih',1.025],['molodoy',1.14],['KSCERATO',1.185],['FalleN',.90]]},
@@ -1887,11 +1888,11 @@ const REAL_TEAMS={
  spirit:{name:'Team Spirit',rank:3,base:1.10,pl:[['donk',1.365],['magixx',.96],['sh1ro',1.19],['zont1x',1.115],['tN1R',1.04]]},
  vitality:{name:'Team Vitality',rank:4,base:1.11,pl:[['flameZ',1.145],['apEX',.95],['ZywOo',1.35],['ropz',1.15],['mezii',1.12]]},
  navi:{name:'Natus Vincere',rank:5,base:1.08,pl:[['makazze',1.12],['iM',1.05],['w0nderful',1.195],['b1t',1.15],['Aleksib',.95]]},
- g2:{name:'G2 Esports',rank:6,base:1.05,pl:[['HeavyGod',1.08,1],['NertZ',1.05,1],['MATYS',1.09,1],['r1nkle',1.08,1],['huNter-',.98,1]]},
+ g2:{name:'G2 Esports',rank:6,base:1.05,pl:[['MATYS',1.03],['NertZ',1.05,1],['r1nkle',.96],['huNter-',.98,1],['HeavyGod',1.11]]},
  aurora:{name:'Aurora Gaming',rank:7,base:1.05,pl:[['Jimpphat',1.11],['Wicadia',1.04],['woxic',1.00],['XANTARES',1.05],['kyxsan',.88]]},
- fut:{name:'FUT Esports',rank:8,base:1.04,pl:[['dem0n',1.06,1],['xfl0ud',1.04,1],['SunPayus',1.08,1],['Krabeni',1.02,1],['dziugss',1.00,1]]},
- betboom:{name:'BETBOOM Team',rank:9,base:1.05,pl:[['Magnojez',1.145],['zorte',1.02,1],['S1ren',1.115],['d1Ledez',1.03,1],['Boombl4',.92,1]]},
- onewin:{name:'1win',rank:10,base:1.04,pl:[['BELCHONOKK',1.05,1],['fame',1.07,1],['ArtFr0st',1.04,1],['Ax1Le',1.10,1],['nafany',.93,1]]},
+ fut:{name:'FUT Esports',rank:8,base:1.04,pl:[['dem0n',1.06,1],['xfl0ud',1.03,1],['SunPayus',1.10],['dziugss',1.02,1],['Krabeni',.96,1]]},
+ betboom:{name:'BETBOOM Team',rank:9,base:1.05,pl:[['Boombl4',.92,1],['d1Ledez',1.03,1],['zorte',1.04,1],['S1ren',1.115],['Magnojez',1.145]]},
+ onewin:{name:'1win',rank:10,base:1.04,pl:[['nafany',.95,1],['fame',1.06,1],['ArtFr0st',1.05,1],['Ax1Le',1.08,1],['BELCHONOKK',1.05,1]]},
  falcons:{name:'Team Falcons',rank:12,base:1.08,pl:[['NiKo',1.165],['TeSeS',1.05],['m0NESY',1.295],['kyousuke',1.15],['karrigan',.95]]},
  mongolz:{name:'The MongolZ',rank:13,base:1.03,pl:[['Techno4K',1.11],['cobrazera',1.03,1],['910',1.14],['nin9',1.02,1],['bLitz',1.03]]},
  legacy:{name:'Legacy',rank:14,base:1.02,pl:[['latto',1.18],['dumau',1.05,1],['try',1.02,1],['arT',.98,1],['n1ssim',1.00,1]]}
@@ -1921,7 +1922,7 @@ const G={phase:'menu',teams:[],human:null,ai:null,R:null,roundNo:0,speed:1,pause
   killfeed:[],comms:[],fx:[],history:{ctZones:[],tSites:[]},sel:new Set(),tool:'move',
   humanStrat:'default',plans:{},summary:null,matchOver:false,stats:{}};
 const ROLE_LABEL={T:['Entry','Suporte','AWP','Lurker','Plantador'],CT:['Âncora A','Rotador','AWP','Âncora B','Suporte']};
-const IGL_NAMES=new Set(['nafany','karrigan','apEX','Aleksib','FalleN','Boombl4','bLitz']);
+const IGL_NAMES=new Set(['magixx','huNter-','Krabeni','xertioN','kyxsan','nafany','karrigan','apEX','Aleksib','FalleN','Boombl4','bLitz']);
 const ROLE_KEY=['entry','support','awp','lurk','anchor'];
 const UTIL_WANT={entry:[0,2,0,1],support:[1,1,1,1],awp:[1,0,0,0],lurk:[0,1,1,1],anchor:[1,0,1,1]};
 /* v211: T com compra cheia leva smoke em quase todo mundo (pro: 3–4 smokes por round no execute) */
