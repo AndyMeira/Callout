@@ -1183,15 +1183,18 @@ const PLAYBOOK={
   B:[
    {n:'Túneis com Portas e Janela',st:'tunnel',u:[['smoke',-36.7,-43.6,'Portas B*'],['smoke',-31,-53,'Janela B'],['molly',-65,-39,'Canto B'],['flash',-66.4,-47.4,'por cima do B*']]},
    {n:'Meio + Túneis (corta o CT)',st:'split',u:[['smoke',2.4,-39.8,'Spawn CT pelo meio*'],['smoke',-36.7,-43.6,'Portas B*'],['flash',-57.1,-28.9,'B (plataforma)*'],['molly',-62,-68,'Fundo B']]},
-   {n:'Parede de smokes',st:'wall',u:[['smoke',-36.7,-43.6,'Portas B*'],['smoke',-31,-53,'Janela B'],['smoke',2.4,-39.8,'Spawn CT pelo meio*'],['flash',-66.4,-47.4,'por cima do B*']]}]},
+   {n:'Parede de smokes',st:'wall',u:[['smoke',-36.7,-43.6,'Portas B*'],['smoke',-31,-53,'Janela B'],['smoke',2.4,-39.8,'Spawn CT pelo meio*'],['flash',-66.4,-47.4,'por cima do B*']]},
+   {n:'B pelo meio com Xbox',st:'split',u:[['smoke',-7.3,-21.5,'Xbox / Portas do Meio*'],['smoke',-36.7,-43.6,'Portas B*'],['smoke',-31,-53,'Janela B'],['flash',-57.1,-28.9,'B (plataforma)*']]}]},
  mirage:{
   A:[
    {n:'A padrão: CT, Selva e Escadas',st:'split',u:[['smoke',-2,42,'Entrada CT (CT)'],['smoke',-0.6,22.6,'Selva*'],['smoke',5.2,22.4,'Escadas*'],['molly',-16.9,13.3,'atrás da Selva*'],['flash',-3.7,20.7,'por cima do A*']]},
    {n:'A pela Rampa com Palácio',st:'long',u:[['smoke',-2,42,'Entrada CT (CT)'],['smoke',-0.6,22.6,'Selva*'],['molly',12,30,'Sandwich'],['flash',1.0,22.3,'Escadas*'],['flash',-3.7,20.7,'por cima do A*']]},
-   {n:'A combo (CT + Escadas)',st:'combo',u:[['smoke',-2,42,'Entrada CT (CT)'],['smoke',5.2,22.4,'Escadas*'],['molly',17,26,'Tetris'],['flash',-3.7,20.7,'por cima do A*']]}],
+   {n:'A combo (CT + Escadas)',st:'combo',u:[['smoke',-2,42,'Entrada CT (CT)'],['smoke',5.2,22.4,'Escadas*'],['molly',17,26,'Tetris'],['flash',-3.7,20.7,'por cima do A*']]},
+   {n:'A completo com Janela',st:'split',u:[['smoke',-15,0,'Janela do Meio'],['smoke',-2,42,'Entrada CT (CT)'],['smoke',-0.6,22.6,'Selva*'],['smoke',5.2,22.4,'Escadas*'],['flash',-3.7,20.7,'por cima do A*']]}],
   B:[
    {n:'B com Janela, Porta do Mercado e Arcos',st:'tunnel',u:[['smoke',-38.1,-15.9,'Janela do Mercado*'],['smoke',-27,-7,'Porta do Mercado'],['smoke',-16,-32,'Arcos (short)'],['molly',-39,-21,'Banco'],['flash',-36.7,-44.8,'por cima do B*']]},
-   {n:'B rápido com Banco e Van',st:'split',u:[['smoke',-38.1,-15.9,'Janela do Mercado*'],['smoke',-16,-32,'Arcos (short)'],['molly',-45,-42,'Van'],['flash',-33,-41.8,'por cima do B*']]}]}};
+   {n:'B rápido com Banco e Van',st:'split',u:[['smoke',-38.1,-15.9,'Janela do Mercado*'],['smoke',-16,-32,'Arcos (short)'],['molly',-45,-42,'Van'],['flash',-33,-41.8,'por cima do B*']]},
+   {n:'B pelos Apartamentos queimando Banco e Van',st:'tunnel',u:[['smoke',-38.1,-15.9,'Janela do Mercado*'],['smoke',-16,-32,'Arcos (short)'],['molly',-39,-21,'Banco'],['molly',-45,-42,'Van'],['flash',-36.7,-44.8,'por cima do B*']]}]}};
 const PB=PLAYBOOK[IS_MIR?'mirage':'dust2'];
 const LU=(LINEUPS[IS_MIR?'mirage':'dust2']||[]).map(a=>({k:['smoke','flash','molly','he'][a[0]],s:a[1]?'CT':'T',fx:a[2],fz:a[3],x:a[4],z:a[5],t0:a[6],t1:a[7],p:a[8]}));
 function zoneOf(x,z){
@@ -3115,7 +3118,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3752,6 +3755,10 @@ class Team{
       if(bi<0)continue;const d=Math.hypot(info[bi].q.x-x,info[bi].q.z-z);
       const L=lists[bi],si=L.findIndex(s=>s.t==='sync');let at=si+1;while(L[at]&&L[at].t==='util'&&L[at].src==='pb')at++;
       L.splice(at,0,Object.assign(util(k,{x,z}),{src:'pb',lu:d>THROW_R-6?1:0,pbl:lab}));cnt[bi]++;}
+    /* v217: a flash entra por último, segundos antes da entrada (as smokes levam ~2 s para cair e abrir);
+       quem só tem a flash espera um pouco em vez de estourá-la antes de a parede de smoke existir */
+    if(TAC.sit)lists.forEach((L,i)=>{if(!L||!info[i])return;const si=L.findIndex(s=>s.t==='sync');const f=L[si+1];
+      if(f&&f.t==='util'&&f.src==='pb'&&f.kind==='flash'&&U.some(u=>u[0]==='smoke'))L.splice(si+1,0,wait(rnd(1.3,1.9)));});
     return lists;}
   execSite(site,style,o){
     o=o||{};
@@ -5179,6 +5186,11 @@ Object.assign(Team.prototype,{
           const ref=thr.length?{x:thr.reduce((a,v)=>a+v.x,0)/thr.length,z:thr.reduce((a,v)=>a+v.z,0)/thr.length}:PLACES['Spawn CT'];
           const d=Math.hypot(ref.x-sp.x,ref.z-sp.z)||1;
           let tx=sp.x+(ref.x-sp.x)/d*3.5,tz=sp.z+(ref.z-sp.z)/d*3.5;
+          /* v217: com CT visto que enxerga o plant, a smoke corta a linha DELE (como a smoke da saída da rampa CT no A da Dust2),
+             e não a média de todos os CTs vistos (que caía num ponto que não tapava ninguém) */
+          if(TAC.sit){const ln=thr.filter(v=>R.clock-v.t<9&&gridLOS(v.x,v.z,sp.x,sp.z)).sort((a,c)=>c.t-a.t)[0];
+            if(ln){const dl=Math.hypot(ln.x-sp.x,ln.z-sp.z)||1,k=clamp(dl*.45,4,12);const x2=sp.x+(ln.x-sp.x)/dl*k,z2=sp.z+(ln.z-sp.z)/dl*k;
+              if(!solidAt(x2,z2)){tx=x2;tz=z2;G.lrc=G.lrc||{};G.lrc.sitPL=(G.lrc.sitPL||0)+1;}}}
           if(solidAt(tx,tz)){tx=sp.x;tz=sp.z;}
           const th=pickThrower('smoke',tx,tz,5,THROW_R-3,0,{except:pl,bypass:true})||(pl.nades.smoke>0&&Math.hypot(pl.x-tx,pl.z-tz)>5?pickThrower('smoke',tx,tz,5,THROW_R-3,0,{bypass:true}):null);
           if(th){U.pl=1;throwIt(th,'smoke',tx,tz,3);if(this.isHuman)comm(this,th.name,'Smoke no plant!','you');return true;}
@@ -5213,7 +5225,7 @@ Object.assign(Team.prototype,{
       }
     }else if(R.planted){
       // CT: smoke na bomba para cobrir o defuse quando há T que pode atirar
-      const df=b.defuser;
+      const df=b.defuser||(TAC.sit?alive.find(c=>c.steps[c.si]&&c.steps[c.si].t==='defuse'&&Math.hypot(c.x-b.x,c.z-b.z)<10&&/vista|Limpando/.test(c.say||'')):null);
       if(df&&df.alive&&df.team===this&&R.clock-U.ds>8&&en.length&&!R.smokes.some(m=>m.side===this.side&&Math.hypot(m.x-b.x,m.z-b.z)<5)){
         const ts=[...this.intel.values()].some(v=>R.clock-v.t<7&&Math.hypot(v.x-b.x,v.z-b.z)<38);
         if(ts||en.length>=2){
