@@ -2106,6 +2106,9 @@ class Player{
     let s=this.wpn.spd;
     if(mode==='walk')s*=WALK_MUL;else if(mode==='rush'||mode==='save')s*=1.04;s*=.94; // escala 29,1 HU por unidade
     if(this.back)s*=.9; // de costas anda mais devagar
+    /* v218: velocidade calibrada nas demos (95º percentil da corrida): a Mirage tem outra escala de mapa (HU por unidade 12% maior),
+       e os bots corriam 12% rápido demais nela e 3% na Dust2 */
+    if(TAC.spk)s*=IS_MIR?.895:.967;
     return s;
   }
   get holding(){const s=this.steps&&this.steps[this.si];return !this.moving&&!!s&&s.t==='hold'&&(!s.at||(this.st&&this.st.arrived));}
@@ -2810,6 +2813,25 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           break;}
         if(!s.at&&s.look)this.lookBase=this.lookAt(s.look);
         this.say='Segurando'+(s.look&&typeof s.look==='string'?' '+s.look:'');
+        /* v218: segurar "vivo" como os pros (demos: depois dos 15 s o pro fica parado só ~22% do tempo; o bot ficava 70–86%):
+           passinhos de lado andando (sem som), volta ao ponto e pausa, sempre vendo o ângulo. Inimigo à vista: para e atira parado */
+        if(TAC.jg&&s.at&&!this.manual&&!this.flashT&&!this.planting&&!this.defusing&&!climbAt(this.x,this.z)){
+          if(!st.jg)st.jg={w:rnd(.3,1.4),m:null,home:{x:this.x,z:this.z}};
+          const J=st.jg;
+          if(this.target||this.alert||this.vis.length){J.m=null;J.w=Math.max(J.w,.6);}
+          else if(J.m){const dx=J.m.x-this.x,dz=J.m.z-this.z,d=Math.hypot(dx,dz),sp=this.speed('walk')*dt;J.m.t-=dt;
+            if(d<.08||J.m.t<=0){J.m=null;J.w=rnd(.25,1.1);}
+            else{const k=Math.min(1,sp/d),nx=this.x+dx*k,nz=this.z+dz*k;
+              if(walkable(this.x,this.z,nx,nz,this.pathUpper)){this.x=nx;this.z=nz;this.moving=true;this.walking=true;}else{J.m=null;J.w=rnd(.4,1.2);}}}
+          else if((J.w-=dt)<=0){
+            const lk=s.look?resolve(s.look):null,base=lk?Math.atan2(lk.x-this.x,lk.z-this.z):this.face;
+            const off=Math.hypot(this.x-J.home.x,this.z-J.home.z);let mv=null;
+            if(off>.9)mv={x:J.home.x,z:J.home.z};
+            else{const sd0=Math.random()<.5?1:-1;
+              for(const sd of [sd0,-sd0])for(const r of [rnd(.8,1.6),rnd(.4,.8)]){if(mv)break;const pa=base+sd*Math.PI/2,tx=this.x+Math.sin(pa)*r,tz=this.z+Math.cos(pa)*r;
+                if(clearAt(tx,tz,.7)&&(!lk||Math.hypot(lk.x-tx,lk.z-tz)>45||gridLOSsolid(tx,tz,lk.x,lk.z)))mv={x:tx,z:tz};}}
+            if(mv){J.m={x:mv.x,z:mv.z,t:1.3};G.lrc=G.lrc||{};G.lrc.jgOK=(G.lrc.jgOK||0)+1;}else J.w=rnd(.3,.8);}
+        }
         // segura "vivo": depois de um tempo sem contato troca de ângulo perto do ponto, sempre com visão para onde vigia
         if(s.at&&!this.manual&&st.reT&&st.t>st.reT&&st.t<s.dur-3&&!this.target&&!this.alert&&!climbAt(this.x,this.z)&&!s.win){
           const a=resolve(s.at),lk=s.look?resolve(s.look):null;let pick_=null;
@@ -2820,7 +2842,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
             if(!gridLOSsolid(a.x,a.z,x,z)&&Math.hypot(a.x-x,a.z-z)>6)continue;
             pick_={x,z};
           }
-          if(pick_){this.setPath(pick_.x,pick_.z,true);st.arrived=false;st.reT=0;this.say='Trocando de ângulo';}
+          if(pick_){this.setPath(pick_.x,pick_.z,true);st.arrived=false;st.reT=0;st.jg=null;this.say='Trocando de ângulo';}
           else st.reT=st.t+8;
           break;
         }
@@ -3126,7 +3148,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1,cto:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1,cto:1,spk:1,jg:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
