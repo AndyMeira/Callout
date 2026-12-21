@@ -1979,7 +1979,7 @@ function commKind(who,text,cls){
   return '';
 }
 /* v202: call em texto -> fala de rádio (inglês, como no CS) */
-const RADIO_RX=[[/^Contato|^Passos em|^Bomba caída/,'spotted'],[/[Rr]etake/,'retake'],[/Salva!|guarda!|guardando|^Guardar|Não vale arriscar/,'save'],
+const RADIO_RX=[[/^Contato|^Passos em|^Bomba caída|^(Um|Dois|Três|Quatro|Cinco) em |^Tomei tiro|^Acertei/,'spotted'],[/[Rr]etake/,'retake'],[/Salva!|guarda!|guardando|^Guardar|Não vale arriscar/,'save'],
   [/^Executar A|bate A!|plantar no A/,'goa'],[/^Executar B|bate B!|plantar no B/,'gob'],[/^Rotaciona|rotacionou|Troca pro/,'rotate'],[/^Segura/,'hold'],
   [/Sai(ndo)? do raio/,'fallback'],[/Vou interromper|Ataca o defuse|Vai direto nele|^Tempo acabando/,'push'],[/tenho kit/,'defusing'],[/^Lurk|Dois no meio/,'affirm'],
   [/^Clutch/,'oneleft'],[/^Peguei a bomba|^(Copiado|Beleza|Fechou|Na call|Tô indo),/,'roger'],[/apoio|pesado/,'taking'],[/livre\.$/,'clear']];
@@ -2142,7 +2142,7 @@ class Player{
     for(const e of foes){
       if(!e.alive)continue;
       if(this.canSee(e)){this.vis.push(e);this.team.seeEnemy(this,e);}
-      else if(this.canHearThroughDoor(e)){this.vis.push(e);this.team.intel.set(e.id,{x:e.x,z:e.z,t:G.R.clock,src:'sound'});}
+      else if(this.canHearThroughDoor(e)){this.vis.push(e);this.team.tell(e.id,{x:e.x,z:e.z,t:G.R.clock,src:'sound'},this);}
       else if(!this.alert&&e.moving&&!e.walking&&this.alertCool<=0){
         const d=Math.hypot(e.x-this.x,e.z-this.z);
         if(d<26&&Math.random()<.6){this.alert={x:e.x,z:e.z,t:1.1};this.alertCool=2;}
@@ -2383,7 +2383,10 @@ class Player{
     this.hp-=hpd;by.dmg+=hpd;by.roundDmg+=hpd;this.hurtT=.3;
     G.fx.push({k:'hit',x:this.x,z:this.z,armor:this.armor>0,bx:by.x,bz:by.z,head:!!head});
     if(!this.alert||this.alert.t<.5)this.alert={x:by.x,z:by.z,t:1.2};
-    if(TAC.lr&&by.team!==this.team&&G.R){this.team.intel.set(by.id,{x:by.x,z:by.z,t:G.R.clock,src:'shot'});this.shotFrom={x:by.x,z:by.z,t:G.R.clock};dgAdd(this.team.side,by.x,by.z,.25);}
+    if(TAC.lr&&by.team!==this.team&&G.R){this.team.tell(by.id,{x:by.x,z:by.z,t:G.R.clock,src:'shot'},this);this.shotFrom={x:by.x,z:by.z,t:G.R.clock};dgAdd(this.team.side,by.x,by.z,.25);}
+    /* v217: quem acerta avisa o dano ("tá com 20!") e um colega perto vai finalizar */
+    if(TAC.cm&&this.hp>.5&&this.hp<=45&&by&&by.team!==this.team&&G.R&&this.lowCall!==G.roundNo){this.lowCall=G.roundNo;
+      by.team.tell(this.id,{x:this.x,z:this.z,t:G.R.clock,src:'see'},by,Math.max(1,Math.round(this.hp)));}
     if(this.hp<=.5)this.die(by,w,head);
   }
   die(by,w,head){
@@ -2402,7 +2405,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       comm(this.team,'','Bomba caída em '+nearestPlace(this.x,this.z)+'!','warn');}
     if(by&&by!==this&&by.team!==this.team){
       by.k++;by.roundK++;if(head)by.hsK=(by.hsK||0)+1;by.money=Math.min(MONEY_MAX,by.money+w.kr);
-      this.team.intel.set(by.id,{x:by.x,z:by.z,t:R.clock,src:'kill'});
+      this.team.tell(by.id,{x:by.x,z:by.z,t:R.clock,src:'kill'},this);
       if(TAC.ib&&by.team.side==='T'&&!by.team.execd){const z_=zoneOf(this.x,this.z);if(z_==='A'||z_==='B')by.team.pick={z:z_,t:R.clock};}
       if(TAC.lr)dgAdd(this.team.side,by.x,by.z,1);
     }
@@ -3118,7 +3121,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3533,7 +3536,7 @@ class Team{
   get iglK(){const l=this.players.find(p=>p.isIgl);return l?(l.alive?1:-1):0;}
   seeEnemy(by,e){
     const R=G.R,prev=this.intel.get(e.id);
-    this.intel.set(e.id,{x:e.x,z:e.z,t:R.clock,src:'see',ma:e.moving&&!e.walking?e.moveAng:undefined});
+    this.tell(e.id,{x:e.x,z:e.z,t:R.clock,src:'see',ma:e.moving&&!e.walking?e.moveAng:undefined},by);
     e.seenBy=e.seenBy||{};e.seenBy[this.id]=G.now;
     if(TAC.cat&&this.side==='CT'&&!R.catCalled&&R.clock>6){const pl=nearestPlace(e.x,e.z);
       if(MC.catRe.test(pl)&&e.team.side==='T'){R.catCalled=true;
@@ -3541,7 +3544,7 @@ class Team{
         if(this===G.human)comm(this,by?by.name:'',MC.catWord+'! '+pl+'.',this.side);}}
     if(TAC.hb&&this.ai&&e.team===G.human&&e.team.side==='T'&&!R.tFirst&&R.clock>5&&R.clock<45)R.tFirst={x:e.x,z:e.z};
     if(TAC.tw)this.ping(by,e);
-    if((!prev||R.clock-prev.t>5)&&R.clock-this.lastContact>2.2&&this.isHuman){
+    if(!TAC.cm&&(!prev||R.clock-prev.t>5)&&R.clock-this.lastContact>2.2&&this.isHuman){
       this.lastContact=R.clock;
       const n=this.players.filter(p=>p.alive).reduce((a,p)=>a+p.vis.length,0);
       comm(this,by.name,'Contato em '+nearestPlace(e.x,e.z)+'! '+(n>1?n+' inimigos':'1 inimigo')+'.',this.side);
@@ -4090,6 +4093,7 @@ class Team{
     else if(this.isHuman){this.autopilot(dt);this.humanPost(dt);}
     this.blastTick(dt);
     if(TAC.ppu&&this.side==='T'&&G.R.planted&&(this.ppT=(this.ppT||0)-dt)<=0){this.ppT=.3;this.ppHold();}
+    if(TAC.cm)this.flushCalls();
     this.autoUtil(dt);
     this.reactPlant(dt);
     // bomba caída: alguém pega
@@ -5170,6 +5174,58 @@ Object.assign(Player.prototype,{
   }
 });
 
+/* ---- v217: COMUNICAÇÃO. Antes o time era telepático: o que um via, todos sabiam no mesmo instante e no ponto exato.
+   Agora o que um jogador vê, ouve, o tiro que leva e quem o matou viram um CALL que chega ao time ~0,35–1,1 s depois
+   (mais rápido com o IGL vivo), como a voz no CS. Inimigo que o time já está acompanhando segue atualizado (call contínuo).
+   O dano vira call também ("tá com 20!") e um colega saudável perto vai finalizar. As falas do seu time saem desses calls. */
+Object.assign(Team.prototype,{
+  tell(id,info,by,low){
+    const R=G.R;if(!R)return;
+    if(!TAC.cm){this.intel.set(id,info);return;}
+    const prev=this.intel.get(id);
+    this.cq=this.cq||new Map();const q=this.cq.get(id);
+    if(!low&&!q&&prev&&R.clock-prev.t<2.5&&info.src!=='kill'){this.intel.set(id,info);return;}
+    if(q){if(info.src!=='sound'||q.info.src==='sound')q.info=Object.assign({},info);if(low)q.low=low;return;}
+    const lag=(this.iglK===1?.35:.5)+Math.random()*.6;
+    this.cq.set(id,{info:Object.assign({},info),due:R.clock+lag,by,low});
+  },
+  flushCalls(){
+    const R=G.R;if(!R||!this.cq||!this.cq.size)return;
+    const out=[];
+    for(const [id,q] of this.cq)if(R.clock>=q.due){this.cq.delete(id);
+      const cur=this.intel.get(id);if(!cur||cur.t<=q.info.t)this.intel.set(id,q.info);q.id=id;out.push(q);}
+    if(!out.length)return;
+    G.lrc=G.lrc||{};G.lrc.cm=(G.lrc.cm||0)+out.length;
+    if(this.isHuman)this.voice(out);
+    for(const q of out)if(q.low)this.finishLow(q);
+  },
+  finishLow(q){
+    const R=G.R,e=this.enemy.players.find(o=>o.id===q.id);if(!e||!e.alive||R.over)return;
+    if(this.side==='T'&&R.planted)return; // pós-plant: ninguém sai do cruzado
+    const v=this.intel.get(q.id)||q.info,x=v.x,z=v.z;
+    const adv=this.alive().length>=this.enemy.alive().length||q.low<=25;if(!adv)return;
+    const c=this.alive().filter(p=>p!==q.by&&!p.manual&&!p.target&&!p.planting&&!p.defusing&&!p.hasBomb&&p.hp>=60&&(p.flashT||0)<=0&&Math.hypot(p.x-x,p.z-z)<30&&Math.hypot(p.x-x,p.z-z)>5)
+      .sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
+    G.lrc.cmLow=(G.lrc.cmLow||0)+1;
+    if(!c)return;
+    this.give(c,[go({x,z},'run'),hold(null,{x,z},1.5)],{insert:true,delay:rnd(.05,.25)});G.lrc.cmFin=(G.lrc.cmFin||0)+1;
+    if(this.isHuman)comm(this,c.name,'Vou finalizar o de '+q.low+'!','you');
+  },
+  voice(out){
+    const R=G.R;
+    const low=out.find(q=>q.low);
+    if(low){const pl=nearestPlace(low.info.x,low.info.z);comm(this,low.by?low.by.name:'','Acertei! Um com '+low.low+' de vida em '+pl+'.',this.side);this.vT=R.clock;return;}
+    if(R.clock-(this.vT||-9)<1.6)return;
+    const g={};for(const q of out){if(q.info.src==='kill')continue;const pl=nearestPlace(q.info.x,q.info.z);(g[pl]=g[pl]||[]).push(q);}
+    const pls=Object.keys(g);if(!pls.length)return;
+    const pl=pls.sort((a,b)=>g[b].length-g[a].length)[0],q=g[pl][0],P=PLACES[pl];
+    const n=P?[...this.intel.values()].filter(v=>R.clock-v.t<3&&v.src!=='kill'&&Math.hypot(v.x-q.info.x,v.z-q.info.z)<12).length:g[pl].length;
+    const num=['Um','Um','Dois','Três','Quatro','Cinco'][Math.min(5,n)];
+    const txt=q.info.src==='sound'?'Passos em '+pl+'.':q.info.src==='shot'?'Tomei tiro de '+pl+'!':num+' em '+pl+'!';
+    comm(this,q.by?q.by.name:'',txt,this.side);this.vT=R.clock;
+  }
+});
+
 /* ---- bomba: smoke no plant, smokes pós-plant, molotov/HE para impedir o defuse, smoke para cobrir o defuse ---- */
 Object.assign(Team.prototype,{
   bombUtil(alive,free,used,throwIt,pickThrower,mates,ready,cd){
@@ -5351,7 +5407,7 @@ Object.assign(Team.prototype,{
     const S=this.sitGet(),R=G.R;
     S.down.push({t:R.clock,x:p.x,z:p.z,by:by?{x:by.x,z:by.z}:null,place:nearestPlace(p.x,p.z)});
     S.zone[nearestPlace(p.x,p.z)]=R.clock;
-    if(this.alive().length<=2&&this.players.length>2)this.sitFact('few'+this.alive().length,this.alive().length?'Só sobraram '+this.alive().length+': jogar com cuidado e guardar utilitária.':'');
+    if(this.alive().length<=2&&this.players.length>2)this.sitFact('few'+this.alive().length,this.alive().length?(this.alive().length===1?'Só sobrou 1':'Só sobraram '+this.alive().length)+': jogar com cuidado e guardar utilitária.':'');
   },
   sitTick(){
     const R=G.R;if(!R||!R.live||R.over)return;
@@ -5599,7 +5655,7 @@ function spawnPlayers(){
   for(const t of G.teams){
     const sp=t.side==='T'?T_SPAWNS:CT_SPAWNS;
     t.players.forEach((p,i)=>p.resetRound(sp[i]));
-    t.intel.clear();t.retaken=false;t.rsvSave=false;t.rsvKey="";t.mode='';t.execd=null;t.lastContact=-9;
+    t.intel.clear();if(t.cq)t.cq.clear();t.retaken=false;t.rsvSave=false;t.rsvKey="";t.mode='';t.execd=null;t.lastContact=-9;
     /* v200: marcas de tempo do round anterior (R.clock) travavam decisões no round novo até o relógio passar o valor velho */
     for(const o of [t,...t.players])for(const k of ['execT','diT','vlT','rsT','rotT','roT','prAt','ppT','pfT','lastPing','hpHear','hpDefT','helpT','flashAtT','expoCv'])if(k in o)o[k]=undefined;
   }
