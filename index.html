@@ -7940,14 +7940,14 @@ const REASON={elim:'Eliminação do time inimigo.',bomb:'A bomba explodiu.',defu
 const UTOOLS=['smoke','flash','molly','he','save','hunt'];
 const TOOLS=[{k:'move',l:'Correr',h:'Q'},{k:'walk',l:'Andar',h:'W'},{k:'rush',l:'Rush',h:'E'},{k:'smoke',l:'Smoke',h:'R'},{k:'flash',l:'Flash',h:'T'},{k:'molly',l:'Molotov',h:'Y'},{k:'he',l:'HE',h:'U'},{k:'save',l:'Guardar',h:'I'},{k:'hunt',l:'Caçar',h:'O'}];
 const QUICK={
-  T:[{k:'execA',l:'Executar A',h:'Z'},{k:'execB',l:'Executar B',h:'X'},{k:'fake',l:'Fake A → B',h:'C'},{k:'plant',l:'Plantar',h:'V'},{k:'hold',l:'Segurar',h:'B'},{k:'save',l:'Salvar',h:'N'}],
+  T:[{k:'execA',l:'Executar A',h:'Z'},{k:'execB',l:'Executar B',h:'X'},{k:'fake',l:'Fake',h:'C'},{k:'plant',l:'Plantar',h:'V'},{k:'hold',l:'Segurar',h:'B'},{k:'save',l:'Salvar',h:'N'}],
   CT:[{k:'rotA',l:'Rotacionar A',h:'Z'},{k:'rotB',l:'Rotacionar B',h:'X'},{k:'mid',l:'Pegar meio',h:'C'},{k:'retake',l:'Retake',h:'V'},{k:'hold',l:'Segurar',h:'B'},{k:'save',l:'Salvar',h:'N'}]};
 const sideName=s=>s==='T'?'TR':'CT';
 let hudBuilt='';
 const cardEls=[];
 
-/* v217: informação nos botões de call: o que o seu time sabe agora (inimigos vistos/ouvidos por site),
-   para onde o fake vai e se o retake compensa. Só lê o que o time já viu; não revela o rival. */
+/* v217: leitura do que o seu time sabe (inimigos vistos/ouvidos por site). O Fake escolhe sozinho a direção:
+   finge onde o time viu mais CT e bate no outro (sem informação nos botões, a pedido do Meira). callInfo fica sem uso. */
 function knownAt(team,site,age){const R=G.R;let n=0;const seen=new Set();
   for(const [id,v] of team.intel)if(R.clock-v.t<age&&v.src!=='kill'&&zoneOf(v.x,v.z)===site&&!seen.has(id)){seen.add(id);n++;}
   return n;}
@@ -8098,7 +8098,7 @@ function updateHUD(){
       delete b.dataset.fd;      b.innerHTML=(R.planted?m[k][0]:QUICK.T.find(c=>c.k===k).l)+' <span class="kbd">'+m[k][1]+'</span>';b.title=R.planted?m[k][2]:'';}
   }
   const pq=document.querySelector('#quick [data-q="retake"]');if(pq)pq.disabled=!live||!R.planted;
-  if(live&&G.now-(G._qiT||0)>.4){G._qiT=G.now;try{callInfo(me,R);}catch(e){}}
+
   const pp=document.querySelector('#quick [data-q="plant"]');if(pp)pp.disabled=!live||R.planted||!me.alive().some(p=>p.hasBomb);
   $('bPause').firstChild.textContent=G.paused?'Continuar ':'Pausar ';
   if(G.paused&&!$('banner')._paused){$('banner')._paused=true;showBanner('Pausado','Dê as calls com calma. Espaço para continuar.');}
