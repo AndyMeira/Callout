@@ -1907,12 +1907,18 @@ const PROF={donk:{o:.95,c:.8},sh1ro:{o:.5,c:.85,a:.96},ZywOo:{o:.8,c:.95,a:.95},
  dem0n:{o:.75,c:.55},SunPayus:{o:.5,c:.65},Krabeni:{o:.5,c:.5},dziugss:{o:.5,c:.5},BELCHONOKK:{o:.75,c:.5},fame:{o:.55,c:.6},ArtFr0st:{o:.55,c:.6,a:.8},Ax1Le:{o:.6,c:.75},nafany:{o:.35,c:.5},'910':{o:.6,c:.6},bLitz:{o:.4,c:.5},Techno4K:{o:.65,c:.55,a:.7},cobrazera:{o:.5,c:.5},nin9:{o:.5,c:.5}};
 const ROLE_ADJ=[.03,-.04,.02,0,-.02];
 const REACT_ROLE=[-.02,.0,.0,.0,.01];
+/* v217: forma por mapa: vitórias de cada time em Dust II e Mirage nos campeonatos do 2º semestre de 2026
+   (Major de Singapura, EWC, IEM Pequim, PGL Summer/Fall/Masters, BLAST Porto e Hong Kong; dados do Liquipedia),
+   comparadas com a taxa geral do time, com encolhimento para amostra pequena (8 mapas). Soma ao rating só no cálculo de mira/reação.
+furia D2 15/20 Mir 8/12; mouz D2 8/13 Mir 14/20; spirit D2 8/12 Mir 8/15; vitality D2 11/17 Mir 5/10; navi D2 6/11 Mir 10/15; g2 D2 7/14 Mir 4/10; aurora D2 5/7 Mir 3/9; fut D2 7/12 Mir 7/9; betboom D2 2/6 Mir 5/10; onewin D2 2/6 Mir 3/3; falcons D2 8/14 Mir 4/9; mongolz D2 3/6 Mir 2/7; legacy D2 3/11 Mir 6/14 */
+const MAP_FORM={furia:{d2:0.018,mir:0.0},mouz:{d2:-0.004,mir:0.012},spirit:{d2:0.002,mir:-0.024},vitality:{d2:0.016,mir:-0.012},navi:{d2:-0.006,mir:0.018},g2:{d2:-0.002,mir:-0.02},aurora:{d2:0.032,mir:-0.024},fut:{d2:-0.004,mir:0.028},betboom:{d2:-0.016,mir:0.008},onewin:{d2:-0.03,mir:0.036},falcons:{d2:0.016,mir:-0.008},mongolz:{d2:0.002,mir:-0.028},legacy:{d2:-0.028,mir:-0.002}};
 function realRoster(key){
   const t=REAL_TEAMS[key];
   const names=t.pl.map(a=>a[0]);
   const skills=t.pl.map((a,i)=>{
     const est=a[1]===null||!!a[2],r=a[1]===null?+(t.base+ROLE_ADJ[i]).toFixed(2):a[1];
-    return {aim:clamp(1+(r-1.05)*.6,.88,1.18),react:clamp(.325-(r-1.05)*.13+REACT_ROLE[i],.25,.35),rating:r,est};
+    const rm=r+((MAP_FORM[key]||{})[IS_MIR?'mir':'d2']||0);
+    return {aim:clamp(1+(rm-1.05)*.6,.88,1.18),react:clamp(.325-(rm-1.05)*.13+REACT_ROLE[i],.25,.35),rating:r,est};
   });
   return {name:t.name,names,skills};
 }
