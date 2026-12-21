@@ -4500,7 +4500,6 @@ class Team{
           .sort((a,b)=>Math.hypot(a.x-o.x,a.z-o.z)-Math.hypot(b.x-o.x,b.z-o.z))[0];
         if(!th)continue;
         oo.done.add(o);o.th=R.clock;const d=Math.hypot(th.x-o.x,th.z-o.z);
-        if(d<=THROW_R-6&&!this.lobOK(th,o.x,o.z)&&d>30)continue;
         cd.ctopen=R.clock+.8;throwIt(th,o.k,o.x,o.z,o.k==='smoke'?4:3,{lu:d>THROW_R-6||!this.lobOK(th,o.x,o.z)?1:0});
         G.lrc=G.lrc||{};G.lrc['cto_'+o.k]=(G.lrc['cto_'+o.k]||0)+1;
         if(this.isHuman)comm(this,th.name,(o.k==='smoke'?'Smoke':'Molotov')+' de abertura em '+nearestPlace(o.x,o.z)+'.','you');
@@ -4757,7 +4756,11 @@ function makePlan(p,mode){
     }
     const al=armorLevel(p);
     if(al<2){const c=ARMOR_PRICE[2]-ARMOR_PRICE[al];if(buy(c))plan.armor=2;else{const c1=ARMOR_PRICE[1]-ARMOR_PRICE[al];if(al<1&&buy(c1))plan.armor=1;}}
-    if(side==='CT'&&!p.kit&&buy(400))plan.kit=true;
+    /* v217: com o dinheiro justo (~4300), M4 + capacete + kit comiam tudo e o CT ia sem granada nenhuma.
+       Como os pros: a granada-chave da função vem antes do kit, e entry/AWP só levam kit se sobrar */
+    if(side==='CT'&&TAC.cto){const k1=want[2]?'molly':want[0]?'smoke':want[1]?'flash':null;
+      if(k1&&plan[k1]<1&&buy(k1==='molly'?mollyPrice(side):UTIL_PRICE[k1]))plan[k1]++;}
+    if(side==='CT'&&!p.kit&&(!TAC.cto||(p.roleKey!=='entry'&&p.roleKey!=='awp')||left>=1200)&&buy(400))plan.kit=true;
     addUtil(0);extraUtil();
     return plan;
   }
