@@ -58,6 +58,7 @@ body.qlow #vig{display:none}
 .btn.primary{background:#e9eef4;color:#0a0d12;border-color:#e9eef4;font-size:15px;padding:10px 20px}
 .btn.primary:hover{background:#fff}
 .btn:disabled{opacity:.35;cursor:not-allowed}
+.qi{display:block;font:600 10px var(--mono);margin-top:1px;color:var(--mute);white-space:nowrap}.qi.g{color:var(--ok)}.qi.r{color:var(--bomb)}
 .kbd{font:600 10px var(--mono);padding:1px 4px;border:1px solid #3a475a;border-radius:2px;color:var(--mute)}
 .btn.on .kbd{color:#0a0d12;border-color:rgba(0,0,0,.4)}
 .lbl{font:600 10px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
@@ -3083,7 +3084,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3959,7 +3960,10 @@ class Team{
         this.alive().forEach(p=>{const sp=this.blastSafeSpot(p,bx,bz,Math.max(2,R.bomb.t),true);if(sp)this.give(p,[go(sp,'rush'),hold(sp,{x:bx,z:bz})],{manual:true,ack:'saindo do raio'});});break;}
       case 'execA':comm(this,'IGL','Executar A!','you');this.execSite('A','split',{manual:true,ack});break;
       case 'execB':comm(this,'IGL','Executar B!','you');this.execSite('B','tunnel',{manual:true,ack});break;
-      case 'fake':comm(this,'IGL','Fake A, bate B!','you');this.applyLists(fakeA(),'fake A',{manual:true,ack});this.execd='B';this.execT=R.clock;break;
+      case 'fake':{const fd=TAC.cinf?fakeDir(this):'A';
+        if(fd==='A'){comm(this,'IGL','Fake A, bate B!','you');this.applyLists(fakeA(),'fake A',{manual:true,ack});this.execd='B';}
+        else{comm(this,'IGL','Fake B, bate A!','you');this.applyLists(fakeB(),'fake B',{manual:true,ack});this.execd='A';}
+        this.execT=R.clock;break;}
       case 'plant':comm(this,'IGL','Planta onde estiver!','you');
         for(const p of this.alive())if(p.hasBomb)this.give(p,[{t:'plant'}],{manual:true,ack:'plantando'});break;
       case 'hold':comm(this,'IGL','Segura a posição!','you');
@@ -7942,6 +7946,38 @@ const sideName=s=>s==='T'?'TR':'CT';
 let hudBuilt='';
 const cardEls=[];
 
+/* v217: informação nos botões de call: o que o seu time sabe agora (inimigos vistos/ouvidos por site),
+   para onde o fake vai e se o retake compensa. Só lê o que o time já viu; não revela o rival. */
+function knownAt(team,site,age){const R=G.R;let n=0;const seen=new Set();
+  for(const [id,v] of team.intel)if(R.clock-v.t<age&&v.src!=='kill'&&zoneOf(v.x,v.z)===site&&!seen.has(id)){seen.add(id);n++;}
+  return n;}
+function fakeDir(team){const a=knownAt(team,'A',20),b=knownAt(team,'B',20);return b>a?'B':'A';} // finge onde o CT está mais pesado e bate o outro
+function retakeRead(team){const R=G.R,al=team.alive(),en=team.enemy.alive().length;if(!al.length)return null;
+  let ut=0;for(const p of al)ut+=(p.nades.smoke||0)+(p.nades.flash||0)+(p.nades.molly||0);
+  const kit=al.some(p=>p.kit),diff=en-al.length,avg=team.players.reduce((a,p)=>a+(p.money||0),0)/Math.max(1,team.players.length);
+  const sc=diff<=0?1:-1.45*diff+.14*Math.min(ut,6)+(kit?.3:0)+(R.bomb.t>30?.2:0)-(avg<3000?.3:0)+(al.length>=3?.25:0);
+  return {sc,txt:al.length+'v'+en+(kit?' · kit':' · sem kit')+' · '+ut+' gran.'};}
+function callInfo(me,R){
+  const set=(k,txt,cls)=>{const b=document.querySelector('#quick [data-q="'+k+'"]');if(!b)return;let e=b.querySelector('.qi');
+    if(!txt){if(e)e.remove();return;}if(!e){e=document.createElement('span');e.className='qi';b.appendChild(e);}
+    if(e.textContent!==txt)e.textContent=txt;e.className='qi'+(cls?' '+cls:'');};
+  const nm=s=>s===1?'1 visto':s+' vistos';
+  if(me.side==='T'){
+    if(!R.planted){const a=knownAt(me,'A',15),b=knownAt(me,'B',15);
+      set('execA','CT no A: '+nm(a),a===0?'g':a>=3?'r':'');set('execB','CT no B: '+nm(b),b===0?'g':b>=3?'r':'');
+      const fd=fakeDir(me),lb=document.querySelector('#quick [data-q="fake"]');
+      if(lb&&lb.dataset.fd!==fd){lb.dataset.fd=fd;lb.firstChild.textContent='Fake '+fd+' → '+(fd==='A'?'B':'A')+' ';}
+      set('fake',(a||b)?'finge onde tem mais CT':'',null);
+      const en=me.enemy.alive().length,al=me.alive().length;
+      set('save',al&&R.timeLeft<35&&al*2<=en?'recomendado: '+al+'v'+en:'',al&&R.timeLeft<35&&al*2<=en?'r':'');}
+    else{set('execA','');set('execB','');set('fake','');set('save','');}
+  }else{
+    const a=knownAt(me,'A',10),b=knownAt(me,'B',10);
+    set('rotA','TR no A: '+nm(a),a>=2?'r':'');set('rotB','TR no B: '+nm(b),b>=2?'r':'');
+    if(R.planted){const rr=retakeRead(me);if(rr){set('retake',rr.txt,rr.sc>-.05?'g':'r');set('save',rr.sc>-.05?'':'recomendado: '+rr.txt.split(' ·')[0],rr.sc>-.05?'':'r');}}
+    else{set('retake','');set('save','');}
+  }
+}
 function sideCss(el,side){el.style.setProperty('--me',COLCSS[side]);}
 function setRoot(){const s=G.human?G.human.side:'T';document.documentElement.style.setProperty('--me',COLCSS[s]);}
 
@@ -8059,9 +8095,10 @@ function updateHUD(){
   if(me.side==='T'){ // depois do plant os 3 botões de execução viram calls de pós-plant
     const m={execA:['Atacar defuse','Z','Todos correm para a bomba e atacam quem defusa'],execB:['Segurar C4','X','Cada um segura um ângulo cruzado da bomba'],fake:['Sair do raio','C','Sai da área onde a explosão mata (e vê a bomba de longe)']};
     for(const k in m){const b=document.querySelector('#quick [data-q="'+k+'"]');if(!b)continue;const f=R.planted?'1':'0';if(b.dataset.pl===f)continue;b.dataset.pl=f;
-      b.innerHTML=(R.planted?m[k][0]:QUICK.T.find(c=>c.k===k).l)+' <span class="kbd">'+m[k][1]+'</span>';b.title=R.planted?m[k][2]:'';}
+      delete b.dataset.fd;      b.innerHTML=(R.planted?m[k][0]:QUICK.T.find(c=>c.k===k).l)+' <span class="kbd">'+m[k][1]+'</span>';b.title=R.planted?m[k][2]:'';}
   }
   const pq=document.querySelector('#quick [data-q="retake"]');if(pq)pq.disabled=!live||!R.planted;
+  if(live&&G.now-(G._qiT||0)>.4){G._qiT=G.now;try{callInfo(me,R);}catch(e){}}
   const pp=document.querySelector('#quick [data-q="plant"]');if(pp)pp.disabled=!live||R.planted||!me.alive().some(p=>p.hasBomb);
   $('bPause').firstChild.textContent=G.paused?'Continuar ':'Pausar ';
   if(G.paused&&!$('banner')._paused){$('banner')._paused=true;showBanner('Pausado','Dê as calls com calma. Espaço para continuar.');}
