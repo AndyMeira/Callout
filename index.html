@@ -1252,6 +1252,7 @@ const ALTR=IS_MIR?{}:{"Spawn TR>Suicídio":[[1,[]],[1.24,[[83,220],[66,205],[46,
 const ALTH=IS_MIR?[]:["Bomba A", "Bomba B", "CT Oeste", "Canto B", "Escada Short", "Esquina Long", "Fora do Long", "Fundo B", "Fundo T", "Goose", "Janela", "Long", "Long Baixo", "Meio", "Meio Baixo", "Meio CT", "Pit", "Portas B", "Portas Long", "Portas do Meio", "Pátio T", "Rampa CT", "Saída T", "Saída Túneis", "Short", "Site A", "Site B", "Spawn CT", "Spawn TR", "Suicídio", "Topo do Meio", "Túneis", "Túneis Alto", "Túneis Baixos"];
 /* ---- constantes táticas por mapa (nomes de locais usados pela IA); os valores da Dust2 são exatamente os que estavam escritos no código ---- */
 const MC=IS_MIR?MIRAGE.MC:{
+  ppEnt:{A:['Rampa CT','Escada Short'],B:['Portas B','Janela']}, // v218: por onde o CT volta para o retake (smoke do TR logo depois do plant)
   mid:'Topo do Meio',
   danger:['Esquina Long','Escada Short','Saída Túneis','Portas do Meio','Portas B','Rampa CT','Meio CT','Janela','Topo do Meio','Short'],
   ctNear:['Site A','Site B','Meio CT','Rampa CT'],tNear:['Saída T','Meio Baixo','Saída Túneis'],
@@ -2423,6 +2424,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       }
     }
     R.killsBy[this.team.side]++;
+    if(by&&by.team!==this.team&&R.flog)for(const f of R.flog)if(!f.ok&&f.side===by.team.side&&R.clock-f.t>=0&&R.clock-f.t<=4&&Math.hypot(f.x-this.x,f.z-this.z)<20){f.ok=1;G.lrc=G.lrc||{};G.lrc['fk_'+f.k]=(G.lrc['fk_'+f.k]||0)+1;}
     /* v214: registro do round para a análise pós-round (abertura, trocas, granadas que morreram sem uso) */
     {const KL=R.klog||(R.klog=[]),nd=this.nades;
       if(by&&by.team!==this.team)for(const e of KL)if(!e.tr&&e.by===this&&e.v.team===by.team&&R.clock-e.t<=5)e.tr={by,dt:R.clock-e.t};
@@ -2832,10 +2834,16 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
             if(clearAt(x,z,.6)&&gridLOSsolid(o.x,o.z,x,z)&&this.team.lobOK(this,x,z)){s.at={x,z};break;}}}
         if(s.kind==='flash'&&TAC.pf2&&this.team.side==='T'&&!this.manual&&!st.fsp&&!st.thrown){st.fsp=1;const q0=resolve(s.at),q=q0&&this.team.flashSpot(q0);if(q)s.at=q;}
         if(TAC.snp&&!this.manual&&!st.snp&&!st.thrown&&!s.lu&&s.kind!=='he'){st.snp=1;
-          const t0=resolve(s.at),rr=s.kind==='smoke'?7:s.kind==='flash'?8:6,sd=this.team.side;let bc=null,bd=rr;
+          const t0=resolve(s.at),rr=s.kind==='smoke'?8:s.kind==='flash'?10:9,sd=this.team.side;let bc=null,bd=rr;
+          const Rq=G.R,why=[...this.team.intel.values()].some(v=>Rq.clock-v.t<6&&v.src!=='kill'&&Math.hypot(v.x-t0.x,v.z-t0.z)<9)||(s.kind==='molly'&&this.team.mem.some(m=>Math.hypot(m.x-t0.x,m.z-t0.z)<7));
+          /* molotov depois do plant (pros: 2–4% das molotovs): só na bomba com CT chegando para defusar, ou em inimigo visto ali agora */
+          if(s.kind==='molly'&&Rq.planted&&s.src==='auto'){const onB=Math.hypot(t0.x-Rq.bomb.x,t0.z-Rq.bomb.z)<4,cte=this.team.enemy.players.some(e=>e.alive&&Math.hypot(e.x-Rq.bomb.x,e.z-Rq.bomb.z)<12);
+            const fresh=[...this.team.intel.values()].some(v=>Rq.clock-v.t<3&&v.src!=='kill'&&Math.hypot(v.x-t0.x,v.z-t0.z)<6);
+            if(!(onB&&cte)&&!fresh){G.lrc=G.lrc||{};G.lrc.snpPP=(G.lrc.snpPP||0)+1;this.say='Guardo a molotov';this.next();break;}}
           for(const c of PSP)if(c.k===s.kind&&c.s===sd){const dd=Math.hypot(c.x-t0.x,c.z-t0.z);if(dd<bd&&this.team.lobOK(this,c.x,c.z)){bd=dd;bc=c;}}
           G.lrc=G.lrc||{};
           if(bc){s.at={x:bc.x,z:bc.z};G.lrc['snp_'+s.kind]=(G.lrc['snp_'+s.kind]||0)+1;}
+          else if(s.src==='auto'&&why){G.lrc['snpW_'+s.kind]=(G.lrc['snpW_'+s.kind]||0)+1;}
           else if(s.src==='auto'){G.lrc['snpX_'+s.kind]=(G.lrc['snpX_'+s.kind]||0)+1;this.say='Guardo a '+UNAME[s.kind];this.next();break;}
           else G.lrc['snpN_'+s.kind]=(G.lrc['snpN_'+s.kind]||0)+1;}
         const tg=resolve(s.at);
@@ -3084,7 +3092,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3823,6 +3831,46 @@ class Team{
     if(best){G.lrc=G.lrc||{};G.lrc.flspot=(G.lrc.flspot||0)+1;}
     return best;
   }
+  /* v218: utilitária do pós-plant pela lógica tática (como os times): logo depois do plant, smoke nas entradas
+     de retake (por onde o CT volta: do spawn, do outro site e do meio); depois, molotov/flash para segurar a entrada
+     quando o CT aparece nela (ppHold, chamado no think do time). As entradas saem do caminho real até a bomba. */
+  retakeEntries(site){
+    const R=G.R,bp={x:R.bomb.x,z:R.bomb.z},other=site==='A'?'B':'A',src=[];
+    const cs=CT_SPAWNS.reduce((a,c)=>({x:a.x+c.x/CT_SPAWNS.length,z:a.z+c.z/CT_SPAWNS.length}),{x:0,z:0});
+    if(MC.ppEnt&&MC.ppEnt[site]){const E0=[];for(const nm of MC.ppEnt[site]){const q=PLACES[nm];if(!q)continue;E0.push({x:q.x,z:q.z,a:Math.atan2(q.x-bp.x,q.z-bp.z),from:nm,pl:nm,used:{}});}return E0;}
+    else{src.push(cs);if(SITE_CENTER[other])src.push(SITE_CENTER[other]);if(PLACES[MC.mid])src.push(PLACES[MC.mid]);}
+    const E=[];
+    for(const s0 of src){const P=findPath(s0.x,s0.z,bp.x,bp.z,0,false);if(!P||P.length<2)continue;
+      let e=null;for(let i=P.length-1;i>=0;i--){const d=Math.hypot(P[i].x-bp.x,P[i].z-bp.z);if(d>=12){e={x:P[i].x,z:P[i].z};break;}}
+      if(!e&&Math.hypot(P[0].x-bp.x,P[0].z-bp.z)>=7)e={x:P[0].x,z:P[0].z};
+      if(!e)continue;const a=Math.atan2(e.x-bp.x,e.z-bp.z);
+      if(E.some(q=>{let d=Math.abs(q.a-a);if(d>Math.PI)d=2*Math.PI-d;return d<.7;}))continue;
+      E.push({x:e.x,z:e.z,a,from:nearestPlace(s0.x,s0.z),pl:nearestPlace(e.x,e.z),used:{}});}
+    return E;}
+  ppUtil(site){
+    const R=G.R;if(!R.planted)return;
+    const E=this.retakeEntries(site);this.ppE=E;this.ppR=G.roundNo;
+    const used=new Set();let n=0;
+    for(const e of E.slice(0,2)){
+      const th=this.alive().filter(p=>!used.has(p)&&!p.manual&&!p.planting&&p.nades.smoke>0&&Math.hypot(p.x-e.x,p.z-e.z)<THROW_R-2&&this.lobOK(p,e.x,e.z)&&!(p.steps[p.si]&&p.steps[p.si].t==='util'))
+        .sort((a,b)=>Math.hypot(a.x-e.x,a.z-e.z)-Math.hypot(b.x-e.x,b.z-e.z))[0];
+      if(!th)continue;used.add(th);n++;e.used.smoke=1;
+      this.give(th,[Object.assign(util('smoke',{x:e.x,z:e.z}),{src:'pp'})],{insert:true,delay:rnd(.3,1.2)});
+      if(this.isHuman)comm(this,th.name,'Smoke na entrada '+e.pl+'.','you');}
+    G.lrc=G.lrc||{};G.lrc.ppu_E=(G.lrc.ppu_E||0)+E.length;G.lrc.ppu_s=(G.lrc.ppu_s||0)+n;}
+  ppHold(){
+    const R=G.R;if(!R.planted||!this.ppE||this.ppR!==G.roundNo||R.bomb.t<6)return;
+    for(const e of this.ppE){
+      const cte=[...this.intel.values()].some(v=>R.clock-v.t<2.5&&v.src!=='kill'&&Math.hypot(v.x-e.x,v.z-e.z)<11)||this.enemy.players.some(q=>q.alive&&q.vis&&false);
+      if(!cte)continue;
+      for(const k of ['molly','flash']){if(e.used[k])continue;
+        const th=this.alive().filter(p=>!p.manual&&!p.planting&&p.nades[k]>0&&Math.hypot(p.x-e.x,p.z-e.z)<THROW_R-2&&this.lobOK(p,e.x,e.z)&&!(p.steps[p.si]&&p.steps[p.si].t==='util'))
+          .sort((a,b)=>Math.hypot(a.x-e.x,a.z-e.z)-Math.hypot(b.x-e.x,b.z-e.z))[0];
+        if(!th)continue;e.used[k]=1;
+        this.give(th,[Object.assign(util(k,{x:e.x,z:e.z}),{src:'pp'})],{insert:true,delay:rnd(.05,.25)});
+        G.lrc=G.lrc||{};G.lrc['ppu_'+k]=(G.lrc['ppu_'+k]||0)+1;
+        if(this.isHuman)comm(this,th.name,(k==='molly'?'Molotov':'Flash')+' na entrada '+e.pl+', segura!','you');
+        break;}}}
   postPlant(site){
     const spots=POST_PLANT[site];
     const bp=PLANT_SPOT[site];
@@ -3984,6 +4032,7 @@ class Team{
     if(this.ai)this.ai.think(dt);
     else if(this.isHuman){this.autopilot(dt);this.humanPost(dt);}
     this.blastTick(dt);
+    if(TAC.ppu&&this.side==='T'&&G.R.planted&&(this.ppT=(this.ppT||0)-dt)<=0){this.ppT=.3;this.ppHold();}
     this.autoUtil(dt);
     this.reactPlant(dt);
     // bomba caída: alguém pega
@@ -5374,7 +5423,8 @@ function newRound(){
           R.projs.splice(i,1);
           let x=q.x1,z=q.z1;
           if(solidAt(x,z)){const [c,r]=nearestOpen(x2c(x),z2r(z));x=c2x(c);z=r2z(r);}
-          if(!R.over&&q.side){const U=R.ut||(R.ut={CT:{},T:{}});U[q.side][q.kind]=(U[q.side][q.kind]||0)+1;}
+          if(!R.over&&q.side){const U=R.ut||(R.ut={CT:{},T:{}});U[q.side][q.kind]=(U[q.side][q.kind]||0)+1;
+            if(q.kind==='flash'){const tm_=q.by&&q.by.team,k_=q.side+'_'+(R.planted?'P':tm_&&tm_.side==='T'&&tm_.execd?'X':'D')+'_'+(q.src||'?')+(q.org?'@'+q.org:'');(R.flog||(R.flog=[])).push({t:R.clock,x,z,side:q.side,k:k_,ok:0});G.lrc=G.lrc||{};G.lrc['fq_'+k_]=(G.lrc['fq_'+k_]||0)+1;}}
           {const L=G.lrc=G.lrc||{},en=(q.by&&q.by.team?q.by.team.enemy:G.teams.find(t=>t.side!==q.side)).players,rr=q.kind==='smoke'?32:q.kind==='flash'?20:14,k='n_'+q.kind+'_'+(q.src||'?')+(q.org?'@'+q.org:'');
            L[k]=(L[k]||0)+1;if(!en.some(e=>e.alive&&Math.hypot(e.x-x,e.z-z)<rr))L['w'+k.slice(1)]=(L['w'+k.slice(1)]||0)+1;}
           if(q.kind==='smoke'){R.smokes.push({x,z,y:q.y1!=null?q.y1-NADE_R:null,r:0,maxR:5.6,t:0,life:20,side:q.side}) /* v200: CS2: raio ~4,9 (bloqueio = 0,88 r), ~20 s */;G.fx.push({k:'smoke',x,z});R.fires=R.fires.filter(f=>Math.hypot(f.x-x,f.z-z)>7||(q.y1!=null&&f.y!=null&&Math.abs(f.y-q.y1)>3.5));}
@@ -5454,6 +5504,7 @@ function newRound(){
       sayAll('Bomba plantada no '+site+'!','warn');
       const T=p.team,CT=T.enemy;
       T.postPlant(site);
+      if(TAC.ppu)T.ppUtil(site);
       CT.retakeAt=R.clock+(CT.isHuman?5:1.2);CT.retaken=false;
       if(T.ai)T.ai.thinkT=0;
     },
