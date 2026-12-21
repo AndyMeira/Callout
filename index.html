@@ -2457,7 +2457,8 @@ class Player{
       if(this.dmgBy)for(const m of by.team.players){if(m!==by&&(this.dmgBy[m.id]||0)>=40){m.ast++;m.roundA++;got.add(m.id);L_.ast=(L_.ast||0)+1;}}
       const fb=this.flashBy;if(fb&&fb!==by&&fb.team===by.team&&G.R.clock-(this.flashAtT||-99)<3.2){fb.fa++;L_.fa=(L_.fa||0)+1;if(!got.has(fb.id)){fb.ast++;fb.roundA++;}}}
     if(TAC.sp&&by&&by.team!==this.team&&G.R){for(const m of this.team.players){if(m===this||!m.alive||m.manual)continue;const dd=Math.hypot(m.x-this.x,m.z-this.z),sup=m.roleKey==='support';
-      if(dd<(sup?34:24)){m.tradeT=sup?2.6:1.8;if(!m.target&&!m.alert)m.alert={x:by.x,z:by.z,t:1.8};G.lrc=G.lrc||{};G.lrc.trd=(G.lrc.trd||0)+1;}}}
+      if(dd<(sup?34:24)){m.tradeT=sup?2.6:1.8;if(!m.target&&!m.alert)m.alert={x:by.x,z:by.z,t:1.8};G.lrc=G.lrc||{};G.lrc.trd=(G.lrc.trd||0)+1;}}
+      if(TAC.rf)this.team.refrag(this,by);}
     this.alive=false;this.hp=0;this.d++;
 if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=null;this.planting=false;this.defusing=false;
     if(this.hasBomb){this.hasBomb=false;R.bomb.state='dropped';R.bomb.x=this.x;R.bomb.z=this.z;R.bomb.carrier=null;
@@ -3200,7 +3201,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1,cto:1,spk:1,jg:1,mo3:1,pd:1,pdc:1,pdl:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1,cto:1,spk:1,jg:1,mo3:1,pd:1,pdc:1,pdl:1,rf:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3627,6 +3628,28 @@ class Team{
       this.lastContact=R.clock;
       const n=this.players.filter(p=>p.alive).reduce((a,p)=>a+p.vis.length,0);
       comm(this,by.name,'Contato em '+nearestPlace(e.x,e.z)+'! '+(n>1?n+' inimigos':'1 inimigo')+'.',this.side);
+    }
+  }
+  refrag(dead,by){
+    // troca ativa: o mais próximo vai na hora para um ângulo com visão de quem matou
+    const R=G.R,cx=by.x,cz=by.z;
+    if(this.side==='T'&&R.planted)return;
+    const cand=this.players.filter(p=>p.alive&&p!==dead&&!p.manual&&!p.target&&!p.vis.length&&!p.planting&&!p.defusing&&!p.saving&&p.flashT<=0&&!climbAt(p.x,p.z)&&!(p.steps[p.si]&&['util','plant','defuse','pickup'].includes(p.steps[p.si].t))).map(p=>({p,d:Math.hypot(p.x-dead.x,p.z-dead.z)})).filter(o=>o.d<40).sort((a,b)=>a.d-b.d);
+    let k=1+(cand.length>=3&&Math.random()<.5?1:0);
+    for(let i=0;i<cand.length&&k>0;i++){
+      const p=cand[i].p;let best=null,bs=1e9;
+      if(gridLOSsolid(p.x,p.z,cx,cz)&&Math.hypot(p.x-cx,p.z-cz)<30){k--;continue;} // já tem visão: o tradeT cuida
+      for(let j=0;j<26;j++){
+        const a=Math.random()*6.283,r=1.5+Math.random()*12,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;
+        if(!clearAt(x,z,.95)||climbAt(x,z))continue;
+        const d=Math.hypot(x-cx,z-cz);if(d<5||d>28)continue;
+        if(!gridLOSsolid(x,z,cx,cz))continue;
+        const sc=r+Math.abs(d-14)*.3;if(sc<bs){bs=sc;best={x,z};}
+      }
+      if(!best)continue;k--;
+      p.supUntil=R.clock+5;p.tradeT=Math.max(p.tradeT||0,2.6);
+      this.give(p,[go(best,'run'),hold(null,{x:cx,z:cz},3.5)],{insert:true,delay:rnd(.1,.35)});
+      G.lrc=G.lrc||{};G.lrc.rf=(G.lrc.rf||0)+1;
     }
   }
   ping(by,e){
