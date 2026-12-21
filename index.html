@@ -2158,7 +2158,11 @@ class Player{
     if(TAC.spk)s*=IS_MIR?.895:.967;
     return s;
   }
-  get holding(){const s=this.steps&&this.steps[this.si];return !this.moving&&!!s&&s.t==='hold'&&(!s.at||(this.st&&this.st.arrived));}
+  /* v218: passinho de lado segurando (jiggle) e a espera da trilha dos pros também contam como segurar ângulo: o pro para e atira
+     com o tempo de quem segura; antes o bot perdia o bônus de reação (~28%) justamente ao segurar "vivo" */
+  get holding(){const s=this.steps&&this.steps[this.si];if(!s)return false;
+    if(TAC.pdl&&s.t==='until'&&!(this.moving&&!this.walking))return true;
+    return (!this.moving||(TAC.pdl&&this.walking&&this.st&&this.st.jg))&&s.t==='hold'&&(!s.at||(this.st&&this.st.arrived));}
   curMode(){const s=this.steps[this.si];if(s&&s.t==='go'&&this.team.push&&this.team.side==='T'&&!this.manual&&s.mode!=='save'&&!G.R.planted)return 'rush';return s&&(s.t==='go'||s.t==='hold')?(s.mode||'run'):'run';}
   canSee(e){
     if(this.flashT>0)return false;
