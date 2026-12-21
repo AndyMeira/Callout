@@ -1196,6 +1196,11 @@ const PLAYBOOK={
    {n:'B rápido com Banco e Van',st:'split',u:[['smoke',-38.1,-15.9,'Janela do Mercado*'],['smoke',-16,-32,'Arcos (short)'],['molly',-45,-42,'Van'],['flash',-33,-41.8,'por cima do B*']]},
    {n:'B pelos Apartamentos queimando Banco e Van',st:'tunnel',u:[['smoke',-38.1,-15.9,'Janela do Mercado*'],['smoke',-16,-32,'Arcos (short)'],['molly',-39,-21,'Banco'],['molly',-45,-42,'Van'],['flash',-36.7,-44.8,'por cima do B*']]}]}};
 const PB=PLAYBOOK[IS_MIR?'mirage':'dust2'];
+/* v217: ABERTURA DO CT, medida nas demos (granadas do CT nos primeiros 25 s, agrupadas): [tipo, x, z, fração dos rounds, mediana do tempo].
+   Dust2: molotov e smoke nas Portas do Long e na saída dos Túneis. Mirage: molotov na Rampa (71% dos rounds!), Apartamentos e Topo do Meio;
+   smoke no Topo do Conector e na Rampa. É o atraso que dá tempo à rotação; antes os bots faziam ~1 por round em pontos aleatórios */
+const CT_OPEN={dust2:[['molly',-60.1,-21.3,.48,9.4],['molly',27.2,12.4,.43,8.9],['molly',28.4,7.0,.15,8.8],['smoke',27.0,11.9,.64,12.8],['smoke',-61.2,-19.5,.36,12.4]],
+ mirage:[['molly',31.4,20.1,.71,6.5],['molly',-11.6,-44.3,.65,12.9],['molly',33.7,-6.5,.46,11.6],['molly',-9.9,-14.6,.22,20.9],['smoke',0.6,-3.0,.34,15.4],['smoke',30.1,19.6,.31,11.0]]}[IS_MIR?'mirage':'dust2'];
 const LU=(LINEUPS[IS_MIR?'mirage':'dust2']||[]).map(a=>({k:['smoke','flash','molly','he'][a[0]],s:a[1]?'CT':'T',fx:a[2],fz:a[3],x:a[4],z:a[5],t0:a[6],t1:a[7],p:a[8]}));
 function zoneOf(x,z){
   const A=SITE_CENTER.A,B=SITE_CENTER.B,M=PLACES[MC.mid];
@@ -3121,7 +3126,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1,cto:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -4484,7 +4489,24 @@ class Team{
        saem antes dos 35 s (molotov e smoke nas Portas do Long e nos Túneis na Dust2; molotov
        na Rampa, Apartamentos e Topo do Meio na Mirage). Cada CT, já no seu posto, joga uma
        granada no acesso à frente dele, sem esperar ver o inimigo. */
-    if(this.side==='CT'&&!R.planted&&R.clock>5&&R.clock<30&&ready('ctopen')){
+    if(TAC.cto&&this.side==='CT'&&!R.planted&&R.clock>3&&R.clock<34&&ready('ctopen')){
+      const oo=this.ctoR&&this.ctoR.R===R?this.ctoR:(this.ctoR={R,l:CT_OPEN.filter(o=>Math.random()<o[3]).map(o=>({k:o[0],x:o[1],z:o[2],t:o[4]-1.5+Math.random()*2.5})),done:new Set()});
+      for(const o of oo.l){if(oo.done.has(o))continue;
+        const hot=[...this.intel.values()].some(v=>R.clock-v.t<5&&v.src!=='kill'&&Math.hypot(v.x-o.x,v.z-o.z)<14);
+        if(R.clock<o.t&&!hot)continue;
+        if(R.clock>o.t+9&&!hot){oo.done.add(o);continue;}
+        if(o.k==='smoke'?R.smokes.some(m=>Math.hypot(m.x-o.x,m.z-o.z)<5):(R.fires.some(f=>Math.hypot(f.x-o.x,f.z-o.z)<5)||oo.l.some(q=>q!==o&&q.k==='molly'&&q.th&&Math.hypot(q.x-o.x,q.z-o.z)<7&&R.clock-q.th<8))){oo.done.add(o);continue;} // molotov e depois smoke na mesma porta é a jogada padrão
+        const th=alive.filter(p=>p.nades[o.k]>0&&free(p)&&!p.manual&&Math.hypot(p.x-o.x,p.z-o.z)>10&&Math.hypot(p.x-o.x,p.z-o.z)<75&&!mates(o.x,o.z,o.k==='molly'?6:3,p))
+          .sort((a,b)=>Math.hypot(a.x-o.x,a.z-o.z)-Math.hypot(b.x-o.x,b.z-o.z))[0];
+        if(!th)continue;
+        oo.done.add(o);o.th=R.clock;const d=Math.hypot(th.x-o.x,th.z-o.z);
+        if(d<=THROW_R-6&&!this.lobOK(th,o.x,o.z)&&d>30)continue;
+        cd.ctopen=R.clock+.8;throwIt(th,o.k,o.x,o.z,o.k==='smoke'?4:3,{lu:d>THROW_R-6||!this.lobOK(th,o.x,o.z)?1:0});
+        G.lrc=G.lrc||{};G.lrc['cto_'+o.k]=(G.lrc['cto_'+o.k]||0)+1;
+        if(this.isHuman)comm(this,th.name,(o.k==='smoke'?'Smoke':'Molotov')+' de abertura em '+nearestPlace(o.x,o.z)+'.','you');
+        return;}
+    }
+    else if(this.side==='CT'&&!R.planted&&R.clock>5&&R.clock<30&&ready('ctopen')){
       const od=this.openDone&&this.openDone.R===R?this.openDone:(this.openDone={R,s:new Set()});
       const pref=new Set((MC.ctOpen||[]).map(o=>o[1]));
       for(const p of shuffle(alive)){
