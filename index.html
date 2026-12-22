@@ -2076,7 +2076,7 @@ class Player{
   get roleKey(){return ROLE_KEY[this.slot];}
   get wpn(){return (this.knife||this.melee)?WEAPONS.knife:WEAPONS[(this.pis&&this.primary)?this.secondary:(this.primary||this.secondary)];}
   get gun(){return WEAPONS[(this.pis&&this.primary)?this.secondary:(this.primary||this.secondary)];}
-  resetEquipment(){this.ammo={};this.relT=0;this.relK=null;this.pis=false;this.back=false;this.primary=null;this.secondary=this.team.side==='T'?'glock':'usp';this.armor=0;this.helmet=false;this.kit=false;this.nades={smoke:0,flash:0,molly:0,he:0};}
+  resetEquipment(){this.pkF=null;this.ammo={};this.relT=0;this.relK=null;this.pis=false;this.back=false;this.primary=null;this.secondary=this.team.side==='T'?'glock':'usp';this.armor=0;this.helmet=false;this.kit=false;this.nades={smoke:0,flash:0,molly:0,he:0};}
   resetRound(pos){
     this.x=pos.x;this.z=pos.z;this.hp=100;this.alive=true;this.pis=false;this.relT=0;this.relK=null;this.topUp();this.face=this.team.side==='T'?Math.PI:0;this.lookBase=this.face;
     this.steps=[];this.si=0;this.st=null;this.path=null;this.pi=0;this.pending=null;this.manual=false;
@@ -2846,6 +2846,12 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     const st=this.st;st.t+=dt;
     switch(s.t){
       case 'go':{
+        if(this.pkF){ // chega na quina junto com o estouro
+          const k=this.pkF,Rk=G.R,fl=Rk.projs.find(q=>q.kind==='flash'&&q.by===k.by&&Math.hypot(q.x1-k.x,q.z1-k.z)<4);if(fl)k.on=1;
+          if(this.target||this.manual||Rk.clock-k.t>4||(!fl&&k.on)||!k.by.alive&&!fl){this.pkF=null;st.fpD=true;}
+          else{const dc=Math.max(0,Math.hypot(k.cx-this.x,k.cz-this.z)-.8),rem=fl?fl.T-fl.t:1.6;
+            if(rem>dc/(this.speed(s.mode||'run')||7)-.05){this.say=fl?'Contando a flash':'Esperando a flash p/ abrir';this.stand();break;}}
+        }
         if(TAC.fp&&s.mode==='rush'&&!this.manual&&((this.team.side==='T'&&this.team.execd)||(this.team.side==='CT'&&G.R.planted&&G.R.bomb.t>Math.hypot(G.R.bomb.x-this.x,G.R.bomb.z-this.z)/8+(this.kit?5:10)+9))&&!st.fpD){
           const tm=this.team,R_=G.R,end=this.path&&this.path.length?this.path[this.path.length-1]:null;
           const fl=TAC.ft?R_.projs.find(q=>(q.kind==='flash'||(TAC.fh&&q.kind==='he'&&Math.hypot(q.x1-this.x,q.z1-this.z)>HE_R+3))&&q.by&&q.by.team===tm&&q.t<q.T):null;
@@ -3021,7 +3027,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         }
         if(!st.thrown&&TAC.sm&&!this.manual&&this.team.sitBlocks(s.kind,tg)){G.lrc=G.lrc||{};G.lrc.sit_blk2=(G.lrc.sit_blk2||0)+1;this.say='Guardo a '+UNAME[s.kind]+' (não é aqui)';this.next();break;}
         // segurança: colega perto do alvo (ou defusando/plantando ali) cancela HE/molotov; flash em área dominada pelo próprio time é guardada
-        if(!st.thrown&&TAC.us&&!this.manual&&this.team.utilUnsafe(this,s.kind,tg)){this.say='Guardo a '+UNAME[s.kind]+' (colega na área)';this.next();break;}
+        if(!st.thrown&&TAC.us&&!this.manual&&this.team.utilUnsafe(this,s.kind,tg,!!s.pro)){G.lrc=G.lrc||{};if(s.pro){const k='un_'+s.kind+(s.pk?'_pk':'');G.lrc[k]=(G.lrc[k]||0)+1;}this.say='Guardo a '+UNAME[s.kind]+' (colega na área)';this.next();break;}
         // não joga HE/molotov em cima de colega (a menos que a ordem seja sua): espera abrir ou desiste e guarda a granada
         if(!st.thrown&&(s.kind==='he'||s.kind==='molly')&&!this.manual){
           const rr=s.kind==='he'?HE_R+2.5:6.5;
@@ -3245,7 +3251,7 @@ function learnLoad(){try{if(TAC.lm===0)return;const o=JSON.parse(localStorage.ge
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1,cto:1,spk:1,jg:1,mo3:1,pd:1,pdc:1,pdl:1,rf:1,stg:1,ext:1,fa:.15,fb:1,fs2:1,cv2:1,rt2:1,pu:1,kp:1};
+const TAC={ml:1,check:1,cover:1,strafe:1,jump:1,alt:1,gs:1,gf:0,ga:1,gx:1,gg:2,ctm:1,tm:1,sw:1,exp:1,ec:1,bu:1,cl:1,tw:1,fp:1,rt:1,lk:1,pf:1,ph:1,kc:1,sd:1,lr:1,up:1,ag:1,sm:1,pe:1,rs:1,rr:1,ae:1,ft:1,wb:1,jt:1,dr:1,cs16:1,trd:1,awp:1,pa:1,pc:1,ld:1,rg:1,vid:1,fl:1,rot:1,pk:1,kn:1,an:1,ro:1,cw:1,vl:1,dy:1,rv:1,fv:1,us:1,ak:1,hp:1,kr:1,jd:1,ju:1,sm:1,cr:1,ctk:1,am:1,bk:1,rt:1,fs:1,fw:1,fh:1,op:1,rw:0,cn:1,hj:1,lu:1,hb:1,cad:1,pa:1,ph:1,cat:1,sp:1,ug:1,hf:1,ex:1,wt:0,pf2:1,pp2:1,tk2:1,vf:1,nv:1,bc:1,hk:1,wv:1,tr2:0,ib:0,rsv:1,fk2:1,pp3:1,ub:1,ur:1,mo2:1,ho:1,sms:1,fbm:1,snp:1,cinf:1,ppu:1,pb:1,sit:1,cm:1,cto:1,spk:1,jg:1,mo3:1,pd:1,pdc:1,pdl:1,rf:1,stg:1,ext:1,fa:.15,fb:1,fs2:1,cv2:1,rt2:1,pu:1,kp:1,pkf:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;}else{TAC.tm=1.15;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */ // v207: compensação de mapa bem menor que antes (1.2 / .95): as decisões (rotas seguras, posições) passaram a equilibrar o round
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3758,6 +3764,48 @@ class Team{
     }
     if(U.every(u=>u.d))this.proU=null;
   }
+  /* v220: flash para abrir o ângulo: quem vai cruzar uma quina que abre para um inimigo provável (call recente ou ângulo comum ainda
+     não varrido) recebe a flash antes, do colega de trás ou dele mesmo, e só abre no estouro */
+  peekFlash(dt){
+    this.pkT=(this.pkT||0)-dt;if(this.pkT>0)return;this.pkT=.25;
+    const R=G.R;if(!R||!R.live||R.over||R.clock<6||(this.isHuman&&G.autoUtil===false))return;
+    if(this.pkR!==R){this.pkR=R;this.pkL=[];this.pkCd=0;}
+    if(R.clock<this.pkCd)return;
+    const al=this.alive(),L=G.lrc=G.lrc||{};if(!al.some(p=>p.nades.flash>0))return;
+    const sp=PLACES[this.side==='T'?'Spawn CT':'Spawn TR']||PLACES['Spawn T'],S=[];
+    for(const v of this.intel.values())if(v.src!=='kill'&&R.clock-v.t<9)S.push({x:v.x,z:v.z,i:1});
+    for(const k of DANGER){const q=PLACES[k];if(!q||(sp&&Math.hypot(sp.x-q.x,sp.z-q.z)*1.1/7>R.clock)||S.some(o=>Math.hypot(o.x-q.x,o.z-q.z)<8)||this.swept(q.x,q.z,10,3))continue;S.push({x:q.x,z:q.z,i:0});}
+    const busy=q=>q.target||q.vis.length||q.pending||q.planting||q.defusing||q.flashT>0||q.manual||(q.steps[q.si]&&q.steps[q.si].t==='util');
+    for(const p of al){
+      const st=p.steps[p.si];
+      if(busy(p)||p.pkF||!st||st.t!=='go'||!p.path||p.pi>=p.path.length)continue;
+      let best=null;
+      for(const o of S){
+        if(this.pkL.some(k=>R.clock-k.t<14&&Math.hypot(k.x-o.x,k.z-o.z)<10))continue;
+        const d0=Math.hypot(o.x-p.x,o.z-p.z);if(d0<9||d0>52||gridLOS(p.x,p.z,o.x,o.z))continue;
+        let x=p.x,z=p.z,run=0,c=null;
+        for(let i=p.pi;i<p.path.length&&run<13&&!c;i++){const w=p.path[i],dl=Math.hypot(w.x-x,w.z-z),n=Math.max(1,Math.ceil(dl/1.5));
+          for(let j=1;j<=n&&!c;j++){const qx=x+(w.x-x)*j/n,qz=z+(w.z-z)*j/n,r=run+dl*j/n;if(r>13)break;if(r>=2&&gridLOS(qx,qz,o.x,o.z)&&Math.hypot(o.x-qx,o.z-qz)>9)c={x:qx,z:qz,r};}
+          run+=dl;x=w.x;z=w.z;}
+        if(c){const sc=c.r-(o.i?8:0);if(!best||sc<best.sc)best={o,c,sc};}
+      }
+      if(!best)continue;
+      const {o,c}=best;
+      const th=al.filter(q=>q.nades.flash>0&&!busy(q)&&(q===p||Math.hypot(q.x-p.x,q.z-p.z)<24)&&!(q.hasBomb&&q!==p&&this.execd)&&(o.i||!this.utilRsv(q,'flash')))
+        .sort((a,b)=>(Math.hypot(a.x-p.x,a.z-p.z)+(a===p?12:0))-(Math.hypot(b.x-p.x,b.z-p.z)+(b===p?12:0)));
+      if(!th.length)continue;
+      // cai entre a quina e o alvo, com visão para o alvo: pega de frente quem mira a quina
+      let tg=null,by=null;
+      for(const q of th){for(const f of [.62,.75,.5,.88]){const x=c.x+(o.x-c.x)*f,z=c.z+(o.z-c.z)*f;
+        if(clearAt(x,z,.5)&&gridLOS(x,z,o.x,o.z)&&Math.hypot(q.x-x,q.z-z)>7&&this.lobOK(q,x,z)&&!this.sitBlocks('flash',{x,z})&&!this.utilUnsafe(q,'flash',{x,z},true)){tg={x,z};by=q;break;}}if(tg)break;}
+      if(!tg)continue;
+      this.pkL.push({x:o.x,z:o.z,t:R.clock});this.pkCd=R.clock+1.5;
+      p.pkF={t:R.clock,x:tg.x,z:tg.z,cx:c.x,cz:c.z,by};
+      this.give(by,[Object.assign(util('flash',tg),{src:'auto',lu:1,pro:1,pk:1})],{insert:true,delay:.02});by.utilCool=R.clock+1.3;
+      const k='pk_'+this.side+(by===p?'_eu':'_colega')+(o.i?'_call':'_angulo');L[k]=(L[k]||0)+1;
+      return;
+    }
+  }
   utilRsv(p,kind){
     if(TAC.pu&&this.proU&&G.R&&this.proU.some(u=>!u.d&&u.k===kind&&u.t-G.R.clock<15&&Math.hypot(p.x-u.px,p.z-u.pz)<20)&&p.nades[kind]<=1)return true;
     if(!TAC.ur)return false;const R=G.R;if(!R||R.planted)return false;
@@ -3861,7 +3909,7 @@ class Team{
       if(Math.hypot(q.x-lx,q.z-lz)<44&&gridLOS(lx,lz,q.x,q.z)){q.flWarn=R.clock+T+.5;if(!q.target&&!q.saying)q.say='Desviando da flash';}
     }
   }
-  utilUnsafe(p,kind,tg){
+  utilUnsafe(p,kind,tg,now){ // now: só a posição real dos colegas (flash de peek/dos pros: a rota de quem abre passa ali)
     const R=G.R,mates=this.players.filter(q=>q!==p&&q.alive);
     const pts=mates.map(q=>({x:q.x,z:q.z,q}));
     // quem planta/defusa está na posição da bomba; quem está indo para lá também conta
@@ -3869,6 +3917,7 @@ class Team{
       const e=q.path&&q.path.length?q.path[q.path.length-1]:null;if(e&&Math.hypot(e.x-q.x,e.z-q.z)>2)pts.push({x:e.x,z:e.z,q});}
     if(kind==='he')return pts.some(m=>Math.hypot(m.x-tg.x,m.z-tg.z)<HE_R+2.5);
     if(kind==='molly')return pts.some(m=>Math.hypot(m.x-tg.x,m.z-tg.z)<6.5)||R.fires.some(f=>f.by&&f.by.team===this&&Math.hypot(f.x-tg.x,f.z-tg.z)<5);
+    if(kind==='flash'&&now)return mates.some(m=>Math.hypot(m.x-tg.x,m.z-tg.z)<7&&m.flashT<=0&&gridLOSsolid(m.x,m.z,tg.x,tg.z));
     if(kind==='flash'){
       // colega sem estar cego, perto do ponto do estouro
       if(pts.some(m=>Math.hypot(m.x-tg.x,m.z-tg.z)<9&&m.q.flashT<=0&&gridLOSsolid(m.x,m.z,tg.x,tg.z)))return true;
@@ -4275,6 +4324,7 @@ class Team{
     if(TAC.cm)this.flushCalls();
     if(TAC.fb&&this.side==='CT'&&(this.fbT_=(this.fbT_||0)-dt)<=0){this.fbT_=.4;this.ctFallback();}
     if(TAC.pu&&this.proU)this.proUtilTick();
+    if(TAC.pkf)this.peekFlash(dt);
     this.autoUtil(dt);
     this.reactPlant(dt);
     // bomba caída: alguém pega
@@ -5842,7 +5892,7 @@ function newRound(){
         const dur=.35+Math.pow(1-d/50,.8)*4.5*Math.pow(1-df/2.2,1.3); // v200: CS2: até ~4,9 s de perto e de frente, bem menos de lado
         if(TAC.fw&&by&&q.team===by.team&&q.flWarn>R.clock){if(d>6)continue;}
         if(by&&q.team===by.team&&dur>.7){const L=G.lrc=G.lrc||{};L.ff_fl=(L.ff_fl||0)+1;L.ff_fl_s=(L.ff_fl_s||0)+dur;}
-        q.flashT=Math.max(q.flashT,dur);q.target=null;if(by&&q.team!==by.team&&dur>.7){q.flashBy=by;q.flashAtT=R.clock;}
+        q.flashT=Math.max(q.flashT,dur);q.target=null;if(by&&q.team!==by.team&&dur>.7){q.flashBy=by;q.flashAtT=R.clock;{const L=G.lrc=G.lrc||{},k='cega_'+by.team.side;L[k]=(L[k]||0)+1;}}
         if(q.team===G.human)G.flashed=Math.max(G.flashed||0,dur*.5);
       }
     },
