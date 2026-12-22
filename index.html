@@ -3905,7 +3905,7 @@ class Team{
     let lists=def.build();
     if(TAC.pdc&&this.side==='CT'&&PRC().length&&key!=='stack_a'&&key!=='stack_b'&&!(this.isHuman&&!G.autoplay)&&Math.random()<.75){const o=proCT();lists=o.map((l,i)=>l||lists[i]);}
     if(this.side==='T'&&def.site&&!(this.isHuman&&!G.autoplay)&&this.buyMode!=='eco'&&this.buyMode!=='pistol'){
-      const op=tOpen(this.buyMode==='full'||!this.buyMode?20:11);lists=lists.map((l,i)=>[...(op[i]||[]),...(TAC.stg&&op[i]?stageTrim(l):l)]);}
+      const op=tOpen(this.buyMode==='full'||!this.buyMode?rnd(28,38):11);lists=lists.map((l,i)=>[...(op[i]||[]),...(TAC.stg&&op[i]?stageTrim(l):l)]);}
     this.proU=TAC.pu&&LAST_PU&&LAST_PU.length?LAST_PU:null;LAST_PU=null;
     this.proOp=lists.some(l=>l&&l.some(x=>x.t==='until'));
     this.applyLists(lists,def.name,{delay:0,noPlant:false,burst:def.site&&!def.auto?def.site:null});
