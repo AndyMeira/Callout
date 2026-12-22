@@ -5180,7 +5180,7 @@ class IGL{
         const dead=team.players.some(p=>!p.alive&&p.diedAt!=null&&R.clock-p.diedAt<6&&Math.hypot(p.diedX-c.x,p.diedZ-c.z)<26);
         if(!(tin>=2||(tin>=1&&(dead||hot[site]>=1))))continue;
         const out_=alive.filter(p=>Math.hypot(p.x-c.x,p.z-c.z)>24&&!p.manual);
-        const k=Math.max(1,out_.length-(out_.length>=3?1:0));
+        const k=Math.min(2,Math.max(1,out_.length-(out_.length>=3?1:0)));
         const n=team.rotateTo(site,k);
         if(n){this.rotCool=R.clock+5;G.lrc=G.lrc||{};G.lrc.rt2=(G.lrc.rt2||0)+n;if(team.isHuman)comm(team,'IGL','Entraram no '+site+'! Todo mundo pro '+site+'!','you');}
         break;
