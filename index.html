@@ -6618,7 +6618,6 @@ function renderScene(){
 const ringGeo=new THREE.RingGeometry(1.45,1.85,28),TRING_GEO=new THREE.RingGeometry(.68,.98,24);
 const meshes={};
 const CYL=new THREE.CylinderGeometry(.5,.5,1,10);
-const matCache={};
 
 /* armas: modelos low-poly por classe. Aponta para +z. */
 const WCLS={glock:'pistol',usp:'pistol',p250:'pistol',deagle:'pistol',mac10:'smg',mp9:'smg',galil:'rifle',famas:'rifle',ak:'rifle',m4:'rifle',awp:'awp',scout:'awp',g3sg1:'awp',scar20:'awp',nova:'shotgun',xm1014:'shotgun'};
@@ -6724,8 +6723,6 @@ function wIcon(tag){
   return WICON[tag]=c.toDataURL();
 }
 /* brilho da luneta: visível de longe quando o sniper está mirando ou segurando ângulo */
-const GLINT_TEX=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.18,'rgba(220,240,255,.9)');g.addColorStop(1,'rgba(160,200,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
-  x.globalCompositeOperation='lighter';x.fillStyle='rgba(255,255,255,.7)';x.fillRect(0,30,64,4);x.fillRect(30,0,4,64);return new THREE.CanvasTexture(c);})();
 /* v208d: clarão de disparo (estrela + chama lateral), cápsulas ejetadas e carregador na recarga */
 const MZ_TEX=(()=>{const S=128,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');x.translate(S/2,S/2);
   x.globalCompositeOperation='lighter';
@@ -6752,7 +6749,7 @@ function shellStep(dt){if(!SHELL.mesh)return;let ch=false;
     SHELL.r[i].x+=SHELL.w[i].x*dt;SHELL.r[i].y+=SHELL.w[i].y*dt;SHELL.r[i].z+=SHELL.w[i].z*dt;
     if(SHELL.l[i]<=0)SHELL.mesh.setMatrixAt(i,_shZ);else{_shQ.setFromEuler(SHELL.r[i]);const k=Math.min(1,SHELL.l[i]*3);_shS.set(k,k,k);_shM.compose(p,_shQ,_shS);SHELL.mesh.setMatrixAt(i,_shM);}}
   if(ch)SHELL.mesh.instanceMatrix.needsUpdate=true;}
-const WCACHE={},WSC=.62; // v208b: escala real (AK ~metade da altura do boneco)
+const WCACHE={},WSC=.565,WFIT={ak:.93,m4:.93,g3sg1:.94,scar20:.94,mac10:.8,mp9:.8}; // v226: comprimento real ao lado do boneco de 1,82 m (AK 83 cm, M4 78, AWP 107, MP9 37)
 /* junta as peças de uma arma por material: 1 malha por material (de ~30 peças para ~4 chamadas de desenho) */
 function wMerge(g){
   g.updateMatrixWorld(true);const by=new Map();
@@ -6771,7 +6768,7 @@ function buildWeapon(k,skin){
   const ck=k+'|'+(skin||0);
 
   if(!WCACHE[ck])WCACHE[ck]=wMerge(buildWeapon_(k,skin));
-  const c=WCACHE[ck].clone(true);c.scale.setScalar(WSC);c.userData={...WCACHE[ck].userData,len:WCACHE[ck].userData.len*WSC};return c;
+  const c=WCACHE[ck].clone(true);const z=WSC*(WFIT[k]||1);c.scale.setScalar(z);c.userData={...WCACHE[ck].userData,len:WCACHE[ck].userData.len*z};return c;
 }
 
 /* ---- modelos v208 (perfil lateral: u = para a frente (+z), v = para cima) ---- */
@@ -7186,7 +7183,7 @@ function soldierGeo(CTs,v){ // v: variação da cabeça (0 a 3)
   }
   o.head=sdDone(b);
   // --- mochila de quem leva a bomba ---
-  {const q=sdNew();sdBox(q,CTs?0x2a3446:0x54492f,.42,.56,.2,0,1.5,-.35);sdBox(q,CTs?0x232c3a:0x463c26,.32,.24,.1,0,1.38,-.47);sdBox(q,pal.web,.43,.03,.21,0,1.62,-.352);sdAdd(q,CYL,CTs?0x3a4a66:0x6f6040,sdMx(0,1.83,-.34,.16,.46,.16,0,0,Math.PI/2));o.pack=sdDone(q);}
+  {const q=sdNew();sdBox(q,CTs?0x2a3446:0x54492f,.42,.56,.2,0,1.5,-.35);sdBox(q,pal.web,.43,.03,.21,0,1.62,-.352);sdAdd(q,CYL,CTs?0x3a4a66:0x6f6040,sdMx(0,1.83,-.34,.16,.46,.16,0,0,Math.PI/2));o.pack=sdDone(q);}
   return SDC[key]=o;
 }
 function makeMesh(p){
@@ -7221,9 +7218,8 @@ function makeMesh(p){
   const mkHand=(ge,x,y,z)=>{const h=new THREE.Group();h.position.set(x,y,z);Wc.add(h);part(h,ge,SDGEAR);return h;};
   const handR=mkHand(SG_.handR,.34,1.5,.84),handL=mkHand(SG_.handL,-.04,1.46,.94);
   const wgrp=new THREE.Group();wgrp.position.set(.3,1.5,.55);Wc.add(wgrp);
-  const bomb=makeC4('--:--');bomb.scale.setScalar(.42);bomb.rotation.x=-Math.PI/2;bomb.position.set(0,1.5,-.72);Cc.add(bomb);
+  const bomb=makeC4();bomb.scale.setScalar(.42);bomb.rotation.set(-Math.PI/2,Math.PI,0);bomb.position.set(0,1.53,-.45);Cc.add(bomb);
   const flash=new THREE.Object3D();flash.position.set(.3,1.5,1.6);Wc.add(flash);
-  {const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLINT_TEX,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0}));gl.visible=false;gl.renderOrder=4;Wc.add(gl);flash.userData.glint=gl;}
   {const mzm=new THREE.MeshBasicMaterial({map:MZ_TEX,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,side:THREE.DoubleSide});const mz=new THREE.Group();
    const pg=new THREE.PlaneGeometry(1,1);const f0=new THREE.Mesh(pg,mzm);mz.add(f0);const f1=new THREE.Mesh(pg,mzm);f1.rotation.y=Math.PI/2;f1.scale.set(1.8,.8,1);f1.position.z=.35;mz.add(f1);const f2=new THREE.Mesh(pg,mzm);f2.rotation.set(Math.PI/2,0,Math.PI/2);f2.scale.set(1.8,.8,1);f2.position.z=.35;mz.add(f2);
    mz.visible=false;mz.renderOrder=4;Wc.add(mz);flash.userData.mz=mz;
@@ -7363,91 +7359,51 @@ const MAXTR=70;
 const trGeo=new THREE.BufferGeometry();trGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(MAXTR*6),3));trGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(MAXTR*6),3));
 const trLines=new THREE.LineSegments(trGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.95}));trLines.frustumCulled=false;scene.add(trLines);
 
-/* ---------- C4: caixa de polímero com tijolos de explosivo, painel com display, teclado e fios ---------- */
-let C4T=null;
-function c4tex(){
-  if(C4T)return C4T;
-  const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
-  const T={};
-  // polímero escuro granulado
-  let c=mk(128,128),x=c.getContext('2d');x.fillStyle='#3a3e2c';x.fillRect(0,0,128,128);
-  for(let i=0;i<900;i++){x.fillStyle='rgba('+(Math.random()<.5?'255,255,255':'0,0,0')+','+(.03+Math.random()*.06)+')';x.fillRect(Math.random()*128,Math.random()*128,1+Math.random(),1+Math.random());}
-  x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=2;x.strokeRect(2,2,124,124);
-  for(const [a,b] of [[10,10],[118,10],[10,118],[118,118]]){x.fillStyle='#4a5058';x.beginPath();x.arc(a,b,4,0,7);x.fill();x.fillStyle='#14171a';x.fillRect(a-3,b-.7,6,1.4);}
-  T.poly=new THREE.CanvasTexture(c);
-  // explosivo plástico (bege/oliva) com nervuras e faixa de aviso
-  c=mk(128,128);x=c.getContext('2d');x.fillStyle='#8f8355';x.fillRect(0,0,128,128);
-  for(let i=0;i<1200;i++){x.fillStyle='rgba('+(Math.random()<.5?'255,245,200':'40,35,15')+','+(.04+Math.random()*.07)+')';x.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*1.5,1+Math.random());}
-  for(let i=0;i<8;i++){x.fillStyle='rgba(40,34,14,.35)';x.fillRect(0,8+i*15,128,3);x.fillStyle='rgba(255,245,200,.12)';x.fillRect(0,11+i*15,128,2);}
-  x.fillStyle='#1b1b1b';x.fillRect(0,0,128,10);for(let i=-2;i<10;i++){x.fillStyle='#e9b413';x.beginPath();x.moveTo(i*16,0);x.lineTo(i*16+8,0);x.lineTo(i*16+2,10);x.lineTo(i*16-6,10);x.fill();}
-  T.brick=new THREE.CanvasTexture(c);
-  // painel superior: placa, teclado numérico, etiqueta
-  c=mk(256,256);x=c.getContext('2d');x.fillStyle='#16191c';x.fillRect(0,0,256,256);
-  for(let i=0;i<700;i++){x.fillStyle='rgba(255,255,255,'+(.02+Math.random()*.04)+')';x.fillRect(Math.random()*256,Math.random()*256,1,1);}
-  x.fillStyle='#0b0d0f';x.fillRect(14,14,228,70);x.strokeStyle='#3a4047';x.lineWidth=3;x.strokeRect(14,14,228,70);   // moldura do display
-  const keys='123456789*0#';
-  for(let i=0;i<12;i++){const kx=44+(i%3)*58,ky=108+Math.floor(i/3)*34;x.fillStyle='#2c3238';x.fillRect(kx,ky,46,26);x.fillStyle='#515a63';x.fillRect(kx,ky,46,3);x.fillStyle='#c8ced4';x.font='bold 15px monospace';x.textAlign='center';x.fillText(keys[i],kx+23,ky+19);}
-  x.fillStyle='#cc2a1c';x.fillRect(14,244,228,8);x.fillStyle='#e8e8e8';x.font='bold 11px monospace';x.textAlign='left';x.fillText('C4  EXPLOSIVE',16,100);
-  T.panel=new THREE.CanvasTexture(c);
-  for(const k in T){T[k].anisotropy=4;}
-  return C4T=T;
+/* ---------- C4 do CS2 (v226): três blocos bege, fita prateada, placa verde com visor LCD, teclado, bateria e fios. ~34 cm, tamanho real ---------- */
+let C4G=null,C4K=null;
+function c4Geo(){
+  if(C4G)return C4G;
+  const b=sdNew(),tan=0xb39c78,tape=0xa4a8aa,pcb=0x1f6b3a,bk=0x191a1c;
+  for(const x of [-.255,0,.255]){sdBox(b,tan,.245,.2,1,x,.1,0);sdBox(b,0x8d7856,.15,.004,.2,x,.201,.36);}         // blocos de explosivo e etiqueta impressa
+  for(const z of [-.2,.4]){sdBox(b,tape,.785,.215,.16,0,.103,z);sdBox(b,0xc3c7c8,.787,.006,.03,0,.2115,z-.03);}     // fita prateada em volta
+  sdBox(b,pcb,.52,.02,.2,.09,.215,-.34);sdBox(b,bk,.47,.04,.13,.09,.235,-.345);                                    // placa e moldura do visor
+  sdBox(b,pcb,.43,.02,.54,.06,.222,.09);sdBox(b,0x26282b,.32,.05,.4,.07,.25,.11);                                  // placa e corpo do teclado
+  for(const x of [.02,.08,.14])sdAdd(b,CYL,0x23262b,sdMx(x,.25,-.13,.045,.05,.045));                               // capacitores
+  sdBox(b,0xdad6c8,.4,.03,.025,.06,.235,-.165);sdBox(b,0xdad6c8,.4,.03,.025,.06,.235,.345);                        // conectores brancos
+  sdBox(b,bk,.09,.15,.24,-.43,.1,-.1);sdBox(b,0xb5692c,.092,.15,.07,-.43,.1,-.24);sdBox(b,0xb3261e,.1,.13,.2,-.43,.12,-.33);sdBox(b,bk,.11,.02,.05,-.3,.212,-.42,0,.3); // baterias e isolante
+  const wire=(c,r,...P)=>sdAdd(b,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(q=>new THREE.Vector3(...q))),14,r,5,false),c);
+  wire(0xb3261e,.011,[-.42,.19,-.38],[-.3,.3,-.5],[-.14,.31,-.3],[-.09,.25,-.15]);
+  wire(0xb3261e,.011,[-.26,.2,-.48],[0,.3,-.57],[.3,.31,-.45],[.4,.28,-.1],[.27,.24,.0]);
+  wire(0x1d1e20,.013,[.0,.2,-.49],[.12,.31,-.55],[.35,.32,-.3],[.42,.27,.02],[.27,.24,.05]);
+  wire(0xd6b21c,.011,[.17,.2,-.49],[.3,.3,-.53],[.43,.31,-.2],[.41,.26,.06],[.27,.24,.03]);
+  for(const [c,o] of [[0xb9bcbd,0],[0xa9acae,.016],[0xb9bcbd,.032],[0xa8322a,.048]]){                             // cabos chatos (flat) cinza com filete vermelho
+    wire(c,.009,[-.14,.24,-.06+o],[-.3,.27,-.02+o*.6],[-.32,.25,.14-o*.6],[-.14,.24,.24-o]);
+    wire(c,.009,[.3,.24,-.28+o],[.34,.29,-.1+o],[.46,.27,.14+o],[.27,.24,.24+o]);}
+  return C4G=sdDone(b);
 }
-function makeC4(dyn){
-  const T=c4tex(),g=new THREE.Group();
-  const poly=new THREE.MeshStandardMaterial({map:T.poly,roughness:.55,metalness:.25});
-  const brick=new THREE.MeshStandardMaterial({map:T.brick,roughness:.85,metalness:0});
-  const panel=new THREE.MeshStandardMaterial({map:T.panel,roughness:.5,metalness:.2});
-  const base=new THREE.Mesh(new THREE.BoxGeometry(1.5,.22,1.0),poly);base.position.y=.11;base.castShadow=true;g.add(base);
-  // 2 blocos de explosivo (lado esquerdo) e caixa eletrônica (lado direito)
-  for(const z of [-.27,.27]){const b=new THREE.Mesh(new THREE.BoxGeometry(.78,.3,.4),brick);b.position.set(-.33,.37,z);b.castShadow=true;g.add(b);}
-  const box=new THREE.Mesh(new THREE.BoxGeometry(.62,.2,.9),poly);box.position.set(.46,.32,0);box.castShadow=true;g.add(box);
-  // fitas pretas prendendo os tijolos + etiqueta laranja
-  const tapeM=new THREE.MeshStandardMaterial({color:0x101112,roughness:.7});
-  for(const x_ of [-.55,-.12]){const t=new THREE.Mesh(new THREE.BoxGeometry(.07,.33,1.0),tapeM);t.position.set(x_,.37,0);g.add(t);}
-  const lab=new THREE.Mesh(new THREE.BoxGeometry(.22,.01,.3),new THREE.MeshStandardMaterial({color:0xd9831b,roughness:.6}));lab.position.set(-.33,.525,0);g.add(lab);
-  const pl=new THREE.Mesh(new THREE.PlaneGeometry(.58,.86),panel);pl.rotation.x=-Math.PI/2;pl.position.set(.46,.422,0);g.add(pl);
-  // display (textura dinâmica)
-  const dc=document.createElement('canvas');dc.width=128;dc.height=48;const dx=dc.getContext('2d');
-  const dtex=new THREE.CanvasTexture(dc);
-  const dmat=new THREE.MeshBasicMaterial({map:dtex});
-  const dp=new THREE.Mesh(new THREE.PlaneGeometry(.5,.19),dmat);dp.rotation.x=-Math.PI/2;dp.rotation.z=Math.PI/2;
-  // painel está girado: display ao longo do eixo z do bloco
-  dp.rotation.set(-Math.PI/2,0,Math.PI/2);dp.position.set(.46+.15,.424,0);
-  g.add(dp);
-  // LED
-  const led=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),new THREE.MeshStandardMaterial({color:0x300000,emissive:0x551008,emissiveIntensity:1}));
-  led.position.set(.2,.44,.38);g.add(led);
-  // cabos: painel -> blocos
-  const wc=[[0xd83a2a,.30],[0x2a7ad8,.0],[0xe8c21a,-.30]];
-  for(const [col,z] of wc){
-    const cu=new THREE.CatmullRomCurve3([new THREE.Vector3(.15,.40,z*.6),new THREE.Vector3(.02,.58,z*.8),new THREE.Vector3(-.2,.55,z*.9),new THREE.Vector3(-.4,.54,z>0?.27:-.27)]);
-    const m=new THREE.Mesh(new THREE.TubeGeometry(cu,12,.018,5,false),new THREE.MeshStandardMaterial({color:col,roughness:.6}));g.add(m);
-  }
-  // antena curta
-  const an=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.35,5),new THREE.MeshStandardMaterial({color:0x888888,metalness:.6}));an.position.set(.7,.55,-.3);an.rotation.z=-.15;g.add(an);
-  g.userData.led=led;g.userData.disp={ctx:dx,tex:dtex,last:'',w:128,h:48};
-  setC4Display(g,dyn||'--:--',false);
-  return g;
+function c4Keys(){
+  if(C4K)return C4K;
+  const c=document.createElement('canvas');c.width=96;c.height=128;const x=c.getContext('2d');x.fillStyle='#2b2d30';x.fillRect(0,0,96,128);x.textAlign='center';x.font='bold 17px sans-serif';
+  [...'123456789*0#'].forEach((k,i)=>{const kx=8+(i%3)*28,ky=7+Math.floor(i/3)*30;x.fillStyle='#8b8f92';x.fillRect(kx,ky,24,24);x.fillStyle='#d5d8d9';x.fillRect(kx+2,ky+1,20,20);x.fillStyle='#26282a';x.fillText(k,kx+12,ky+17);});
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return C4K=t;
 }
-const SEG7={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg','7':'abc','8':'abcdefg','9':'abcdfg','-':'g'};
-function setC4Display(g,txt,on){
-  const d=g.userData.disp;if(!d||d.last===txt+on)return;d.last=txt+on;
-  const x=d.ctx;x.fillStyle='#0a0303';x.fillRect(0,0,d.w,d.h);
-  // display de 7 segmentos vermelho com segmentos apagados visíveis (visual clássico da C4)
-  const seg=(k,ox,oy,w,h,t,col)=>{x.fillStyle=col;const hz=(a,b)=>x.fillRect(ox+t,oy+a,w-2*t,t);const vt=(a,b2)=>x.fillRect(ox+a,oy+b2,t,h/2-t*1.5);
-    if(k==='a')hz(0);if(k==='g')hz(h/2-t/2);if(k==='d')hz(h-t);
-    if(k==='f')vt(0,t*.75);if(k==='b')vt(w-t,t*.75);if(k==='e')vt(0,h/2+t*.25);if(k==='c')vt(w-t,h/2+t*.25);};
-  const chars=txt.replace(':','').split(''),W=22,H=36,T=5,gap=5,tot=4*W+4*gap+14;let ox=(d.w-tot)/2;const oy=(d.h-H)/2;
-  chars.slice(0,4).forEach((ch,i)=>{
-    for(const k of 'abcdefg')seg(k,ox,oy,W,H,T,'#2a0a07');
-    x.shadowColor='#ff2a10';x.shadowBlur=on?9:0;
-    for(const k of (SEG7[ch]||''))seg(k,ox,oy,W,H,T,on?'#ff3a24':'#7a2218');
-    x.shadowBlur=0;ox+=W+gap;
-    if(i===1){x.fillStyle=on?'#ff3a24':'#7a2218';x.fillRect(ox+1,oy+H*.3,4,4);x.fillRect(ox+1,oy+H*.62,4,4);ox+=14-gap+gap;}
-  });
+function makeC4(){
+  const g=new THREE.Group(),flat=(w,h,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.rotation.x=-Math.PI/2;o.position.set(x,y,z);g.add(o);return o;};
+  if(!SDGEAR)SDGEAR=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.72,metalness:.05});
+  const body=new THREE.Mesh(c4Geo(),SDGEAR);body.castShadow=true;g.add(body);
+  flat(.29,.37,new THREE.MeshStandardMaterial({map:c4Keys(),roughness:.6}),.07,.2765,.11);
+  const c=document.createElement('canvas');c.width=128;c.height=32;const tex=new THREE.CanvasTexture(c);
+  flat(.41,.085,new THREE.MeshBasicMaterial({map:tex}),.09,.2565,-.345);
+  const led=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),new THREE.MeshStandardMaterial({color:0x300000,emissive:0x551008,emissiveIntensity:1}));led.position.set(-.05,.25,-.13);g.add(led);
+  g.userData.led=led;g.userData.disp={ctx:c.getContext('2d'),tex,last:null};setC4Display(g,false);
+  g.scale.setScalar(.5);return g;
+}
+function setC4Display(g,on){ // visor LCD: apagado na mochila e no chão; aceso com o código escondido depois do plant
+  const d=g.userData.disp;if(d.last===on)return;d.last=on;const x=d.ctx;
+  x.fillStyle=on?'#a7b236':'#4b4a1a';x.fillRect(0,0,128,32);if(on){x.fillStyle='#1d2208';x.font='bold 24px monospace';x.textAlign='center';x.fillText('*******',64,27);}
   d.tex.needsUpdate=true;
 }
-const bombMesh=makeC4('--:--');bombMesh.scale.setScalar(1.15);
+const bombMesh=makeC4();
 (function(){bombMesh.userData.box=bombMesh.userData.led;bombMesh.visible=false;scene.add(bombMesh);})();
 /* bomba caída: facho vermelho, anel pulsando e ícone "BOMBA" que aparece através das paredes (para o T) */
 const bombBeacon=(function(){
@@ -7762,7 +7718,7 @@ function renderWorld(dt){
       if(!NOGL){if(!m.rag)m.rag=ragStart(p,m);ragStep(p,m.rag,G.paused?0:Math.min(dt,.05)*G.speed*(G.slowT>0?.35:1));ragPose(m);}
     }
     m.flash.intensity=p.muzzleT>0&&p.alive?2.6:0;if(m.flash.intensity>0&&_mzN<2){m.flash.getWorldPosition(_mzV);mzPool[_mzN].position.copy(_mzV);mzPool[_mzN].color.setHex(0xffd080);mzPool[_mzN].distance=16;mzPool[_mzN].intensity=2.6;_mzN++;}
-    if(!p.alive){const u_=m.flash.userData;if(u_.mz)u_.mz.visible=false;if(u_.glint)u_.glint.visible=false;if(u_.mag)u_.mag.visible=false;m.mzT=0;}
+    if(!p.alive){const u_=m.flash.userData;if(u_.mz)u_.mz.visible=false;if(u_.mag)u_.mag.visible=false;m.mzT=0;}
     if(!NOGL&&p.alive){const wk=WK.get(p.wpn);
      const wsk=(p.wsk===undefined?(p.wsk=[0,0,0,1,2,3][[...p.name].reduce((a,c)=>a+c.charCodeAt(0),0)%6]):p.wsk),wkk=wk+'|'+wsk;
      if(m.wk!==wkk){m.wk=wkk;while(m.wgrp.children.length)m.wgrp.remove(m.wgrp.children[0]);const w=buildWeapon(wk,wk==='knife'||WCLS[wk]==='pistol'&&wsk>1?0:wsk);m.wgrp.add(w);{const LY=m.g.layers.mask;w.traverse(o=>o.layers.mask=LY);}const ps=wPose(wk);if(ps){m.wgrp.position.set(...ps.o);m.handR.position.set(...ps.R);m.handL.position.set(...ps.L);}else{m.wgrp.position.set(.3,1.5,.55);m.handR.position.set(.34,1.5,.84);m.handL.position.set(-.04,1.46,.94);}m.wz=m.wgrp.position.z;m.flash.position.set(m.wgrp.position.x,m.wgrp.position.y,m.wz+w.userData.len);}
@@ -7817,12 +7773,8 @@ function renderWorld(dt){
      m.wl=(m.wl||0)+(lowT-(m.wl||0))*Math.min(1,dt*7);
      m.Wp.rotation.x=m.wl-(p.muzzleT>0?.05:0)+Math.sin(ph*2)*.025*mk+rk*.18;m.Wp.rotation.y=Math.sin(ph)*.03*mk;m.Wp.rotation.z=rk*.4;
      const rec=p.muzzleT>0?.12:0;m.wgrp.position.z=(m.wz!=null?m.wz:.55)-rec;
-     { // v208c: de longe (câmera tática) a arma cresce para continuar legível; sniper mirando mostra o brilho da luneta
-       const dC=camera.position.distanceTo(m.g.position),f=1+clamp((dC-18)/45,0,1)*.75;m.wgrp.scale.setScalar(f);
-       const gl=m.flash.userData.glint,sn=WCLS[wk]==='awp';
-       if(gl){const on=sn&&(aim||p.holding);gl.visible=on;if(on){const F={awp:[.62,.25],scout:[.5,.21]}[wk]||[.57,.26],k2=WSC*f;
-         gl.position.set(m.wgrp.position.x,m.wgrp.position.y+F[1]*k2,m.wgrp.position.z+F[0]*k2);const sz=clamp(dC/22,.35,2.2)*(.75+.25*Math.sin(now*5+off));gl.scale.set(sz,sz,1);
-         gl.material.opacity=aim?.95:.55+.3*Math.sin(now*2.3+off);}}
+     { // v208c: de longe (câmera tática) a arma cresce só um pouco para continuar legível
+       const dC=camera.position.distanceTo(m.g.position),f=1+clamp((dC-18)/45,0,1)*.15;m.wgrp.scale.setScalar(f);
        const ud=m.flash.userData,wc=WCLS[wk]||(wk==='knife'?'knife':'rifle'),wl=(m.wgrp.children[0]&&m.wgrp.children[0].userData.len)||.8,see=G.demo||seenByMe(p);
        /* v208e: o clarão acende só no quadro do disparo (um flash curto por tiro, não fogo contínuo na rajada) */
        const nw=(p.shotN||0)!==(m.shotN||0)&&wk!=='knife';m.shotN=p.shotN||0;if(nw)m.mzT=.04;else m.mzT=Math.max(0,(m.mzT||0)-(dt||.016));
@@ -7899,7 +7851,7 @@ function renderWorld(dt){
         if(kind==='nade'){if(u.kk!==d.key)setProjKind(m,d.key);m.scale.setScalar(.56);}
         else{u.kk=null;u.cap.visible=u.lev.visible=u.rag.visible=false;m.scale.setScalar(1);}}
       {const wm=m.userData.wm||(m.userData.wm={});for(const kk in wm)wm[kk].visible=false;
-        if(w){let a=wm[d.key];if(!a){a=buildWeapon(d.key);const sc=(w.slot===1?1.6:1.5);a.scale.setScalar(sc*(WSC*1.3));a.rotation.y=Math.PI/2;a.position.y=.18;m.add(a);wm[d.key]=a;}a.visible=true;}}
+        if(w){let a=wm[d.key];if(!a){a=buildWeapon(d.key);a.scale.multiplyScalar(1.25);a.rotation.y=Math.PI/2;a.position.y=.18;m.add(a);wm[d.key]=a;}a.visible=true;}}
       const col=d.type==='nade'?DROP_COL[d.key]:d.type==='kit'?0x3a8fe0:0x2b2f36;
       m.material.color.setHex(col);m.material.emissive.setHex(d.type==='nade'?col:d.type==='kit'?0x1d5a99:0x7a5a14);
       m.position.set(d.x,hAt(d.x,d.z)+.3+.06*Math.sin(G.now*3+d.id),d.z);m.rotation.y=d.ang;});
@@ -7953,7 +7905,7 @@ function renderWorld(dt){
     bombMesh.visible=true;bombMesh.position.set(b.x,hAt(b.x,b.z),b.z);
     const ph=b.state==='planted'?(Math.sin(G.now*(4+(BOMB_T-b.t)*.35)*3)>0?1:0):(Math.sin(G.now*6)>0?1:0);
     envQ.push({c:0xff3a24,d:22,x:b.x,y:bombMesh.position.y+2,z:b.z,i:ph*(b.state==='planted'?1.6:.35)});bombMesh.userData.box.material.emissive.setHex(ph?0xff3a24:0x330a06);
-    {const s=Math.max(0,Math.ceil(b.t));setC4Display(bombMesh,b.state==='planted'?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'--:--',b.state==='planted');}
+    setC4Display(bombMesh,b.state==='planted');
   }else bombMesh.visible=false;
   envLights(_mzN);
   // facho da bomba caída (visível para o time T / demonstração)
