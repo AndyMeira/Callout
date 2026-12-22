@@ -493,6 +493,7 @@ MIRAGE.MC={
   catRe:/Short|Janela/,catWord:'Short',
   burst:{A:{smoke:['Escadas'],flash:['Tripla','Tetris'],he:['Tripla','Tetris','Site A'],molly:['Tripla','Palácio']},B:{smoke:['Cozinha'],flash:['Site B','Banco'],he:['Van','Site B'],molly:['Fundo B','Canto B']}},
   adapt:['Tripla','Palácio','Escada Palácio','Van','Canto B','Site B','Site A'],
+  rotMore:{A:[['Tetris','Rampa'],['Rampa CT','Site A']],B:[['Fundo B','Apartamentos'],['Mercado','Cozinha']]},
   rotSpots:{A:[['Site A','Tripla'],['Palácio','Escada Palácio'],['Escadas','Selva']],B:[['Site B','Banco'],['Van','Cozinha'],['Arcos','Short']]},
   rotMid:'Short',
   cmdMid:['Meio','Topo do Meio','Conector','Janela'],
@@ -1331,7 +1332,7 @@ const MC=IS_MIR?MIRAGE.MC:{
   catRe:/Short|Topo do Meio|Meio Leste/,catWord:'Catwalk',
   burst:{A:{smoke:['Rampa CT'],flash:['Esquina Long','Escada Short'],he:['Pit','Escada Short','Site A'],molly:['Pit','Goose']},B:{smoke:['Portas B'],flash:['Site B','Saída Túneis'],he:['Fundo B','Site B'],molly:['Fundo B','Canto B']}},
   adapt:['Pit','Goose','Escada Short','Fundo B','Canto B','Site B','Site A'],
-  rotSpots:{A:[['Site A','Esquina Long'],['Goose','Pit'],['Escada Short','Short']],B:[['Site B','Saída Túneis'],['Fundo B','Saída Túneis'],['Portas B','Janela']]},
+  rotMore:{A:[['Rampa CT','Goose'],['Pit','Long']],B:[['Canto B','Saída Túneis'],['Janela','Portas B']]},rotSpots:{A:[['Site A','Esquina Long'],['Goose','Pit'],['Escada Short','Short']],B:[['Site B','Saída Túneis'],['Fundo B','Saída Túneis'],['Portas B','Janela']]},
   rotMid:'Portas do Meio',
   cmdMid:['Topo do Meio','Portas do Meio','Meio'],
   choke:[['Esquina Long','Esquina Long'],['Escada Short','Escada Short'],['Saída Túneis','Saída dos Túneis'],['Portas do Meio','Portas do Meio'],['Portas B','Portas B'],['Rampa CT','Rampa CT'],['Meio CT','Meio CT']],
@@ -3890,6 +3891,7 @@ class Team{
   give(p,steps,o){
     o=o||{};
     if(o.delay===0&&!G.R.live){p.steps=steps;p.si=0;p.st=null;p.path=null;p.manual=!!o.manual;return;}
+    if(p.pending&&p.pending.manual&&!o.manual)return; // v222: iniciativa do bot não apaga uma ordem sua que ainda vai começar
     p.pending={at:G.R.clock+(o.delay!==undefined?o.delay:rnd(.3,.95)),steps,manual:!!o.manual,insert:!!o.insert,ack:o.ack,flag:o.flag};
   }
   setStrategy(key){
@@ -3950,13 +3952,21 @@ class Team{
   rotateTo(site,count,o){
     o=o||{};
     const c=SITE_CENTER[site];
+    /* v222: ordem do jogador move o time todo num toque só (antes saíam 2 por toque e o resto ficava parado); cada um vai para a sua posição */
+    if(o.manual){
+      const free=MC.rotSpots[site].concat(MC.rotMore[site]),al=this.alive().sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z));
+      al.forEach((p,i)=>{const far=Math.hypot(p.x-c.x,p.z-c.z)>24;
+        free.sort((a,b)=>Math.hypot(PLACES[a[0]].x-p.x,PLACES[a[0]].z-p.z)-Math.hypot(PLACES[b[0]].x-p.x,PLACES[b[0]].z-p.z));const sp=free.shift();
+        this.give(p,this.trimBehind(p,[...(far?[go(MC.stage[site],'run')]:[]),hold(sp[0],sp[1])]),{manual:true,delay:rnd(.1,.35)+i*.05,ack:o.ack&&i===0?'rotacionando '+site:''});});
+      return al.length;
+    }
     const cand=this.alive().filter(p=>Math.hypot(p.x-c.x,p.z-c.z)>24).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z)).slice(0,count);
     const spots=MC.rotSpots[site];
     const stage=MC.stage[site];
-    if(G.R&&!G.R.planted&&!G.R.ctRot&&cand.length&&!o.manual)G.R.ctRot={site,t:G.R.clock};
+    if(G.R&&!G.R.planted&&!G.R.ctRot&&cand.length)G.R.ctRot={site,t:G.R.clock};
     cand.forEach((p,i)=>{const sp=spots[i%spots.length];
       const pre=((i===0)&&site==='B'&&p.nades.smoke>0&&PLACES[MC.rotMid]&&Math.hypot(p.x-PLACES[MC.rotMid].x,p.z-PLACES[MC.rotMid].z)<46)?[util('smoke',MC.rotMid)]:((i===0)&&p.nades.flash>0&&Math.random()<.5?[util('flash',stage)]:[]);
-      this.give(p,[...pre,go(stage,'run'),hold(sp[0],sp[1])],{manual:!!o.manual,ack:o.ack?'rotacionando '+site:''});});
+      this.give(p,[...pre,go(stage,'run'),hold(sp[0],sp[1])],{});});
     return cand.length;
   }
   retake(o){
@@ -4242,8 +4252,8 @@ class Team{
       case 'hold':comm(this,'IGL','Segura a posição!','you');
         for(const p of this.alive())this.give(p,[hold(null,null)],{manual:true,ack:'segurando'});this.mode='';break;
       case 'save':comm(this,'IGL','Salva! Salva!','you');this.save({manual:true,ack});break;
-      case 'rotA':comm(this,'IGL','Rotaciona pro A!','you');this.rotateTo('A',2,{manual:true,ack});break;
-      case 'rotB':comm(this,'IGL','Rotaciona pro B!','you');this.rotateTo('B',2,{manual:true,ack});break;
+      case 'rotA':comm(this,'IGL','Rotaciona todo mundo pro A!','you');this.rotateTo('A',5,{manual:true,ack});break;
+      case 'rotB':comm(this,'IGL','Rotaciona todo mundo pro B!','you');this.rotateTo('B',5,{manual:true,ack});break;
       case 'mid':{comm(this,'IGL','Dois no meio, pega informação!','you');
         const c=PLACES[MC.cmdMid[0]];
         this.alive().sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z)).slice(0,2).forEach(p=>
