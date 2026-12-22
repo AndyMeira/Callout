@@ -1359,15 +1359,17 @@ function laneT(seed){let t=LANE_T.get(seed);if(t)return t;
   for(let br=0;br*B<N;br++)for(let bc=0;bc*B<N;bc++){const v=laneN(bc*B,br*B,seed);
     for(let r=br*B;r<Math.min(N,(br+1)*B);r++)for(let c=bc*B;c<Math.min(N,(bc+1)*B);c++)t[r*N+c]=v;}
   LANE_T.set(seed,t);return t;}
+/* v222: fila do A* em vetor fixo e compartilhado (mesma ordem de saída; as buscas nunca se aninham) */
 class Heap{
-  constructor(){this.k=[];this.v=[];}
-  get size(){return this.k.length;}
-  push(key,val){const k=this.k,v=this.v;let i=k.length;k.push(key);v.push(val);
-    while(i>0){const p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];v[i]=v[p];i=p;}k[i]=key;v[i]=val;}
-  pop(){const k=this.k,v=this.v;const rv=v[0];const lk=k.pop(),lv=v.pop();const n=k.length;
+  constructor(){this.n=0;}
+  get size(){return this.n;}
+  push(key,val){let i=this.n++;if(i>=HPK.length){const a=new Float64Array(i*2),b=new Int32Array(i*2);a.set(HPK);b.set(HPV);HPK=a;HPV=b;}
+    const k=HPK,v=HPV;while(i>0){const p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];v[i]=v[p];i=p;}k[i]=key;v[i]=val;}
+  pop(){const k=HPK,v=HPV,rv=v[0],n=--this.n,lk=k[n],lv=v[n];
     if(n>0){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&k[c+1]<k[c])c++;if(k[c]>=lk)break;k[i]=k[c];v[i]=v[c];i=c;}k[i]=lk;v[i]=lv;}
     return rv;}
 }
+let HPK=new Float64Array(1<<16),HPV=new Int32Array(1<<16);
 function nearestOpen(c,r){
   if(!solidCell(c,r))return [c,r];
   for(let rad=1;rad<8*GS;rad++)for(let dr=-rad;dr<=rad;dr++)for(let dc=-rad;dc<=rad;dc++){
@@ -1402,7 +1404,27 @@ function expoGrid(side){
     }}
   EXPO[side]=g;return g;
 }
-function fireCost(c,r){const x=c2x(c),z=r2z(r);let k=0;for(const f of FIREZ){if(Math.hypot(f.x-x,f.z-z)<f.r+1.2)k+=12;}return k;}
+/* v222: contas do A* que se repetiam a cada vizinho viram tabela (mesmos valores): distância, custo fixo do terreno e fogo */
+const HYP=new Float64Array(N*N);for(let r=0;r<N;r++)for(let c=0;c<N;c++)HYP[r*N+c]=Math.hypot(c,r);
+const hyp=(c,r)=>HYP[(r<0?-r:r)*N+(c<0?-c:c)];
+let PCOST=[null,null];
+function baseCost(L){if(PCOST[L])return PCOST[L];const W=ML?ML.NW[L]:nearWall,C=ML?ML.CL[L]:CLEAR,t=new Float64Array(N*N);
+  for(let i=0;i<N*N;i++)t[i]=1+(!ML&&CLIMB[i]?-.5:W[i]*.55)+Math.max(0,2*GS+1-C[i])/GS*.25;return PCOST[L]=t;}
+const FIREG=new Uint8Array(N*N);let FIREB=[];
+function fireGrid(){for(const i of FIREB)FIREG[i]=0;FIREB=[];if(!FIREZ.length)return null;
+  for(const f of FIREZ){const q=f.r+1.2,k=Math.ceil(q/CELL)+1,c0=x2c(f.x),r0=z2r(f.z);
+    for(let r=Math.max(0,r0-k);r<=Math.min(N-1,r0+k);r++)for(let c=Math.max(0,c0-k);c<=Math.min(N-1,c0+k);c++)if(Math.hypot(f.x-c2x(c),f.z-r2z(r))<q){FIREG[r*N+c]+=12;FIREB.push(r*N+c);}}
+  return FIREG;}
+/* v222: destino inalcançável (topo de caixa, parapeito) fazia varrer o mapa inteiro até 9 vezes na mesma ordem (travada de até 0,1 s).
+   Guarda as varreduras que falharam: quem sai de dentro de uma área já varrida também não chega lá */
+let UNR={};
+let gridSig=null;
+function pathReset(){ // no começo do round: só esquece se a grade mudou (o mapa 3D pode terminar de carregar depois do início)
+  let h=0;for(const a of ML?[...ML.S,...ML.H]:[solid,HT,HTU,USOL])if(a)for(let i=0;i<a.length;i++)h=(h*31+a[i]*1000)|0;
+  if(h!==gridSig){gridSig=h;UNR={};PCOST=[null,null];}}
+function unrFind(key,si,ei,eL){const NN=N*N;for(const m of UNR[key]||[])if(m[si]&&!(ML?(eL>=0?m[eL*NN+ei]:m[ei]||m[NN+ei]):m[ei]))return m;return null;}
+function unrAdd(key,closed){const l=UNR[key]=UNR[key]||[];if(l.length<8)l.push(closed);}
+function unrNear(m,ec,er){const NN=N*N;let b=1e9;for(let i=0;i<m.length;i++)if(m[i]){const k=i%NN,d=hyp(k%N-ec,((k/N)|0)-er);if(d<b)b=d;}return b;}
 /* borda da laje CT/Varanda: sai de uma célula da laje para uma fora dela */
 function slabEdge(a,b){const SG=REAL.ctSlabGrid,CB=REAL.ctCeilGrid;
   /* só é borda de verdade se o destino não está sob a laje nem dentro do
@@ -1410,7 +1432,8 @@ function slabEdge(a,b){const SG=REAL.ctSlabGrid,CB=REAL.ctCeilGrid;
   return !!SG&&SG[a]>0&&!(SG[b]>0)&&!(CB&&CB[b]>0&&CB[b]-HT[b]>2);}
 const ASTAR_MAX=1e9;let HW=1.3; // v200b: heurística levemente inflada: ~25% menos nós, rotas praticamente iguais
 function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
-  const LT_=seed?laneT(seed):null;
+  const uk=(win?1:0)+(upper?2:0)+(HOPM?4:0),um=unrFind(uk,sr*N+sc,er*N+ec,-1);if(um&&!best)return null;
+  const LT_=seed?laneT(seed):null,BC=baseCost(0),FG=fireGrid(),dMin=um?unrNear(um,ec,er):-1;
   G_.fill(1e9);CLOSED.fill(0);PAR.fill(-1);
   const h=new Heap(),si=sr*N+sc,ei=er*N+ec,H=upper&&HTU?HTU:HT;
   G_[si]=0;h.push(0,si);let bI=si,bD=1e9;
@@ -1418,7 +1441,7 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
     const cur=h.pop();if(CLOSED[cur])continue;CLOSED[cur]=1;
     if(cur===ei)break;
     const cc=cur%N,cr=(cur/N)|0;
-    if(best){const dd=Math.hypot(cc-ec,cr-er);if(dd<bD){bD=dd;bI=cur;}}
+    if(best){const dd=hyp(cc-ec,cr-er);if(dd<bD){bD=dd;bI=cur;if(dd===dMin)break;}}
     for(const d of DIRS){
       const nc=cc+d[0],nr=cr+d[1];
       const hopC=HOPM&&solid[nr*N+nc]===2&&nc>0&&nr>0&&nc<N-1&&nr<N-1;
@@ -1438,15 +1461,15 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
       }
       if(strict&&!hopC){const cl=CLEAR[nr*N+nc];
         if(cl<2&&nr*N+nc!==ei)continue; // célula colada na parede: o corpo (raio .7) não cabe
-        if(cl<GS+1&&Math.hypot(nc-ec,nr-er)>2*GS+1&&Math.hypot(nc-sc,nr-sr)>2*GS+1)continue; // folga menor só perto do início/fim
+        if(cl<GS+1&&hyp(nc-ec,nr-er)>2*GS+1&&hyp(nc-sc,nr-sr)>2*GS+1)continue; // folga menor só perto do início/fim
       }
       if(d[0]&&d[1]&&((solidCell(cc+d[0],cr)&&!(HOPM&&solid[cr*N+cc+d[0]]===2))||(solidCell(cc,cr+d[1])&&!(HOPM&&solid[(cr+d[1])*N+cc]===2))))continue;
       const ni=nr*N+nc;if(CLOSED[ni])continue;
-      const g=G_[cur]+d[2]*(1+(CLIMB[ni]?-.5:nearWall[ni]*.55)+Math.max(0,2*GS+1-CLEAR[ni])/GS*.25+(LT_?LT_[nr*N+nc]*.9:0)+(PF_EX?PF_EX[nr*N+nc]*EXPO_W:0)+(FIREZ.length?fireCost(nc,nr):0))+(hopC?(solid[cur]===2?.5:8):0)+(edgeJ?6:0);
-      if(g<G_[ni]){G_[ni]=g;PAR[ni]=cur;h.push(g+Math.hypot(nc-ec,nr-er)*HW,ni);}
+      const g=G_[cur]+d[2]*(BC[ni]+(LT_?LT_[ni]*.9:0)+(PF_EX?PF_EX[ni]*EXPO_W:0)+(FG?FG[ni]:0))+(hopC?(solid[cur]===2?.5:8):0)+(edgeJ?6:0);
+      if(g<G_[ni]){G_[ni]=g;PAR[ni]=cur;h.push(g+hyp(nc-ec,nr-er)*HW,ni);}
     }
   }
-  let ei2=ei;if(PAR[ei]===-1&&si!==ei){if(!best||bI===si)return null;ei2=bI;}
+  let ei2=ei;if(PAR[ei]===-1&&si!==ei){if(!best&&!strict)unrAdd(uk,CLOSED.slice());if(!best||bI===si)return null;ei2=bI;}
   const out=[];let i=ei2;while(i!==-1){out.push(i);i=PAR[i];}
   out.reverse();return out;
 }
@@ -1486,19 +1509,20 @@ function walkable(ax,az,bx,bz,upper){
    andar se a célula atual também é de dois andares; senão entra no andar mais
    perto do pé (não atravessa piso). Escada de mão liga pé e topo. */
 let G2=null,CL2=null,PA2=null,ST2=null,GEN2=0,LADAT=null;
-function astarML(sc,sr,sL,ec,er,seed,strict,win,eL,best){
-  const LT_=seed?laneT(seed):null;
+function astarML(sc,sr,sL,ec,er,seed,win,eL,best){
+  const uk=win?1:0,um=unrFind(uk,sL*N*N+sr*N+sc,er*N+ec,eL);if(um&&!best)return null;
+  const LT_=seed?laneT(seed):null,BC=[baseCost(0),baseCost(1)],FG=fireGrid(),dMin=um?unrNear(um,ec,er):-1;
   const NN=N*N;if(!G2){G2=new Float32Array(2*NN);CL2=new Uint8Array(2*NN);PA2=new Int32Array(2*NN);ST2=new Uint32Array(2*NN);
     LADAT=new Map();for(const l of ML.lad){for(const kk of [l.bk,l.tk]){if(!LADAT.has(kk))LADAT.set(kk,[]);LADAT.get(kk).push(l);}}}
   GEN2++;const touch=i=>{if(ST2[i]!==GEN2){ST2[i]=GEN2;G2[i]=1e9;CL2[i]=0;PA2[i]=-1;}};let exp=0;
-  const S=ML.S,H=ML.H,C=ML.CL,W=ML.NW,hp=new Heap(),si=sL*NN+sr*N+sc,ei=er*N+ec;
+  const S=ML.S,H=ML.H,hp=new Heap(),si=sL*NN+sr*N+sc,ei=er*N+ec;
   const two=kk=>!S[0][kk]&&!S[1][kk]&&Math.abs(H[0][kk]-H[1][kk])>=.5;
   touch(si);G2[si]=0;hp.push(0,si);let end=-1,bI=si,bD=1e9;
-  const relax=(cur,nn,cost)=>{touch(nn);if(CL2[nn])return;const g=G2[cur]+cost;if(g<G2[nn]){G2[nn]=g;PA2[nn]=cur;const k=nn%NN;hp.push(g+Math.hypot(k%N-ec,((k/N)|0)-er)*HW,nn);}};
+  const relax=(cur,nn,cost)=>{touch(nn);if(CL2[nn])return;const g=G2[cur]+cost;if(g<G2[nn]){G2[nn]=g;PA2[nn]=cur;const k=nn%NN;hp.push(g+hyp(k%N-ec,((k/N)|0)-er)*HW,nn);}};
   while(hp.size){
     const cur=hp.pop();if(CL2[cur])continue;CL2[cur]=1;if(++exp>ASTAR_MAX)return null;
     const L=cur>=NN?1:0,k=cur-L*NN;if(k===ei&&(eL===undefined||eL<0||L===eL)){end=cur;break;}
-    if(best){const dd=Math.hypot(k%N-ec,((k/N)|0)-er);if(dd<bD){bD=dd;bI=cur;}}
+    if(best){const dd=hyp(k%N-ec,((k/N)|0)-er);if(dd<bD){bD=dd;bI=cur;if(dd===dMin)break;}}
     const cc=k%N,cr=(k/N)|0,hc=H[L][k],tw=two(k);
     for(const d of DIRS){
       const nc=cc+d[0],nr=cr+d[1];if(nc<0||nr<0||nc>=N||nr>=N)continue;const nk=nr*N+nc;
@@ -1510,14 +1534,14 @@ function astarML(sc,sr,sL,ec,er,seed,strict,win,eL,best){
          a volta no mapa — agora só custa um pouco mais (penalidade abaixo) */
       // v193: corpo de 0,5 m cabe em vão de 1 célula livre (CLEAR 1); a folga vira só custo
 
-      relax(cur,nL*NN+nk,d[2]*(1+W[nL][nk]*.55+Math.max(0,2*GS+1-C[nL][nk])/GS*.25+(LT_?LT_[nr*N+nc]*.9:0)+(PF_EX?PF_EX[nr*N+nc]*EXPO_W:0)+(FIREZ.length?fireCost(nc,nr):0)));
+      relax(cur,nL*NN+nk,d[2]*(BC[nL][nk]+(LT_?LT_[nk]*.9:0)+(PF_EX?PF_EX[nk]*EXPO_W:0)+(FG?FG[nk]:0)));
     }
     const LL=LADAT.get(k);if(LL)for(const l of LL){
       if(k===l.bk&&Math.abs(hc-l.bh)<1.2){const tL=Math.abs(H[1][l.tk]-l.th)<Math.abs(H[0][l.tk]-l.th)?1:0;if(!S[tL][l.tk])relax(cur,tL*NN+l.tk,6);}
       if(k===l.tk&&Math.abs(hc-l.th)<1.2){const bL=Math.abs(H[1][l.bk]-l.bh)<Math.abs(H[0][l.bk]-l.bh)?1:0;if(!S[bL][l.bk])relax(cur,bL*NN+l.bk,4);}
     }
   }
-  if(end<0){if(!best||bI===si)return null;end=bI;}
+  if(end<0){if(!best){const m=new Uint8Array(2*NN);for(let i=0;i<2*NN;i++)m[i]=ST2[i]===GEN2?CL2[i]:0;unrAdd(uk,m);}if(!best||bI===si)return null;end=bI;}
   const out=[];let i=end;while(i!==-1){out.push(i);i=PA2[i];}
   return out.reverse();
 }
@@ -1534,11 +1558,9 @@ function findPathML(sx,sz,tx,tz,seed,win){
   const L0=CURL,NN=N*N,s=nearestOpen(x2c(sx),z2r(sz)),e=nearestOpenAny(x2c(tx),z2r(tz));
   const ek=e[1]*N+e[0];let eL=-1;
   if(!ML.S[0][ek]&&!ML.S[1][ek]&&Math.abs(ML.H[0][ek]-ML.H[1][ek])>=.5)for(const h of MIR_LH)if(Math.hypot(tx-h.x,tz-h.z)<h.r){eL=h.L;break;}
-  let nodes=astarML(s[0],s[1],L0,e[0],e[1],seed,true,win,eL);
-  /* v192: volta enorme por causa de passagem apertada → usa a rota livre se for bem mais curta */
-  if(nodes&&nodes.length>1.5*Math.hypot(e[0]-s[0],e[1]-s[1])+6){const lo=astarML(s[0],s[1],L0,e[0],e[1],seed,false,win,eL);if(lo&&lo.length<nodes.length*.7)nodes=lo;}
-  nodes=nodes||astarML(s[0],s[1],L0,e[0],e[1],seed,false,win,eL)||(eL>=0?astarML(s[0],s[1],L0,e[0],e[1],seed,false,win,-1):null);
-  let far_=false;if(!nodes){nodes=astarML(s[0],s[1],L0,e[0],e[1],seed,false,win,-1,true);far_=!!nodes;}
+  // v222: a busca "estrita" e a "livre" eram a mesma conta desde a v193; a rota longa era calculada duas vezes à toa
+  let nodes=astarML(s[0],s[1],L0,e[0],e[1],seed,win,eL)||(eL>=0?astarML(s[0],s[1],L0,e[0],e[1],seed,win,-1):null);
+  let far_=false;if(!nodes){nodes=astarML(s[0],s[1],L0,e[0],e[1],seed,win,-1,true);far_=!!nodes;}
   if(!nodes)return [{x:tx,z:tz,L:L0}];
   const pts=nodes.map(n=>{const L=n>=NN?1:0,k=n-L*NN;return {x:c2x(k%N),z:r2z((k/N)|0),L,k};});
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];
@@ -5844,7 +5866,7 @@ function beginBuy(){
       if(G.human)sayAll('Troca de lados.','warn');
     }
   }
-  const R=G.R=newRound();
+  pathReset();const R=G.R=newRound();
   R.pistol=(G.roundNo===1||G.roundNo===half+1);
   R.decider=otI>=0;
   spawnPlayers();
@@ -6272,9 +6294,14 @@ scene.add(sun);scene.add(sun.target);
 setQuality(QUAL,false);
 // clarão dinâmico (flash/HE/molotov): uma luz fixa, para não recompilar shaders
 const mzPool=[0,1].map(()=>{const l=new THREE.PointLight(0xffd080,0,16);scene.add(l);return l;}),_mzV=new THREE.Vector3();
+/* v222: o número de luzes da cena nunca muda. Criar/esconder uma luz obriga a placa a recompilar todos os materiais do mapa
+   (cada molotov novo e a C4 caindo davam um tranco no meio do round). Fogo e C4 usam esta luz fixa e as de tiro que sobrarem */
+const envL=new THREE.PointLight(0xff8a2a,0,16);scene.add(envL);let envQ=[];
+function envLights(used){const free=[envL,...mzPool.slice(used)];envL.intensity=0;
+  envQ.slice(0,free.length).forEach((q,i)=>{const l=free[i];l.color.setHex(q.c);l.distance=q.d;l.position.set(q.x,q.y,q.z);l.intensity=q.i;});envQ=[];}
 const fxL=new THREE.PointLight(0xffffff,0,70);fxL.position.set(0,4,0);scene.add(fxL);const fxLs={t:9,dur:.3,peak:0};
 // qualidade baixa: sem luzes pontuais (clarões de tiro, explosões, bomba) — são o custo por pixel mais alto no celular
-function lightsQ(){const on=QUAL!=='low';for(const l of mzPool)l.visible=on;fxL.visible=on;try{if(bombMesh&&bombMesh.userData.light)bombMesh.userData.light.visible=on;}catch(e){}}
+function lightsQ(){const on=QUAL!=='low';for(const l of mzPool)l.visible=on;fxL.visible=on;envL.visible=on;}
 lightsQ();
 function fxLight(col,peak,dur,x,z){if(QUAL==='low')return;fxL.color.setHex(col);fxL.position.set(x,4,z);fxLs.t=0;fxLs.dur=dur;fxLs.peak=peak;}
 // poeira suspensa na luz do sol
@@ -6552,8 +6579,8 @@ sun.shadow.camera.layers.enable(SIL_L.CT);sun.shadow.camera.layers.enable(SIL_L.
 /* v213: quem está dentro da smoke aparece só como silhueta escura (desenhada por cima da fumaça, sem detalhe nem cor de time) */
 const SMK_L=5,SMK_M=new THREE.MeshBasicMaterial({color:0x23262b,transparent:true,opacity:.62,depthWrite:false});
 function renderScene(){
-  /* luzes valem para todas as camadas (senão o boneco sai preto): revisa de tempos em tempos (fogo/C4 criam luzes) */
-  if(((renderScene.k=(renderScene.k||0)+1)%30)===1)scene.traverse(o=>{if(o.isLight)o.layers.enableAll();});
+  /* luzes valem para todas as camadas (senão o boneco sai preto); as luzes são fixas, basta uma vez */
+  if(!renderScene.k){renderScene.k=1;scene.traverse(o=>{if(o.isLight)o.layers.enableAll();});}
   const ac=renderer.autoClear,su=renderer.shadowMap.autoUpdate;
   camera.layers.set(0);renderer.render(scene,camera);
   renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;const bg=scene.background;scene.background=null;
@@ -7152,7 +7179,7 @@ const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=1
   // bordas esfumadas: apaga o contorno para não aparecer o círculo
   x.globalCompositeOperation='destination-in';const m=x.createRadialGradient(64,64,10,64,64,63);m.addColorStop(0,'rgba(0,0,0,1)');m.addColorStop(.72,'rgba(0,0,0,.85)');m.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=m;x.fillRect(0,0,128,128);
   const t=new THREE.CanvasTexture(c);return t;})();
-const SMK_N=40;
+const SMK_N=40;let smkLim=SMK_N;
 function getSmoke(i){
   if(!smokeMeshes[i]){
     const grp=new THREE.Group();grp.userData.p=[];
@@ -7263,7 +7290,7 @@ function setC4Display(g,txt,on){
   d.tex.needsUpdate=true;
 }
 const bombMesh=makeC4('--:--');bombMesh.scale.setScalar(1.15);
-(function(){const l=new THREE.PointLight(0xff3a24,0,22);l.position.y=2;l.visible=QUAL!=='low';bombMesh.add(l);bombMesh.userData.light=l;bombMesh.userData.box=bombMesh.userData.led;bombMesh.visible=false;scene.add(bombMesh);})();
+(function(){bombMesh.userData.box=bombMesh.userData.led;bombMesh.visible=false;scene.add(bombMesh);})();
 /* bomba caída: facho vermelho, anel pulsando e ícone "BOMBA" que aparece através das paredes (para o T) */
 const bombBeacon=(function(){
   const g=new THREE.Group();g.visible=false;scene.add(g);
@@ -7342,7 +7369,7 @@ function spawnPop(x,z,color,size,dur){
 }
 /* v184: compila de antemão os materiais dos efeitos (senão a 1ª granada
    compila shader no meio do round e o jogo dá um tranco) */
-let fxWarmed=false;
+let fxWarmed=false,fxKeep=null; // fxKeep segura os materiais para o shader compilado não ser apagado
 function fxWarm(){if(fxWarmed||NOGL)return;fxWarmed=true;const tmp=[];
   const add=o=>{o.position.set(0,-50,0);scene.add(o);tmp.push(o);};
   add(new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false})));
@@ -7352,7 +7379,8 @@ function fxWarm(){if(fxWarmed||NOGL)return;fxWarmed=true;const tmp=[];
   add(new THREE.Mesh(shockGeo,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})));
   add(new THREE.Mesh(sparkGeo,new THREE.MeshBasicMaterial({transparent:true})));
   try{renderer.compile(scene,camera);}catch(e){}
-  for(const o of tmp){scene.remove(o);o.material.dispose();}}
+  for(const t of [smokeTex,glowTex,flameTex,scorchTex])try{renderer.initTexture(t);}catch(e){}
+  for(const o of tmp)scene.remove(o);fxKeep=tmp;} // v222: sem dispose — descartar apagava o shader recém-compilado
 function stepFx2(dt){
   for(let i=scorches.length-1;i>=0;i--){const o=scorches[i];o.t+=dt;o.m.material.opacity=Math.min(.6,o.t*3)*clamp(1-(o.t-30)/12,0,1);if(o.t>42){scene.remove(o.m);o.m.material.dispose();scorches.splice(i,1);}}
   for(let i=shocks.length-1;i>=0;i--){const o=shocks[i];o.t+=dt;const k=o.t/.45;o.m.scale.setScalar(.5+o.r*Math.sqrt(Math.min(1,k)));o.m.material.opacity=.7*Math.max(0,1-k);if(k>=1){scene.remove(o.m);o.m.material.dispose();shocks.splice(i,1);}}
@@ -7543,7 +7571,7 @@ function getFire(i){if(!fireMeshes[i]){const g=new THREE.Group();
   const base=new THREE.Mesh(new THREE.CircleGeometry(1,28),new THREE.MeshBasicMaterial({map:glowTex,color:0xff7a1a,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));base.rotation.x=-Math.PI/2;base.position.y=.12;g.add(base);
   const fls=[];for(let k=0;k<FL_N;k++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:flameTex,color:new THREE.Color().setHSL(.07+Math.random()*.05,1,.62),transparent:true,depthWrite:false}));
     const a=Math.random()*6.283,r=Math.sqrt(Math.random())*.92;sp.userData={ox:Math.cos(a)*r,oz:Math.sin(a)*r,ph:Math.random()*6.28,sp:9+Math.random()*9,h:.7+Math.random()*.7*(1-r*.5)};sp.renderOrder=5;g.add(sp);fls.push(sp);}
-  g.userData={base,fls,smk:0,sc:false};const l=new THREE.PointLight(0xff8a2a,1.4,16);l.position.y=1.6;g.add(l);g.userData.l=l;scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
+  g.userData={base,fls,smk:0,sc:false};scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
 
 function renderWorld(dt){
   ensureMeshes();fxWarm();
@@ -7581,7 +7609,7 @@ function renderWorld(dt){
         _hv.set(.8+.15*e,1.5-.6*e,.35-.5*e);ikArm(m.uaR,m.faR,m.elR,_sR,_hv,1,.56,.56,.165,.135);
         _hv.set(-.85,1.45-.5*e,.1-.3*e);ikArm(m.uaL,m.faL,m.elL,_sL,_hv,-1,.56,.56,.165,.135);}
     }
-    m.flash.intensity=p.muzzleT>0&&p.alive?2.6:0;if(m.flash.intensity>0&&_mzN<2){m.flash.getWorldPosition(_mzV);mzPool[_mzN].position.copy(_mzV);mzPool[_mzN].intensity=2.6;_mzN++;}
+    m.flash.intensity=p.muzzleT>0&&p.alive?2.6:0;if(m.flash.intensity>0&&_mzN<2){m.flash.getWorldPosition(_mzV);mzPool[_mzN].position.copy(_mzV);mzPool[_mzN].color.setHex(0xffd080);mzPool[_mzN].distance=16;mzPool[_mzN].intensity=2.6;_mzN++;}
     if(!p.alive){const u_=m.flash.userData;if(u_.mz)u_.mz.visible=false;if(u_.glint)u_.glint.visible=false;if(u_.mag)u_.mag.visible=false;m.mzT=0;}
     if(!NOGL&&p.alive){const wk=WK.get(p.wpn);
      const wsk=(p.wsk===undefined?(p.wsk=[0,0,0,1,2,3][[...p.name].reduce((a,c)=>a+c.charCodeAt(0),0)%6]):p.wsk),wkk=wk+'|'+wsk;
@@ -7732,18 +7760,20 @@ function renderWorld(dt){
     R.projs.forEach((q,i)=>{const m=getProj(i);m.visible=true;m.scale.setScalar(.62);if(m.userData.kk!==q.kind)setProjKind(m,q.kind);const pp=nadePos(q);m.position.set(pp.x,q.path?pp.y:hAt(pp.x,pp.z)+1.4+Math.sin(Math.min(1,q.t/q.T)*Math.PI)*Math.min(7,Math.hypot(q.x1-q.x0,q.z1-q.z0)*.22),pp.z);{const u=m.userData;if(u.q!==q){u.q=q;u.px=pp.x;u.py=pp.y;u.pz=pp.z;u.rx=Math.random()*6;u.rz=Math.random()*6;}const ds=Math.hypot(pp.x-u.px,pp.z-u.pz),dy=Math.abs(pp.y-u.py);u.rx+=ds*.42+dy*.25;u.rz+=ds*.18;u.px=pp.x;u.py=pp.y;u.pz=pp.z;m.rotation.x=u.rx;m.rotation.z=u.rz;}});
     for(let i=R.projs.length;i<projMeshes.length;i++)projMeshes[i].visible=false;
   }
-  // fumaças
+  // fumaças — v222: com muitas ao mesmo tempo, cada uma usa menos camadas (maiores), o que pesa na placa é o empilhamento
+  smkLim+=((QUAL==='low'?24:R.smokes.length>=5?22:R.smokes.length>=3?28:SMK_N)-smkLim)*Math.min(1,dt*2);
+  const smkB=1+.22*(1-smkLim/SMK_N);
   R.smokes.forEach((s,i)=>{const m=getSmoke(i);m.visible=true;m.position.set(s.x,s.y!=null?s.y:hAt(s.x,s.z),s.z);
     const fade=s.t>s.life-3?Math.max(0,(s.life-s.t)/3):1,now=performance.now()/1000;
     const wk=[];for(const t_ of G.teams)for(const q of t_.players)if(q.alive&&(q.defusing||q.planting)&&Math.hypot(q.x-s.x,q.z-s.z)<s.r+4)wk.push(q);
     const gk=Math.min(1,s.r/s.maxR),ge=1-Math.pow(1-gk,2.2); // expande como nuvem: rápido no começo, assenta depois
-    m.userData.p.forEach(sp=>{const d=sp.userData,w=now*d.sp+d.ph,sw=now*.09*(1.2-d.rad*.5)+d.ph; // gira devagar, mais rápido no centro
+    m.userData.p.forEach((sp,k)=>{const on=smkLim-k;sp.visible=on>0;if(on<=0)return;const d=sp.userData,w=now*d.sp+d.ph,sw=now*.09*(1.2-d.rad*.5)+d.ph; // gira devagar, mais rápido no centro
       const cs=Math.cos(sw),sn=Math.sin(sw),bx=d.ox*cs-d.oz*sn,bz=d.ox*sn+d.oz*cs;
       sp.position.set((bx*ge+Math.sin(w)*.04)*s.r,(.22+d.oy*ge+Math.sin(w*.8)*.035+now*.0*d.oy)*s.r*1.1,(bz*ge+Math.cos(w)*.04)*s.r);
-      const q=d.sz*s.r*(.9+.5*ge);sp.scale.set(q,q,1);sp.material.rotation=w*.3;
+      const q=d.sz*s.r*(.9+.5*ge)*smkB;sp.scale.set(q,q,1);sp.material.rotation=w*.3;
       // no fim da vida, a borda some primeiro (dissipação)
       const dis=Math.max(0,Math.min(1,fade*1.5-d.rad*.55));
-      sp.material.opacity=(.62+.26*(1-d.rad))*dis*Math.min(1,s.t*3);
+      sp.material.opacity=(.62+.26*(1-d.rad))*dis*Math.min(1,s.t*3)*Math.min(1,on);
       if(wk.length){const wx=m.position.x+sp.position.x,wz=m.position.z+sp.position.z;for(const q of wk){const dd=Math.hypot(q.x-wx,q.z-wz);if(dd<3.4)sp.material.opacity*=.2+.8*(dd/3.4);}} // quem planta/defusa não some na fumaça
       const sh=d.sh+(d.oy>.3?.06:0);sp.material.color.setRGB(.48+.34*sh,.5+.33*sh,.54+.3*sh);});
     {const tm=m.userData.tm;if(tm){const left=Math.max(0,s.life-s.t),fr=Math.min(1,left/s.life);
@@ -7753,7 +7783,7 @@ function renderWorld(dt){
   R.fires.forEach((f,i)=>{const g=getFire(i),u=g.userData,k=Math.min(1,f.t/.5)*(f.t>f.life-1.2?Math.max(0,(f.life-f.t)/1.2):1);g.visible=true;g.position.set(f.x,f.y!=null?f.y-NADE_R:hAt(f.x,f.z),f.z);
     if(f.t<.3&&!u.sc){u.sc=true;spawnScorch(f.x,f.z,f.r*1.05);}if(f.t>f.life-.1)u.sc=false;
     u.base.scale.set(f.r*1.15*k,f.r*1.15*k,1);u.base.material.opacity=(.45+.12*Math.sin(G.now*14+i))*k;
-    u.l.intensity=k*(1.1+.4*Math.sin(G.now*19+i*3));
+    envQ.push({c:0xff8a2a,d:16,x:g.position.x,y:g.position.y+1.6,z:g.position.z,i:k*(1.1+.4*Math.sin(G.now*19+i*3))});
     for(const sp of u.fls){const d=sp.userData,w=G.now*d.sp+d.ph,fk=.75+.25*Math.sin(w)+.12*Math.sin(w*2.7),h=d.h*fk*k*2.8;
       sp.position.set(d.ox*f.r*k,h*.45,d.oz*f.r*k);sp.scale.set(h*.5,h,1);sp.material.opacity=.9*k;}
     u.smk-=dt;if(u.smk<=0&&k>.5){u.smk=.35;spawnPuff(f.x+rnd(-f.r,f.r)*.6,1.6,f.z+rnd(-f.r,f.r)*.6,0x2e2925,.8,3.2,2.2,rnd(1.6,2.6),.32,rnd(-.3,.3),rnd(-.3,.3));}});
@@ -7775,9 +7805,10 @@ function renderWorld(dt){
   if(b.state==='planted'||b.state==='dropped'){
     bombMesh.visible=true;bombMesh.position.set(b.x,hAt(b.x,b.z),b.z);
     const ph=b.state==='planted'?(Math.sin(G.now*(4+(BOMB_T-b.t)*.35)*3)>0?1:0):(Math.sin(G.now*6)>0?1:0);
-    bombMesh.userData.light.intensity=ph*(b.state==='planted'?1.6:.35);bombMesh.userData.box.material.emissive.setHex(ph?0xff3a24:0x330a06);
+    envQ.push({c:0xff3a24,d:22,x:b.x,y:bombMesh.position.y+2,z:b.z,i:ph*(b.state==='planted'?1.6:.35)});bombMesh.userData.box.material.emissive.setHex(ph?0xff3a24:0x330a06);
     {const s=Math.max(0,Math.ceil(b.t));setC4Display(bombMesh,b.state==='planted'?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'--:--',b.state==='planted');}
-  }else if(b.state==='exploded'){bombMesh.visible=false;}else bombMesh.visible=false;
+  }else bombMesh.visible=false;
+  envLights(_mzN);
   // facho da bomba caída (visível para o time T / demonstração)
   {const dr=b.state==='dropped'&&(G.demo||(G.human&&G.human.side==='T'));
    bombBeacon.visible=!!dr;
@@ -7813,7 +7844,7 @@ function renderWorld(dt){
   for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.life-=dt;s.m.position.x+=s.vx*dt;s.m.position.z+=s.vz*dt;s.m.position.y+=s.vy*dt;s.vy-=22*dt;if(s.blood){if(s.m.position.y<=.2){if(Math.random()<(.12))bloodDecal(s.m.position.x,s.m.position.z,.1+Math.random()*.16,.5);s.life=0;}}else if(s.m.position.y<.15){s.m.position.y=.15;s.vy*=-.2;s.vx*=.6;s.vz*=.6;}
     s.m.material.opacity=clamp(s.life*3,0,1);if(s.life<=0){scene.remove(s.m);s.m.material.dispose();sparks.splice(i,1);}}
   for(let i=bloodDecals.length-1;i>=0;i--){const o=bloodDecals[i];o.t+=dt;if(o.gr&&o.m.scale.x<o.gr)o.m.scale.setScalar(Math.min(o.gr,o.m.scale.x+dt*.4));const t0_=(!o.gr)?4:16;o.m.material.opacity=o.op*clamp(1-(o.t-t0_)/4,0,1);if(o.t>t0_+4){scene.remove(o.m);o.m.material.dispose();bloodDecals.splice(i,1);}}
-  for(let i=pops.length-1;i>=0;i--){const q=pops[i];q.t+=dt;const k=q.t/q.dur;q.m.scale.setScalar(2+k*q.size*2);q.m.material.opacity=Math.max(0,.95*(1-k)*(1-k));if(k>=1){scene.remove(q.m);q.m.material.dispose();q.m.geometry.dispose();pops.splice(i,1);}}
+  for(let i=pops.length-1;i>=0;i--){const q=pops[i];q.t+=dt;const k=q.t/q.dur;q.m.scale.setScalar(2+k*q.size*2);q.m.material.opacity=Math.max(0,.95*(1-k)*(1-k));if(k>=1){scene.remove(q.m);q.m.material.dispose();pops.splice(i,1);}}
   for(let i=puffs.length-1;i>=0;i--){const q=puffs[i];q.t+=dt;const k=q.t/q.dur;q.m.position.x+=q.vx*dt;q.m.position.y+=q.vy*dt;q.m.position.z+=q.vz*dt;q.m.scale.setScalar(2*(q.s0+(q.s1-q.s0)*Math.sqrt(Math.min(1,k))));q.m.material.opacity=q.op*(1-k)*(1-k);if(k>=1){scene.remove(q.m);q.m.material.dispose();puffs.splice(i,1);}}
   for(let i=shells.length-1;i>=0;i--){const s=shells[i];s.t+=dt;
     if(!s.rest){s.vy-=24*dt;const p_=s.m.position;p_.x+=s.vx*dt;p_.y+=s.vy*dt;p_.z+=s.vz*dt;s.m.rotation.x+=s.sp*dt;s.m.rotation.z+=s.sp*.6*dt;const gy=hAt(p_.x,p_.z)+.06;
