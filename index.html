@@ -2474,6 +2474,7 @@ class Player{
       if(dd<(sup?34:24)){m.tradeT=sup?2.6:1.8;if(!m.target&&!m.alert)m.alert={x:by.x,z:by.z,t:1.8};}}
       this.team.refrag(this,by);}
     this.alive=false;this.hp=0;this.d++;
+    this.killBy=by&&by!==this?{x:by.x,z:by.z,head:!!head,awp:w===WEAPONS.awp}:null;this.diedMv=this.moving?this.speed(this.curMode()):0; // para a queda do corpo
 if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=null;this.planting=false;this.defusing=false;
     if(this.hasBomb){this.hasBomb=false;R.bomb.state='dropped';R.bomb.x=this.x;R.bomb.z=this.z;
       comm(this.team,'','Bomba caída em '+nearestPlace(this.x,this.z)+'!','warn');}
@@ -7155,7 +7156,6 @@ function makeMesh(p){
     const th=new THREE.Group();th.position.set(-.09,.0,.03);th.rotation.set(.3,0,.5);h.add(th);tp(th,.024,.02,.09,0,-.04,0,glove,1,1,false);
     h.userData={fs,idx,th};return h;};
   const handR=mkHand(.34,1.5,.84),handL=mkHand(-.04,1.46,.94);
-  const corpse=box(g,1.7,.35,.9,0,.2,0,mat(0x20232a,.9),false);corpse.visible=false;corpse.rotation.y=Math.random()*3;
   const wgrp=new THREE.Group();wgrp.position.set(.3,1.5,.55);Wc.add(wgrp);
   const bomb=makeC4('--:--');bomb.scale.setScalar(.42);bomb.rotation.x=-Math.PI/2;bomb.position.set(0,1.5,-.72);Cc.add(bomb);
   const flash=new THREE.Object3D();flash.position.set(.3,1.5,1.6);Wc.add(flash);
@@ -7181,7 +7181,77 @@ function makeMesh(p){
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(18*3),3));lg.setDrawRange(0,0);
   const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.6,depthTest:false}));line.renderOrder=2;line.frustumCulled=false;scene.add(line);
   const dest=new THREE.Mesh(new THREE.RingGeometry(.7,1.1,16),new THREE.MeshBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.7,depthTest:false}));dest.rotation.x=-Math.PI/2;dest.position.y=.1;dest.renderOrder=2;dest.visible=false;scene.add(dest);
-  return {g,inner,corpse,bodyMat,bomb,flash,uaR,faR,uaL,faL,elR,elL,legL,legR,kneeL:legL.userData.knee,kneeR:legR.userData.knee,anL:legL.userData.an,anR:legR.userData.an,toL:legL.userData.to,toR:legR.userData.to,C,shL,shR,lowr,up,U,Hd,Wp,packG,head,wgrp,hv:hv,wk:null,t:Math.random()*6,handR,handL,ring,tring,tag,line,dest,nm:tag.children[0],hp:tag.children[1].firstChild,prog:tag.children[2],progI:tag.children[2].firstChild,sx:tag.children[3],side:p.team.side};
+  return {g,inner,bodyMat,bomb,flash,uaR,faR,uaL,faL,elR,elL,legL,legR,kneeL:legL.userData.knee,kneeR:legR.userData.knee,anL:legL.userData.an,anR:legR.userData.an,toL:legL.userData.to,toR:legR.userData.to,C,shL,shR,lowr,up,U,Hd,Wp,packG,head,wgrp,hv:hv,wk:null,t:Math.random()*6,handR,handL,ring,tring,tag,line,dest,nm:tag.children[0],hp:tag.children[1].firstChild,prog:tag.children[2],progI:tag.children[2].firstChild,sx:tag.children[3],side:p.team.side};
+}
+/* v225: corpo com física (ragdoll). 13 pontos ligados por hastes (Verlet): gravidade, empurrão da bala, embalo de quem corria,
+   colisão com chão, degrau e parede, joelho que só dobra para a frente. Substitui a queda fixa que deixava o corpo no ar e as
+   mãos paradas onde estava a arma. É só visual: não muda nada da partida */
+const RAG={UP:{upper:true}, // coordenadas do boneco em pé (unidades do modelo) e raio de contato de cada ponto
+  P:{hd:[0,2.36,0,.3],sL:[-.44,2,.02,.3],sR:[.44,2,.02,.3],hL:[-.19,1.2,0,.27],hR:[.19,1.2,0,.27],eL:[-.5,1.5,.1,.12],eR:[.5,1.5,.1,.12],
+    aL:[-.5,1,.2,.1],aR:[.5,1,.2,.1],kL:[-.19,.54,0,.16],kR:[.19,.54,0,.16],fL:[-.19,.02,0,.13],fR:[.19,.02,0,.13]},
+  S:[['sL','sR'],['hL','hR'],['sL','hL'],['sR','hR'],['sL','hR'],['sR','hL'],['hd','sL'],['hd','sR'],['hL','kL'],['kL','fL'],['hR','kR'],['kR','fR']],
+  ARM:[['sL','eL',.56],['eL','aL',.56],['sR','eR',.56],['eR','aR',.56]],
+  MIN:[['kL','kR',.24],['fL','fR',.24],['hd','hL',1],['hd','hR',1],['aL','hd',.36],['aR','hd',.36],['aL','hR',.34],['aR','hL',.34],['hL','fL',.5],['hR','fR',.5],['kL','sL',.6],['kR','sR',.6]],K:1.22};
+RAG.S=RAG.S.map(([a,b])=>[a,b,Math.hypot(...[0,1,2].map(i=>RAG.P[a][i]-RAG.P[b][i]))]).concat(RAG.ARM);
+const _rv=[0,1,2,3,4,5].map(()=>new THREE.Vector3()),_rm=new THREE.Matrix4(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),Y_DN=new THREE.Vector3(0,-1,0);
+function ragStart(p,m){
+  m.g.updateMatrixWorld(true);const q={},at=(k,o,x,y,z)=>{const v=x===undefined?o.getWorldPosition(new THREE.Vector3()):o.localToWorld(new THREE.Vector3(x,y,z));q[k]={p:v,o:v.clone(),r:RAG.P[k][3]*RAG.K};};
+  const Cc=m.uaR.parent;
+  at('hd',m.Hd,0,.16,0);at('sL',Cc,-.44,1.8,.02);at('sR',Cc,.44,1.8,.02);at('hL',m.legL);at('hR',m.legR);at('eL',m.elL);at('eR',m.elR);at('aL',m.handL);at('aR',m.handR);
+  at('kL',m.kneeL);at('kR',m.kneeR);at('fL',m.anL);at('fR',m.anR);
+  // embalo de quem corria + empurrão da bala (na cabeça se foi headshot) + joelhos cedendo
+  const by=p.killBy,H=1/90;let ix=0,iz=0;if(by){const d=Math.hypot(p.x-by.x,p.z-by.z)||1;ix=(p.x-by.x)/d;iz=(p.z-by.z)/d;}
+  const run=p.diedMv||0,hs=!!(by&&by.head),pw=by&&by.awp?7.5:4.2;
+  for(const k in q){const top=k==='hd'?(hs?1.9:.9):k==='sL'||k==='sR'?1:k[0]==='h'?.45:k[0]==='k'||k[0]==='f'?0:.5;
+    const vx=ix*pw*top+Math.sin(p.moveAng)*run*.55+rnd(-.5,.5),vz=iz*pw*top+Math.cos(p.moveAng)*run*.55+rnd(-.5,.5),vy=k[0]==='k'?-1:0;
+    q[k].o.x-=vx*H;q[k].o.z-=vz*H;q[k].o.y-=vy*H;}
+  const tw=rnd(-1.6,1.6);q.sL.o.z-=tw*H;q.sR.o.z+=tw*H;
+  return {q,t:0,acc:0,still:0};
+}
+function ragGround(p,x,z,y){ // chão embaixo do ponto: quem cai da laje passa para o andar de baixo
+  if(!ML&&REAL.ctSlabGrid){const u=hAtPlayer(RAG.UP,x,z);return y>u-1.1?u:hAtPlayer(null,x,z);}
+  return hAtPlayer(p,x,z);
+}
+function ragStep(p,g,dt){
+  if(g.still>.6||g.t>7||!dt)return;
+  const H=1/90,Q=g.q,K=RAG.K;g.acc+=dt;let mv=0;
+  while(g.acc>=H){
+    g.acc-=H;g.t+=H;mv=0;
+    for(const k in Q){const b=Q[k],P=b.p,O=b.o,vx=(P.x-O.x)*.994,vy=(P.y-O.y)*.998,vz=(P.z-O.z)*.994;O.copy(P);P.x+=vx;P.y+=vy-25*H*H;P.z+=vz;mv=Math.max(mv,Math.abs(vx)+Math.abs(vy)+Math.abs(vz));}
+    for(let it=0;it<9;it++){
+      for(const [a,b,L] of RAG.S){const A=Q[a].p,B=Q[b].p,d=_rv[0].subVectors(B,A),l=d.length()||1e-4;d.multiplyScalar((l-L*K)/l*.5);A.add(d);B.sub(d);}
+      for(const [a,b,L] of RAG.MIN){const A=Q[a].p,B=Q[b].p,d=_rv[0].subVectors(B,A),l=d.length()||1e-4;if(l<L*K){d.multiplyScalar((l-L*K)/l*.5);A.add(d);B.sub(d);}}
+      // joelho só dobra para a frente do corpo
+      const f=_rv[1].subVectors(Q.sR.p,Q.sL.p).cross(_rv[2].copy(Q.sL.p).add(Q.sR.p).sub(Q.hL.p).sub(Q.hR.p)).normalize();
+      for(const s of ['L','R']){const k=Q['k'+s].p,h=Q['h'+s].p,ft=Q['f'+s].p,c=(k.x-(h.x+ft.x)/2)*f.x+(k.y-(h.y+ft.y)/2)*f.y+(k.z-(h.z+ft.z)/2)*f.z;if(c<.03){const w=(.03-c)*.4;k.addScaledVector(f,w);h.addScaledVector(f,-w*.5);ft.addScaledVector(f,-w*.5);}}
+      for(const k in Q){const b=Q[k],P=b.p,O=b.o;
+        let gh=ragGround(p,P.x,P.z,P.y);
+        if(solidAt(P.x,P.z)||gh-(P.y-b.r)>1.2){ // parede ou degrau alto: fica do lado de cá
+          const go=ragGround(p,O.x,O.z,P.y);
+          if(!solidAt(O.x,O.z)&&go-(P.y-b.r)<=1.2){P.x=O.x;P.z=O.z;gh=go;}else if(solidAt(P.x,P.z))gh=hAtPlayer(p,p.diedX===undefined?p.x:p.diedX,p.diedZ===undefined?p.z:p.diedZ);}
+        if(P.y<gh+b.r){P.y=gh+b.r;const vy=P.y-O.y;if(vy<0)O.y=P.y+vy*.12;else O.y=P.y;O.x+=(P.x-O.x)*.16;O.z+=(P.z-O.z)*.16;} // chão: quica pouco e raspa
+      }
+    }
+  }
+  g.still=mv<.0035&&g.t>.8?g.still+dt:0;
+}
+function ragPose(m){
+  const Q=m.rag.q,K=RAG.K,X=_rv[0].subVectors(Q.sR.p,Q.sL.p).normalize(),hc=_rv[1].addVectors(Q.hL.p,Q.hR.p).multiplyScalar(.5),
+    Y=_rv[2].addVectors(Q.sL.p,Q.sR.p).multiplyScalar(.5).sub(hc);Y.addScaledVector(X,-Y.dot(X)).normalize();const Z=_rv[3].crossVectors(X,Y);
+  _rm.makeBasis(X,Y,Z);m.g.quaternion.setFromRotationMatrix(_rm);m.g.position.copy(hc);
+  m.inner.position.set(0,-1.2*K,0);m.inner.rotation.set(0,0,0);
+  for(const o of [m.up,m.C,m.lowr,m.Wp])o.rotation.set(0,0,0);
+  const inv=_rq.copy(m.g.quaternion).invert(),L=(k,v)=>v.copy(Q[k].p).sub(hc).applyQuaternion(inv).multiplyScalar(1/K).setY(v.y+1.2); // mundo -> modelo
+  for(const s of ['L','R']){
+    const h=L('h'+s,_rv[0]),k=L('k'+s,_rv[2]),f=L('f'+s,_rv[3]);
+    const leg=m['leg'+s];leg.quaternion.setFromUnitVectors(Y_DN,_rv[4].subVectors(k,h).normalize());
+    m['knee'+s].quaternion.setFromUnitVectors(Y_DN,_rv[4].subVectors(f,k).normalize().applyQuaternion(_rq2.copy(leg.quaternion).invert()));
+    m['an'+s].rotation.x=.55;m['to'+s].rotation.x=0;
+    const S=L('s'+s,_rv[0]),E=L('e'+s,_rv[2]),A=L('a'+s,_rv[3]);S.y-=.2;E.y-=.2;A.y-=.2; // tronco: origem 0,2 acima
+    placeSeg(m['ua'+s],S,E,.165);placeSeg(m['fa'+s],E,A,.135);m['el'+s].position.copy(E);m['sh'+s].position.y=1.9;
+    m['hand'+s].position.copy(A);m['hand'+s].quaternion.setFromUnitVectors(_rv[4].set(0,0,1),_rv[5].subVectors(A,E).normalize());
+  }
+  const n=L('hd',_rv[0]);n.y-=2.2;m.Hd.quaternion.setFromUnitVectors(Y_UP,n.normalize());
 }
 function syncMeshes(){
   // recria quando times mudam (nova partida / troca de lado)
@@ -7614,24 +7684,17 @@ function renderWorld(dt){
       const far=Math.hypot(camera.position.x-p.x,camera.position.y,camera.position.z-p.z)>(QUAL==='low'?32:64);
       if(m.far!==far){m.far=far;for(const o of m.det)o.visible=!far;}
     }
-    const gy=hAtPlayer(p,p.x,p.z)+(p.jy||0);m.g.position.set(p.x,gy,p.z);m.g.rotation.y=p.face;
+    const gy=hAtPlayer(p,p.x,p.z)+(p.jy||0);m.g.position.set(p.x,gy,p.z);m.g.rotation.set(0,p.face,0);
     {const Rr=G.R,ins=!!(Rr&&p.alive&&Rr.smokes&&Rr.smokes.some(s=>s.r>1.2&&Math.hypot(s.x-p.x,s.z-p.z)<s.r*.85&&(s.y==null||Math.abs(s.y-gy)<4)));
       if(m.inSm!==ins){m.inSm=ins;const LY=ins?SMK_L:(p.team.side==='CT'?SIL_L.CT:SIL_L.T);m.g.traverse(o=>o.layers.set(LY));}}
     m.bomb.visible=p.hasBomb&&p.alive;m.packG.visible=p.hasBomb&&p.alive;
     if(p.alive&&p.moving&&!p.walking&&!G.paused){m.stepT=(m.stepT||0)-dt;if(m.stepT<=0){m.stepT=.34+Math.random()*.06;if(G.demo||seen)SFX.step(p.x,p.z,true);}}
-    // vivo: boneco animado; morto: cai para trás (em vez da caixa) e fica no chão
-    m.corpse.visible=false;m.inner.visible=true;
+    // vivo: boneco animado; morto: o corpo solta e cai com gravidade (ragdoll)
     if(p.alive){
-      m.dT=0;m.inner.rotation.x=0;m.inner.rotation.z=0;m.inner.position.y=0;m.wgrp.visible=true;m.bodyMat.color.setHex(p.flashT>0?0xffffff:(p.team.side==='CT'?0x7487a2:0x9a8762)); // v176: farda sóbria
+      m.rag=null;m.inner.rotation.x=0;m.inner.rotation.z=0;m.inner.position.y=0;m.wgrp.visible=true;m.bodyMat.color.setHex(p.flashT>0?0xffffff:(p.team.side==='CT'?0x7487a2:0x9a8762)); // v176: farda sóbria
     }else{
-      m.dT=(m.dT||0)+dt;const k=Math.min(1,m.dT/.5),e=1-Math.pow(1-k,3)+(k>.7?Math.sin((k-.7)*Math.PI/.3*2)*.02*(1-k):0);
-      m.inner.rotation.x=-Math.PI/2*e;m.inner.rotation.z=(m.hv?(m.hv[1]-.5)*.7:0)*e;m.inner.position.y=.85*e;m.wgrp.visible=false;
-      m.bodyMat.color.setHex(0x3a3f47);
-      if(!NOGL){m.up.rotation.set(-.25*e,0,0);m.C.rotation.set(-.15*e,.2*e,0);m.lowr.rotation.y=0;m.legL.rotation.set(-.35*e,0,-.12*e);m.legR.rotation.set(.25*e,0,.16*e);m.kneeL.rotation.x=.3*e;m.kneeR.rotation.x=.1*e;m.Hd.rotation.set(-.2*e,.3*e,.15*e);
-        m.anL.rotation.x=.3*e;m.anR.rotation.x=-.2*e;m.toL.rotation.x=0;m.toR.rotation.x=0;m.shL.position.y=1.9;m.shR.position.y=1.9;
-        _sR.set(.44,1.8,.02);_sL.set(-.44,1.8,.02);
-        _hv.set(.8+.15*e,1.5-.6*e,.35-.5*e);ikArm(m.uaR,m.faR,m.elR,_sR,_hv,1,.56,.56,.165,.135);
-        _hv.set(-.85,1.45-.5*e,.1-.3*e);ikArm(m.uaL,m.faL,m.elL,_sL,_hv,-1,.56,.56,.165,.135);}
+      m.wgrp.visible=false;m.bodyMat.color.setHex(0x3a3f47);
+      if(!NOGL){if(!m.rag)m.rag=ragStart(p,m);ragStep(p,m.rag,G.paused?0:Math.min(dt,.05)*G.speed*(G.slowT>0?.35:1));ragPose(m);}
     }
     m.flash.intensity=p.muzzleT>0&&p.alive?2.6:0;if(m.flash.intensity>0&&_mzN<2){m.flash.getWorldPosition(_mzV);mzPool[_mzN].position.copy(_mzV);mzPool[_mzN].color.setHex(0xffd080);mzPool[_mzN].distance=16;mzPool[_mzN].intensity=2.6;_mzN++;}
     if(!p.alive){const u_=m.flash.userData;if(u_.mz)u_.mz.visible=false;if(u_.glint)u_.glint.visible=false;if(u_.mag)u_.mag.visible=false;m.mzT=0;}
