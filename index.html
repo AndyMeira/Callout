@@ -5034,6 +5034,8 @@ function makePlan(p,mode,o){
 function teamPlan(t,key,need,lock){
   const R=G.R,P=t.players,sty=BUY_STYLE[key]||{},side=t.side,rifle=side==='T'?'ak':'m4',plan=[],lk=p=>lock&&lock[p.slot]||{};
   let mode=(t.isHuman&&G.hMode)||t.buyMode;if(R.pistol&&mode!=='eco')mode='pistol';if(mode==='half'&&sty.fast&&!(t.isHuman&&G.hMode))mode='force';
+  // v233: três ou mais já têm fuzil: o time joga o round e quem tem dinheiro arma os outros
+  if(mode==='half'&&!(t.isHuman&&G.hMode)&&P.filter(p=>p.primary&&WEAPONS[p.primary].price>2000).length>=3)mode='force';
   const mk=(p,x)=>Object.assign(makePlan(p,mode,{sty,need:need[p.slot],fix:lk(p),...x}),{give:[]});
   for(const p of P)plan[p.slot]=mk(p);
   if(mode==='pistol'||mode==='eco')return plan;
@@ -5045,40 +5047,44 @@ function teamPlan(t,key,need,lock){
     const h=P.find(q=>q!==aw&&q.primary==='awp'&&free(q)&&!plan[q.slot].pri);
     if(h){const old=aw.primary;plan[aw.slot]=mk(aw,{got:'awp',lose:1});plan[h.slot]=mk(h,old?{got:old}:{lose:1});plan[h.slot].gone=1;give(h,aw,'awp',true);if(old){plan[aw.slot].gone=1;give(aw,h,old,true);}}
   }
-  const poor=()=>P.filter(p=>free(p)&&!plan[p.slot].got&&(!p.primary||plan[p.slot].gone)&&pr(plan[p.slot].pri)<pr(rifle)).sort((a,b)=>pr(plan[a.slot].pri)-pr(plan[b.slot].pri)||a.money-b.money);
+  const poor=()=>P.filter(p=>free(p)&&!plan[p.slot].got&&(!p.primary||plan[p.slot].gone||(!plan[p.slot].pri&&pr(p.primary)<=2000))&&pr(plan[p.slot].pri)<pr(rifle)).sort((a,b)=>pr(plan[a.slot].pri)-pr(plan[b.slot].pri)||a.money-b.money);
   if(poor().length&&free(aw)&&aw.primary&&aw.primary!=='awp'&&!plan[aw.slot].pri&&!plan[aw.slot].got)plan[aw.slot]=mk(aw,{handOk:1});
   const take=(a,b,k,hand)=>{plan[b.slot]=mk(b,{got:k});give(a,b,k,hand);};
   // comprou arma melhor: a antiga fica para quem está pior
   for(const a of P.filter(p=>p.primary&&!plan[p.slot].gone&&plan[p.slot].pri&&plan[p.slot].pri!==p.primary).sort((x,y)=>pr(y.primary)-pr(x.primary))){
     const b=poor().find(q=>q!==a&&!plan[q.slot].give.length&&pr(a.primary)>pr(plan[q.slot].pri));if(b){plan[a.slot].gone=1;take(a,b,a.primary,true);}}
   // rico compra para o curto, sem se quebrar no próximo round
-  const keep=R.decider||G.roundNo===G.cfg.half?200:mode==='force'?600:1500,rich=(c,b)=>P.filter(q=>q!==b&&free(q)&&!plan[q.slot].got&&left(q)>=c+keep).sort((x,y)=>left(y)-left(x))[0];
+  /* v233: a sobra é do time. Em full buy basta sobrar um troco para quem dá (quem ganha a arma também guarda o dinheiro dele); em meio-buy só dá quem ainda fica com o full do próximo round */
+  const lb=LOSS_BONUS[Math.min(t.lossStreak,4)],keep=R.decider||G.roundNo===G.cfg.half?200:mode==='full'?300:mode==='force'?500:Math.max(300,(side==='T'?4300:4900)-lb),rich=(c,b)=>P.filter(q=>q!==b&&free(q)&&!plan[q.slot].got&&left(q)>=c+keep).sort((x,y)=>left(y)-left(x))[0];
   for(let n=0;n<4;n++){const b=poor().find(q=>!plan[q.slot].give.length);if(!b)break;const a=rich(pr(rifle),b);if(!a)break;take(a,b,rifle,false);}
   if(!sty.fast&&mode==='full'&&free(aw)&&!P.some(q=>has(q)==='awp')&&!aw.primary&&!plan[aw.slot].got&&!plan[aw.slot].give.length&&aw.money>=1000){const a=rich(4750,aw);if(a)take(a,aw,'awp',false);}
   // granada que a jogada pede e o dono não consegue pagar
   for(const b of P){const n=need[b.slot]||{},q=plan[b.slot];
     for(const k of sty.o||['smoke','flash','molly','he'])while(!(k in lk(b))&&q[k]<Math.min(k==='flash'?2:1,n[k]||0)&&q.smoke+q.flash+q.molly+q.he<4){
       const a=rich(nadePrice(k,side),b);if(!a)break;q.gotN=q.gotN||{};q.gotN[k]=(q.gotN[k]||0)+1;q[k]++;plan[a.slot].give.push({to:b.slot,k,nade:1});}}
+  // full buy: quem ficou sem smoke ou flash recebe uma de quem tem sobra
+  if(mode==='full')for(const b of P){const q=plan[b.slot];for(const k of ['smoke','flash'])if(!(k in lk(b))&&!q[k]&&!b.nades[k]&&q.smoke+q.flash+q.molly+q.he<4){
+    const a=rich(nadePrice(k,side)+500,b);if(!a)continue;q.gotN=q.gotN||{};q.gotN[k]=1;q[k]=1;plan[a.slot].give.push({to:b.slot,k,nade:1});}}
   return plan;
 }
 /* granadas que os passos de cada jogador usam */
 function stepNeed(lists){return lists.map(L=>{const n={smoke:0,flash:0,he:0,molly:0};for(const s of L||[])if(s.t==='util'&&s.src!=='auto'&&n[s.kind]!==undefined)n[s.kind]++;return n;});}
 function applyTeamPlan(t,plan){
   const Q=[];
-  for(const p of t.players)for(const g of plan[p.slot].give||[]){Q.push({...g,from:p,to:t.players[g.to],t:.3+Q.length*.3,q:0});if(g.hand)p.primary=null;}
+  for(const p of t.players)for(const g of plan[p.slot].give||[]){Q.push({...g,from:p,to:t.players[g.to],t:.2+Math.min(Q.length*.25,1.2),q:0});if(g.hand)p.primary=null;}
   for(const p of t.players)applyPlan(p,plan[p.slot]);
   for(const g of Q){if(t.isHuman){const n=g.nade?UNAME[g.k]:WEAPONS[g.k].n;comm(t,g.from.name,g.hand?g.to.name+', fica com a minha '+n+'.':'Comprei '+n+' pra '+g.to.name+'.','you');}
-    if(!g.nade){if(t.isHuman)G.R.gifts.push(g);else g.to.primary=g.k;}}
+    if(t.isHuman)G.R.gifts.push(g);else if(!g.nade)g.to.primary=g.k;}
 }
 /* arma largada no spawn: sai de quem comprou, cai no pé de quem vai usar */
 function giftStep(dt){
   const R=G.R;
   R.gifts=R.gifts.filter(g=>{if((g.t-=dt)>0)return true;
-    if(!g.d)g.d=R.addDrop({type:'wpn',key:g.k,x:g.from.x,z:g.from.z,owner:g.from});
+    if(!g.d)g.d=R.addDrop({type:g.nade?'nade':'wpn',side:g.from.team.side,key:g.k,x:g.from.x,z:g.from.z,owner:g.from});
     g.q+=dt/.5;const q=Math.min(1,g.q),a=g.from,b=g.to,L=Math.hypot(b.x-a.x,b.z-a.z)||1,f=Math.max(0,1-.9/L)*q;g.d.x=a.x+(b.x-a.x)*f;g.d.z=a.z+(b.z-a.z)*f;g.d.hy=Math.sin(q*Math.PI)*1.1+(1-q)*.9;
-    if(g.q<1.5)return true;giftEnd(g);return false;});
+    if(g.q<3)return true;giftEnd(g);return false;});
 }
-function giftEnd(g){if(g.d)G.R.drops=G.R.drops.filter(x=>x!==g.d);g.to.primary=g.k;G.fx.push({k:'pickup',x:g.to.x,z:g.to.z});}
+function giftEnd(g){if(g.d)G.R.drops=G.R.drops.filter(x=>x!==g.d);if(!g.nade)g.to.primary=g.k;G.fx.push({k:'pickup',x:g.to.x,z:g.to.z});}
 function applyPlan(p,plan){
   const c=planCost(p,plan);
   if(c>p.money)return false;
@@ -6662,6 +6668,20 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
         if(capF)gl_FragColor.rgb=vec3(.23,.19,.16);`);};
   const nm=new THREE.Mesh(g,mat);nm.name='planta';nm.receiveShadow=true;nm.castShadow=false;nm.frustumCulled=false;
   scene.add(nm);
+  /* v233: portas inteiras (folha, batente e arco), sem o corte da planta: malha à parte (tools/d2_visual/mkdoors.py) */
+  (async()=>{try{
+    const r=await fetch((IS_MIR?'mir':'d2')+'-doors.bin?v=233');if(!r.ok)throw 0;
+    const raw=await new Response(new Blob([new Uint8Array(await r.arrayBuffer()).slice(4)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    const [nv,ni]=new Uint32Array(raw,0,2),q=new Uint16Array(raw,8,nv*3),P=new Float32Array(nv*3);let io=8+nv*10;io+=(4-io%4)%4;
+    for(let i=0;i<nv*3;i++)P[i]=q[i]/65535*(i%3===1?60:160)-(i%3===1?20:80);
+    const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(P,3));
+    dg.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(raw,8+nv*6,nv*3),3,true));dg.setAttribute('mid',new THREE.BufferAttribute(new Uint8Array(raw,8+nv*9,nv),1));
+    dg.setIndex(new THREE.BufferAttribute(new Uint32Array(raw,io,ni),1));dg.computeVertexNormals();
+    const dm=mat.clone();dm.polygonOffset=true;dm.polygonOffsetFactor=dm.polygonOffsetUnits=-2;
+    dm.onBeforeCompile=sh=>{mat.onBeforeCompile(sh);sh.uniforms.uCut={value:99};sh.fragmentShader=sh.fragmentShader.replace('bool capF=!gl_FrontFacing;','bool capF=false;');};
+    dm.customProgramCacheKey=()=>'portas';
+    const d=new THREE.Mesh(dg,dm);d.name='portas';d.receiveShadow=true;d.frustumCulled=false;scene.add(d);
+  }catch(e){try{console.warn('portas: falhou',e&&e.message||e);}catch(_){}}})();
   REAL.ground.position.y=mn-.6;REAL.ground.material.color.setHex(0x3b3129);
 }catch(e){try{console.warn('d2 planta: falhou',e&&e.message||e);}catch(_){}}})();
 /* v207e: silhueta de quem está embaixo de outro andar (Passagem do Rato, Sala da Escada, Varanda):
