@@ -2983,6 +2983,9 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
             if(dm>18){st.fg=(st.fg||0)+dt;this.say='Esperando a entrada p/ flash';st.wind=st.t-Math.min(.35,st.t-st.wind);break;}
           }
         }
+        if(!st.thrown&&!this.manual){const w=this.team.utilClash(this,s.kind,tg);
+          if(w>8){this.say='Guardo a '+UNAME[s.kind]+' (tem smoke ali)';this.next();break;}
+          if(w>0){this.say='Esperando o fogo acabar p/ smoke';st.wind=st.t-Math.min(.35,st.t-st.wind);break;}}
         if((!st.thrown)&&!this.manual&&this.team.sitBlocks(s.kind,tg)){this.say='Guardo a '+UNAME[s.kind]+' (não é aqui)';this.next();break;}
         // segurança: colega perto do alvo (ou defusando/plantando ali) cancela HE/molotov; flash em área dominada pelo próprio time é guardada
         if((!st.thrown)&&!this.manual&&this.team.utilUnsafe(this,s.kind,tg,!!s.pro)){this.say='Guardo a '+UNAME[s.kind]+' (colega na área)';this.next();break;}
@@ -3897,6 +3900,20 @@ class Team{
       if(q===p||!q.alive)continue;
       if(Math.hypot(q.x-lx,q.z-lz)<44&&gridLOS(lx,lz,q.x,q.z)){q.flWarn=R.clock+T+.5;if(!q.target&&!q.saying)q.say='Desviando da flash';}
     }
+  }
+  /* v229: smoke apaga fogo: o time não joga uma em cima da outra. Devolve quantos segundos esperar (99 = não joga).
+     A smoke manda: molotov não vai onde há (ou está saindo) smoke; smoke espera o fogo do próprio time acabar */
+  utilClash(p,kind,tg){
+    const R=G.R,D=7.5,near=(x,z)=>Math.hypot(x-tg.x,z-tg.z)<D;
+    if(kind==='molly'){
+      if(R.smokes.some(m=>m.life-m.t>3&&near(m.x,m.z))||R.projs.some(q=>q.kind==='smoke'&&q.side===this.side&&near(q.x1,q.z1)))return 99;
+      return this.players.some(q=>{if(q===p||!q.alive||!(q.nades.smoke>0))return false;const s=q.steps&&q.steps[q.si];if(!s||s.t!=='util'||s.kind!=='smoke')return false;const t=resolve(s.at);return !!t&&near(t.x,t.z);})?99:0;
+    }
+    if(kind==='smoke'){let w=0;
+      for(const f of R.fires)if(f.by&&f.by.team===this&&near(f.x,f.z))w=Math.max(w,f.life-f.t-1.5);
+      for(const q of R.projs)if(q.kind==='molly'&&q.side===this.side&&near(q.x1,q.z1))w=Math.max(w,q.T-q.t+5.5);
+      return w;}
+    return 0;
   }
   utilUnsafe(p,kind,tg,now){ // now: só a posição real dos colegas (flash de peek/dos pros: a rota de quem abre passa ali)
     const R=G.R,mates=this.players.filter(q=>q!==p&&q.alive);
@@ -5637,7 +5654,7 @@ Object.assign(Team.prototype,{
     if(!hot&&R.smokes&&R.smokes.length){
       for(const sm of R.smokes){
         if(sm.t>sm.life-4)continue;
-        const dd=Math.hypot(sm.x-tg.x,sm.z-tg.z),mine=sm.by&&sm.by.team===this;
+        const dd=Math.hypot(sm.x-tg.x,sm.z-tg.z),mine=sm.side===this.side;
         if(kind==='smoke'&&mine&&dd<8)return true;
         if((kind==='flash'||kind==='he')&&!mine&&dd<sm.r*.9)return true;
       }
@@ -5750,7 +5767,7 @@ function newRound(){
             if(q.kind==='flash'){const tm_=q.by&&q.by.team,k_=q.side+'_'+(R.planted?'P':tm_&&tm_.side==='T'&&tm_.execd?'X':'D')+'_'+(q.src||'?')+(q.org?'@'+q.org:'');(R.flog||(R.flog=[])).push({t:R.clock,x,z,side:q.side,k:k_,ok:0});}}
 
           if(q.kind==='smoke'){R.smokes.push({x,z,y:q.y1!=null?q.y1-NADE_R:null,r:0,maxR:SMK_R,t:0,life:20,side:q.side});G.fx.push({k:'smoke',x,z});R.fires=R.fires.filter(f=>Math.hypot(f.x-x,f.z-z)>7||(q.y1!=null&&f.y!=null&&Math.abs(f.y-q.y1)>3.5));}
-          else if(q.kind==='molly'){R.fires.push({x,z,y:q.y1,r:4.4,t:0,life:7,by:q.by});G.fx.push({k:'molly',x,z});}
+          else if(q.kind==='molly'){if(!R.smokes.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*.88&&(m.y==null||q.y1==null||Math.abs(m.y-q.y1)<3.5))){R.fires.push({x,z,y:q.y1,r:4.4,t:0,life:7,by:q.by});G.fx.push({k:'molly',x,z});}} // CS2: molotov dentro da smoke nem acende
           else if(q.kind==='he')R.heBlast(x,z,q.by,q.src,q);
           else R.flashPop(x,z,q.by,q.y1);
         }
@@ -7721,7 +7738,26 @@ function getFire(i){if(!fireMeshes[i]){const g=new THREE.Group();
     const a=Math.random()*6.283,r=Math.sqrt(Math.random())*.92;sp.userData={ox:Math.cos(a)*r,oz:Math.sin(a)*r,ph:Math.random()*6.28,sp:9+Math.random()*9,h:.7+Math.random()*.7*(1-r*.5)};sp.renderOrder=5;g.add(sp);fls.push(sp);}
   g.userData={base,fls,smk:0,sc:false};scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
 
-const _lgA=new THREE.Vector3(),_lgQ=new THREE.Quaternion(),_lgE=new THREE.Euler();
+const _lgA=new THREE.Vector3(),_lgQ=new THREE.Quaternion(),_lgE=new THREE.Euler(),_lgV=new THREE.Vector3(),_lgT=new THREE.Vector3(),_lgU=new THREE.Vector3(),_lgO=[0,0,0,0,0,0];
+/* v229: rampa e escada: cada pé acompanha a inclinação do piso. O quadril baixa até o pé de baixo alcançar o chão,
+   o joelho do lado de cima dobra e a sola inclina junto. Devolve [quadril, joelho E, joelho D, tornozelo E, tornozelo D] */
+function legSlope(m,p,yaw,kL,kR,dt){
+  const O=_lgO;O[0]=O[3]=O[4]=0;O[1]=kL;O[2]=kR;const e=.7,h=(a,b)=>hAtPlayer(p,p.x+a,p.z+b),h0=h(0,0);
+  const g=(a,b)=>{const u=h(a,b)-h0,d=h0-h(-a,-b);return Math.abs(u)>.75||Math.abs(d)>.75?0:clamp((u+d)/(2*e),-.8,.8);}; // degrau alto (caixa, borda) não é rampa
+  const f=(p.jy||0)>.08||p.airT>0?0:1,k=Math.min(1,dt*9);m.slX=(m.slX||0)+(g(e,0)*f-(m.slX||0))*k;m.slZ=(m.slZ||0)+(g(0,e)*f-(m.slZ||0))*k;
+  if(Math.abs(m.slX)+Math.abs(m.slZ)<.03)return O;
+  const c=Math.cos(yaw),n=Math.sin(yaw),SX=m.slX*c-m.slZ*n,SZ=m.slX*n+m.slZ*c,A=.66,B=.52,dh=[0,0],up=[0,0];
+  const ank=(q,kn,o)=>o.set(0,-A-B*Math.cos(kn),-B*Math.sin(kn)).applyQuaternion(q);
+  [m.legL,m.legR].forEach((l,i)=>{ank(l.quaternion,O[1+i],_lgV);dh[i]=SX*(_lgV.x+l.position.x)+SZ*_lgV.z;up[i]=Math.max(0,A+B+_lgV.y-.04);});
+  const lo=Math.min(up[0],up[1]),P=Math.max(-.2,Math.min(0,dh[0]+(up[0]-lo)*2,dh[1]+(up[1]-lo)*2)); // só o pé apoiado puxa o quadril; o que está no ar, não
+  O[0]=P;O[5]=SZ;
+  [m.legL,m.legR].forEach((l,i)=>{const kn=O[1+i];ank(l.quaternion,kn,_lgT);_lgT.y+=dh[i]-P;
+    const L=clamp(_lgT.length(),.4,1.178),k2=Math.PI-Math.acos(clamp((A*A+B*B-L*L)/(2*A*B),-1,1));
+    _lgU.set(0,-1,0).applyQuaternion(l.quaternion);const p0=Math.atan2(-_lgU.z,-_lgU.y);
+    ank(l.quaternion,k2,_lgV).normalize();_lgQ.setFromUnitVectors(_lgV,_lgT.normalize());l.quaternion.premultiply(_lgQ);
+    _lgU.set(0,-1,0).applyQuaternion(l.quaternion);O[3+i]=-(Math.atan2(-_lgU.z,-_lgU.y)-p0)-(k2-kn)-Math.atan(SZ)*.85;O[1+i]=k2;});
+  return O;
+}
 function renderWorld(dt){
   ensureMeshes();fxWarm();
   const R=G.R;if(!R)return;
@@ -7775,11 +7811,11 @@ function renderWorld(dt){
      _lgA.set(cR,0,-Math.sin(ro)); // eixo da passada, virado para onde ele anda
      for(const [leg,a,cx,z] of [[m.legL,sL,-ca-ak*.8,-.03-ck*.05-ak*.05],[m.legR,sR,-ca-ak*.55,.03+ck*.05+ak*.05]])leg.quaternion.setFromAxisAngle(_lgA,a).multiply(_lgQ.setFromEuler(_lgE.set(cx,0,z)));
      const kb=.07+.2*mk*run+.12*mk*(1-lat),kl_=kb+Math.max(0,-cs*sg)*(.75+.5*lat)*run*mk+2*ca+ak*1.4,kr_=kb+Math.max(0,cs*sg)*(.75+.5*lat)*run*mk+2*ca+ak*1.1;
-     m.kneeL.rotation.x=kl_;m.kneeR.rotation.x=kr_;
+     const SL=legSlope(m,p,p.face+hip,kl_,kr_,dt);m.kneeL.rotation.x=SL[1];m.kneeR.rotation.x=SL[2];
      // tornozelo mantém o pé quase plano; calcanhar sobe na saída do passo e dedos dobram
-     m.anL.rotation.x=-(hl_+kl_)*.85+Math.max(0,hl_)*.55*mk-Math.max(0,-hl_)*.2*mk;m.anR.rotation.x=-(hr_+kr_)*.85+Math.max(0,hr_)*.55*mk-Math.max(0,-hr_)*.2*mk;
+     m.anL.rotation.x=-(hl_+kl_)*.85+Math.max(0,hl_)*.55*mk-Math.max(0,-hl_)*.2*mk+SL[3];m.anR.rotation.x=-(hr_+kr_)*.85+Math.max(0,hr_)*.55*mk-Math.max(0,-hr_)*.2*mk+SL[4];
      m.toL.rotation.x=Math.max(0,hl_)*.7*mk+ak*.4;m.toR.rotation.x=Math.max(0,hr_)*.7*mk+ak*.4;
-     m.inner.position.y=-.05*mk*Math.abs(sn)*run-.97*(1-Math.cos(ca));
+     m.inner.position.y=-.05*mk*Math.abs(sn)*run-.97*(1-Math.cos(ca))+SL[0];
      const aim=p.target?1:0,hurt=Math.max(0,p.hurtT||0);
      // inclinação para os lados: strafe e espiada (peek)
      let leanT=0;
@@ -7788,7 +7824,7 @@ function renderWorld(dt){
      m.lean=(m.lean||0)+(leanT-(m.lean||0))*Math.min(1,dt*10);
      // coluna em dois níveis: quadril (up) e peito (C), girando em sentidos opostos no passo
      const breathe=Math.sin(now*1.9+off)*.012,shift=Math.sin(now*.55+off)*.02*(1-mk);
-     m.up.rotation.x=.09*mk*run+breathe+hurt*.5+ca*.45+(p.planting||p.defusing?.16:0);
+     m.up.rotation.x=.09*mk*run+breathe+hurt*.5+ca*.45+(p.planting||p.defusing?.16:0)+(SL[0]?SL[5]*.22*mk:0);
      m.up.rotation.y=-sn*.1*mk*sg*(1-aim*.85);
      m.up.rotation.z=sn*.04*mk+shift+m.lean*.4+Math.sin(now*55)*hurt*.1;
      m.C.rotation.x=.05*mk*run+breathe*.7-hurt*.55+(p.planting||p.defusing?.12:0)+aim*.03;
