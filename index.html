@@ -7478,24 +7478,64 @@ const bombBeacon=(function(){
   spr.scale.set(2.4,3,1);spr.position.y=6.5;spr.renderOrder=20;g.add(spr);
   g.userData={beam,ring,spr};return g;
 })();
-const sparks=[],bloodDecals=[],bloodGeo=new THREE.CircleGeometry(1,10),bloodPG=new THREE.SphereGeometry(1,6,5);
-function bloodDecal(x,z,r,op,gr){
-  if(NOGL)return;
-  if(bloodDecals.length>=48){const o=bloodDecals.shift();scene.remove(o.m);o.m.material.dispose();}
-  const m=new THREE.Mesh(bloodGeo,new THREE.MeshBasicMaterial({color:0x6e0b0b,transparent:true,opacity:op,depthWrite:false}));
-  m.rotation.x=-Math.PI/2;m.position.set(x,hAt(x,z)+.07,z);m.scale.setScalar(gr?.12:r);m.renderOrder=1;scene.add(m);
-  bloodDecals.push({m,t:0,op,gr:gr||0});
+const sparks=[];
+/* v232: sangue no estilo do CS2, discreto: névoa curta, gotas com gravidade que saem para longe do tiro e respingos que ficam no chão e
+   na parede atrás de quem levou. Nada de poça grande: só uma mancha pequena embaixo do ferimento. Tudo em 2 desenhos por quadro. */
+const BLD={N:160,D:90,n:0,list:[],drops:[],R:null,mesh:null,dm:null,o:new THREE.Object3D()};
+function bldInit(){
+  if(BLD.mesh)return;const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');let sd=41;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+  const dot=(X,Y,r,a)=>{const g=x.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,'rgba(255,255,255,'+a+')');g.addColorStop(.72,'rgba(255,255,255,'+a+')');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(X,Y,r,0,7);x.fill();};
+  for(let k=0;k<4;k++){const cx=64+(k&1)*128,cy=64+(k>>1)*128; // 0-2: respingo com gotas soltas; 3: mancha irregular
+    for(let i=0;i<(k===3?16:9);i++){const a=rn()*6.28,r=rn()*(k===3?26:13);dot(cx+Math.cos(a)*r,cy+Math.sin(a)*r,(k===3?13:5)+rn()*(k===3?15:9),.9);}
+    if(k<3)for(let i=0;i<34;i++){const a=rn()*6.28,r=14+Math.pow(rn(),1.5)*44;dot(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1+rn()*4.2*(1-r/70),.55+rn()*.4);}}
+  const g=new THREE.BufferGeometry(),n=BLD.N,A=(k,w)=>g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n*4*w),w).setUsage(THREE.DynamicDrawUsage));A('position',3);A('uv',2);A('bias',1);
+  const ix=[];for(let i=0;i<n;i++)ix.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);g.setIndex(ix);
+  const m=new THREE.MeshBasicMaterial({color:0x480a08,map:new THREE.CanvasTexture(c),transparent:true,opacity:.86,depthWrite:false,side:THREE.DoubleSide});
+  // a mancha é testada um pouco à frente da superfície: o piso e a parede de verdade não a escondem, e o corpo por cima, sim
+  m.onBeforeCompile=q=>{q.vertexShader='attribute float bias;\n'+q.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{vec4 v2=mvPosition;v2.xyz*=1.-bias/max(length(v2.xyz),1.);vec4 p2=projectionMatrix*v2;gl_Position.z=p2.z/p2.w*gl_Position.w;}');};
+  BLD.mesh=new THREE.Mesh(g,m);BLD.mesh.frustumCulled=false;BLD.mesh.renderOrder=1;scene.add(BLD.mesh);
+  BLD.dm=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,5),new THREE.MeshLambertMaterial({color:0x5e0909}),BLD.D);BLD.dm.frustumCulled=false;BLD.dm.count=0;scene.add(BLD.dm);
 }
-// sangue discreto: poucos respingos saindo para longe de quem atirou, poucas manchas no chão
-function bloodAt(x,z,dx,dz,n,head,pool){
-  if(NOGL)return;
-  const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;
-  for(let i=0;i<n;i++){
-    const m=new THREE.Mesh(bloodPG,new THREE.MeshBasicMaterial({color:i%3?0x7a0c0c:0xa31414,transparent:true}));
-    m.scale.setScalar(.05+Math.random()*.05);m.position.set(x+rnd(-.2,.2),(head?2.5:1.8)+rnd(-.35,.2),z+rnd(-.2,.2));scene.add(m);
-    const sp=rnd(1.5,5.5);sparks.push({m,vx:dx*sp+rnd(-1.5,1.5),vy:rnd(.5,3),vz:dz*sp+rnd(-1.5,1.5),life:rnd(.55,.95),blood:1});
-  }
-  if(pool)bloodDecal(x,z,0,.5,.7+Math.random()*.25);
+function bldQuad(s){ // escreve a mancha: no chão, cada canto pisa na altura do piso embaixo dele
+  const g=BLD.mesh.geometry.attributes,c=Math.cos(s.a),n=Math.sin(s.a),wall=s.nx||s.nz,u=(s.c&1)*.5,v=.5-(s.c>>1)*.5;
+  for(let k=0;k<4;k++){const a=(k===1||k===2?1:-1)*s.r*s.st,b=(k>1?1:-1)*(wall?s.r:-s.r),i=s.i*4+k,A=a*c-b*n,B=a*n+b*c;let x,y,z;
+    if(wall){x=s.x+s.nz*A;z=s.z-s.nx*A;y=s.y+B;}
+    else{x=s.x+A;z=s.z+B;const h=ragGround(null,x,z,s.y);y=(Math.abs(h-s.y)<.45?h:s.y)+.015;}
+    g.position.setXYZ(i,x,y,z);g.uv.setXY(i,u+(k===1||k===2?.5:0),v+(k>1?.5:0));g.bias.setX(i,wall?.14:.05);}
+  for(const k in g)g[k].needsUpdate=true;
+}
+function bldMark(x,y,z,nx,nz,r,c,a,st,gr){
+  const s={i:BLD.n++%BLD.N,x,y,z,nx,nz,r,c,a,st:st||1,gr:gr||0};
+  if(!nx&&!nz){const e=r*.8,h=(a,b)=>Math.abs(ragGround(null,x+a,z+b,y)-y);if(Math.max(h(e,0),h(-e,0),h(0,e),h(0,-e))>.45)return;} // beira de caixa: não fica mancha no ar
+  BLD.list=BLD.list.filter(q=>q.i!==s.i);if(gr)BLD.list.push(s);bldQuad(s);
+}
+/* parede no caminho? mede em 3 raios paralelos para saber para onde ela está virada */
+function bldWall(x,y,z,dx,dz,L,r){
+  const D=w=>{const ax=x-dz*w,az=z+dx*w,d=rayBlock(ax,az,y,ax+dx*L,az+dz*L,y);return d<L?d:null;},d0=D(0);if(d0===null)return false;
+  // o jogo desenha a parede só até 1,1 acima do chão (planta limpa): a mancha fica na parte que aparece
+  const g=ragGround(null,x+dx*(d0-.4),z+dz*(d0-.4),y);y=Math.min(y,g+1.02-r*.8);const d=D(0);if(d===null||y<g)return false;
+  const a=D(-.35),b=D(.35),t=a!==null&&b!==null&&Math.abs(a-b)<1.2?(b-a)/.7:0,q=Math.hypot(1,t);
+  bldMark(x+dx*d,y,z+dz*d,(-dx-dz*t)/q,(-dz+dx*t)/q,r,Math.random()*3|0,Math.random()*6.28,1);return true;
+}
+function bloodAt(x,z,dx,dz,n,head,dead){
+  if(NOGL)return;bldInit();
+  const L=Math.hypot(dx,dz)||1,g=hAtPlayer(null,x,z),y=g+(head?2.15:1.6);dx/=L;dz/=L;if(QUAL==='low')n=Math.ceil(n/2);
+  spawnPuff(x+dx*.2,y,z+dz*.2,0x5a0c0c,.08,.34,.28,0,.42,dx*1.2,dz*1.2);
+  for(let i=0;i<n&&BLD.drops.length<BLD.D;i++){const sp=rnd(2,7);
+    BLD.drops.push({x:x+dx*.2,y:y+rnd(-.12,.12),z:z+dz*.2,vx:dx*sp+rnd(-1.1,1.1),vy:rnd(-.3,2.4),vz:dz*sp+rnd(-1.1,1.1),r:rnd(.01,.024),t:0});}
+  if(dead||Math.random()<.35)bldWall(x,y-rnd(0,.25),z,dx,dz,4.5,dead?rnd(.26,.38):rnd(.14,.24));
+}
+function bldStep(dt){
+  if(!BLD.mesh)return;
+  if(BLD.R!==G.R){BLD.R=G.R;BLD.list=[];BLD.drops=[];BLD.mesh.geometry.attributes.position.array.fill(0);BLD.mesh.geometry.attributes.position.needsUpdate=true;} // round novo: chão limpo
+  dt=Math.min(dt,.05);const O=BLD.o;let k=0;
+  BLD.drops=BLD.drops.filter(d=>{
+    const nx=d.x+d.vx*dt,ny=d.y+d.vy*dt,nz=d.z+d.vz*dt,sp=Math.hypot(d.vx,d.vz);d.vy-=27*dt;const f=1-.7*dt;d.vx*=f;d.vz*=f;d.t+=dt;if(d.t>3)return false; // 27 = 800 HU/s² do CS2
+    if(sp>.5&&dt>0&&rayBlock(d.x,d.z,d.y,nx,nz,ny)<Math.hypot(nx-d.x,nz-d.z)){if(Math.random()<.5)bldWall(d.x,d.y,d.z,d.vx/sp,d.vz/sp,.8,rnd(.05,.1));return false;}
+    const gy=ragGround(null,nx,nz,ny);if(ny<=gy+.02){if(Math.random()<.6)bldMark(nx,gy,nz,0,0,rnd(.05,.12),Math.random()*3|0,Math.atan2(d.vz,d.vx),1+Math.min(1.1,sp*.18));return false;}
+    d.x=nx;d.y=ny;d.z=nz;O.position.set(nx,ny,nz);O.lookAt(nx+d.vx,ny+d.vy,nz+d.vz);O.scale.set(d.r,d.r,d.r*(1+Math.hypot(sp,d.vy)*.22));O.updateMatrix();BLD.dm.setMatrixAt(k++,O.matrix);return true;});
+  BLD.dm.count=k;if(k)BLD.dm.instanceMatrix.needsUpdate=true;
+  if(BLD.list.length)BLD.list=BLD.list.filter(s=>{s.r=Math.min(s.gr,s.r+dt*(s.gr-s.r+.02)*.45);bldQuad(s);return s.r<s.gr;}); // mancha embaixo do ferimento
 }
 const sparkGeo=new THREE.BoxGeometry(.28,.28,.28);
 function spawnSparks(x,z,n,color,spd,y){
@@ -7541,7 +7581,7 @@ function spawnPop(x,z,color,size,dur){
 /* v184: compila de antemão os materiais dos efeitos (senão a 1ª granada
    compila shader no meio do round e o jogo dá um tranco) */
 let fxWarmed=false,fxKeep=null; // fxKeep segura os materiais para o shader compilado não ser apagado
-function fxWarm(){if(fxWarmed||NOGL)return;fxWarmed=true;const tmp=[];
+function fxWarm(){if(fxWarmed||NOGL)return;fxWarmed=true;const tmp=[];bldInit();
   const add=o=>{o.position.set(0,-50,0);scene.add(o);tmp.push(o);};
   add(new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false})));
   add(new THREE.Mesh(SMK_GEO,smkMat()));
@@ -7798,7 +7838,8 @@ function renderWorld(dt){
       m.rag=null;m.inner.rotation.x=0;m.inner.rotation.z=0;m.inner.position.y=0;m.wgrp.visible=true;m.bodyMat.color.setHex(p.flashT>0?0xffffff:(p.team.side==='CT'?0x7487a2:0x9a8762)); // v176: farda sóbria
     }else{
       m.wgrp.visible=false;m.bodyMat.color.setHex(p.team.side==='CT'?0x596880:0x766848);
-      if(!NOGL){if(!m.rag)m.rag=ragStart(p,m);ragStep(p,m.rag,G.paused?0:Math.min(dt,.05)*G.speed*(G.slowT>0?.35:1));ragPose(m);}
+      if(!NOGL){if(!m.rag)m.rag=ragStart(p,m);ragStep(p,m.rag,G.paused?0:Math.min(dt,.05)*G.speed*(G.slowT>0?.35:1));ragPose(m);
+        if(m.rag.t>.9&&!m.rag.st&&seen){m.rag.st=1;bldInit();const q=m.rag.q,h=p.killBy&&p.killBy.head,a=h?q.hd.p:q.sL.p,b=h?q.hd.p:q.hR.p,x=(a.x+b.x)/2,z=(a.z+b.z)/2;bldMark(x,ragGround(p,x,z,a.y),z,0,0,.12,3,Math.random()*6.28,1,rnd(.36,.46));}}
     }
     m.flash.intensity=p.muzzleT>0&&p.alive?2.6:0;if(m.flash.intensity>0&&_mzN<2){m.flash.getWorldPosition(_mzV);mzPool[_mzN].position.copy(_mzV);mzPool[_mzN].color.setHex(0xffd080);mzPool[_mzN].distance=16;mzPool[_mzN].intensity=2.6;_mzN++;}
     if(!p.alive){const u_=m.flash.userData;if(u_.mz)u_.mz.visible=false;if(u_.mag)u_.mag.visible=false;m.mzT=0;}
@@ -8010,9 +8051,9 @@ function renderWorld(dt){
   }
   G.fx.length=0;
   stepFx2(dt);
-  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.life-=dt;s.m.position.x+=s.vx*dt;s.m.position.z+=s.vz*dt;s.m.position.y+=s.vy*dt;s.vy-=22*dt;if(s.blood){if(s.m.position.y<=.2){if(Math.random()<(.12))bloodDecal(s.m.position.x,s.m.position.z,.1+Math.random()*.16,.5);s.life=0;}}else if(s.m.position.y<.15){s.m.position.y=.15;s.vy*=-.2;s.vx*=.6;s.vz*=.6;}
+  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.life-=dt;s.m.position.x+=s.vx*dt;s.m.position.z+=s.vz*dt;s.m.position.y+=s.vy*dt;s.vy-=22*dt;if(s.m.position.y<.15){s.m.position.y=.15;s.vy*=-.2;s.vx*=.6;s.vz*=.6;}
     s.m.material.opacity=clamp(s.life*3,0,1);if(s.life<=0){scene.remove(s.m);s.m.material.dispose();sparks.splice(i,1);}}
-  for(let i=bloodDecals.length-1;i>=0;i--){const o=bloodDecals[i];o.t+=dt;if(o.gr&&o.m.scale.x<o.gr)o.m.scale.setScalar(Math.min(o.gr,o.m.scale.x+dt*.4));const t0_=(!o.gr)?4:16;o.m.material.opacity=o.op*clamp(1-(o.t-t0_)/4,0,1);if(o.t>t0_+4){scene.remove(o.m);o.m.material.dispose();bloodDecals.splice(i,1);}}
+  bldStep(dt);
   for(let i=pops.length-1;i>=0;i--){const q=pops[i];q.t+=dt;const k=q.t/q.dur;q.m.scale.setScalar(2+k*q.size*2);q.m.material.opacity=Math.max(0,.95*(1-k)*(1-k));if(k>=1){scene.remove(q.m);q.m.material.dispose();pops.splice(i,1);}}
   for(let i=puffs.length-1;i>=0;i--){const q=puffs[i];q.t+=dt;const k=q.t/q.dur;q.m.position.x+=q.vx*dt;q.m.position.y+=q.vy*dt;q.m.position.z+=q.vz*dt;q.m.scale.setScalar(2*(q.s0+(q.s1-q.s0)*Math.sqrt(Math.min(1,k))));q.m.material.opacity=q.op*(1-k)*(1-k);if(k>=1){scene.remove(q.m);q.m.material.dispose();puffs.splice(i,1);}}
   for(let i=shells.length-1;i>=0;i--){const s=shells[i];s.t+=dt;
