@@ -502,7 +502,7 @@ MIRAGE.MC={
   laneDef:{A:'ramp',B:'apps'},laneName:{ramp:'a Rampa',jungle:'a Selva',apps:'os Apartamentos',short:'o Short'},
   look:{A:'Escadas',B:'Cozinha'},stage:{A:'Escadas',B:'Cozinha'},
   catRe:/Short|Janela/,catWord:'Short',
-  burst:{A:{smoke:['Escadas'],flash:['Tripla','Tetris'],he:['Tripla','Tetris','Site A'],molly:['Tripla','Palácio']},B:{smoke:['Cozinha'],flash:['Site B','Banco'],he:['Van','Site B'],molly:['Fundo B','Canto B']}},
+  burst:{A:{smoke:['Escadas'],flash:[{x:1,z:22.3},{x:-3.7,z:20.7}],he:['Tripla','Tetris','Site A'],molly:['Tripla','Palácio']},B:{smoke:['Cozinha'],flash:[{x:-36.7,z:-44.8},{x:-33,z:-41.8}],he:['Van','Site B'],molly:['Fundo B','Canto B']}},
   adapt:['Tripla','Palácio','Escada Palácio','Van','Canto B','Site B','Site A'],
   rotMore:{A:[['Tetris','Rampa'],['Rampa CT','Site A']],B:[['Fundo B','Apartamentos'],['Mercado','Cozinha']]},
   rotSpots:{A:[['Site A','Tripla'],['Palácio','Escada Palácio'],['Escadas','Selva']],B:[['Site B','Banco'],['Van','Cozinha'],['Arcos','Short']]},
@@ -527,32 +527,34 @@ MIRAGE.MC={
 /* jogadas T */
 function execA_M(style){
   const st=style||'split';
+  /* alvos por onde a granada passa de verdade (os mesmos do caderno): Tripla e Escada Palácio ficam embaixo de teto, nenhum arco chegava */
+  const F_={x:1,z:22.3},CT_={x:-2,z:42};
   const RP=[go('Fundo T'),go('Telhado T'),go('Rampa')];
   const MD=[go('Beco T'),go('Topo do Meio'),go('Meio'),go('Conector')];
-  const rampEntry=[...RP,syncs('a1'),util('flash','Tripla'),util('he','Tripla'),go('Tetris','rush'),go('Tripla','rush'),go('Site A','rush'),hold('Site A','Escadas',5)];
+  const rampEntry=[...RP,syncs('a1'),util('flash',F_),util('he','Tripla'),go('Tetris','rush'),go('Tripla','rush'),go('Site A','rush'),hold('Site A','Escadas',5)];
   const rampSupp=[...RP,syncs('a1'),util('smoke','Escadas'),util('molly','Tetris'),go('Tetris'),go('Sandwich','rush'),hold('Sandwich','Site A',6)];
-  const rampAwp=[...RP,syncs('a1'),util('smoke','Escada Palácio'),go('Tetris'),go('Site A','run'),hold('Site A','Escadas',5)];
+  const rampAwp=[...RP,syncs('a1'),util('smoke',CT_),go('Tetris'),go('Site A','run'),hold('Site A','Escadas',5)];
   const jungle=pre=>[...MD,go('Selva'),syncs('a1'),...pre,go('Escadas','rush'),go('Site A','rush'),hold('Site A','Escadas',5)];
   const palace=pre=>[go('Fundo T'),go('Beco Palácio'),go('Palácio Fundo'),go('Palácio'),syncs('a1'),...pre,go('Escada Palácio','rush'),go('Site A','rush'),hold('Site A','Escadas',5)];
   const slowPlant=[...RP,syncs('a1'),wait(3.5),go('Tetris'),go('Site A'),plant('A')];
   const balcony=[go('Fundo T'),go('Beco Palácio'),go('Palácio Fundo'),go('Palácio'),syncs('a1'),go('Varanda','rush'),hold('Varanda','Site A',6),go('Site A','rush')]; // v188: Varanda do Palácio (andar de cima)
   if(st==='long')return [rampEntry,rampSupp,rampAwp,jungle([util('smoke','Conector')]),slowPlant];
-  if(st==='short')return [jungle([util('smoke','Escadas'),util('flash','Escada Palácio')]),jungle([util('smoke','Conector'),util('he','Escadas')]),palace([util('flash','Escada Palácio')]),[...RP,syncs('a1'),util('smoke','Escada Palácio'),go('Tetris'),hold('Tetris','Site A',10),go('Site A','rush')],slowPlant];
-  if(st==='combo')return [jungle([util('smoke','Escadas'),util('flash','Tripla')]),jungle([util('smoke','Conector'),util('molly','Tetris')]),palace([util('smoke','Escada Palácio'),util('flash','Tetris')]),balcony,slowPlant];
-  return [rampEntry,rampSupp,jungle([util('smoke','Escadas'),util('flash','Tetris')]),palace([util('flash','Escada Palácio')]),slowPlant];
+  if(st==='short')return [jungle([util('smoke','Escadas'),util('flash',F_)]),jungle([util('smoke','Conector'),util('he','Escadas')]),palace([util('flash',F_)]),[...RP,syncs('a1'),util('smoke',CT_),go('Tetris'),hold('Tetris','Site A',10),go('Site A','rush')],slowPlant];
+  if(st==='combo')return [jungle([util('smoke','Escadas'),util('flash','Tripla')]),jungle([util('smoke','Conector'),util('molly','Tetris')]),palace([util('smoke',CT_),util('flash','Tetris')]),balcony,slowPlant];
+  return [rampEntry,rampSupp,jungle([util('smoke','Escadas'),util('flash','Tetris')]),palace([util('flash',F_)]),slowPlant];
 }
 function execB_M(style){
-  const st=style||'tunnel';
+  const st=style||'tunnel',F_={x:-36.7,z:-44.8}; // flash dos pros por cima do B: o meio do bomb fica longe demais para o pavio
   const APP=[go('Beco T'),go('Apartamentos T'),go('Casa'),go('Apartamentos')];
   const SHT=[go('Beco T'),go('Topo do Meio'),go('Meio'),go('Janela')];
   const apps=pre=>[...APP,syncs('b1',13),...pre,go('Cozinha','rush'),go('Site B','rush'),hold('Site B','Cozinha',6)];
   const sho=pre=>[...SHT,syncs('b1',13),...pre,go('Short','rush'),go('Arcos','rush'),go('Site B','rush'),hold('Site B','Arcos',6)];
   const guard=[go('Beco T'),go('Apartamentos T'),syncs('b1',13),hold('Apartamentos T','Casa',10),go('Casa'),go('Apartamentos'),go('Cozinha'),go('Site B'),hold('Site B','Arcos',6)];
   const plantApps=[...APP,syncs('b1',13),wait(3),go('Cozinha'),go('Site B','walk'),go('Bomba B','walk'),plant('B')];
-  if(st==='wall')return [apps([util('smoke','Cozinha'),util('flash','Site B')]),sho([util('smoke','Arcos'),util('he','Van')]),sho([util('smoke','Short'),util('molly','Fundo B')]),apps([util('flash','Site B'),util('molly','Canto B')]),plantApps];
-  if(st==='mid')return [sho([util('flash','Arcos'),util('he','Site B')]),sho([util('smoke','Arcos'),util('molly','Fundo B')]),[...SHT,hold('Janela','Topo do Meio',14),go('Short'),go('Arcos'),go('Site B'),hold('Site B','Arcos',6)],apps([util('flash','Banco')]),plantApps];
-  if(st==='split')return [apps([util('flash','Site B'),util('he','Van')]),apps([util('smoke','Cozinha'),util('molly','Canto B')]),sho([util('smoke','Short'),util('flash','Arcos')]),sho([util('flash','Site B')]),plantApps];
-  return [apps([util('flash','Site B'),util('he','Van')]),apps([util('smoke','Cozinha'),util('molly','Canto B')]),guard,apps([util('smoke','Banco'),util('molly','Fundo B')]),plantApps];
+  if(st==='wall')return [apps([util('smoke','Cozinha'),util('flash',F_)]),sho([util('smoke','Arcos'),util('he','Van')]),sho([util('smoke','Short'),util('molly','Fundo B')]),apps([util('flash',F_),util('molly','Canto B')]),plantApps];
+  if(st==='mid')return [sho([util('flash','Arcos'),util('he','Site B')]),sho([util('smoke','Arcos'),util('molly','Fundo B')]),[...SHT,hold('Janela','Topo do Meio',14),go('Short'),go('Arcos'),go('Site B'),hold('Site B','Arcos',6)],apps([util('flash',F_)]),plantApps];
+  if(st==='split')return [apps([util('flash',F_),util('he','Van')]),apps([util('smoke','Cozinha'),util('molly','Canto B')]),sho([util('smoke','Short'),util('flash','Arcos')]),sho([util('flash','Site B')]),plantApps];
+  return [apps([util('flash',F_),util('he','Van')]),apps([util('smoke','Cozinha'),util('molly','Canto B')]),guard,apps([util('smoke','Banco'),util('molly','Fundo B')]),plantApps];
 }
 function execBwin_M(){return execB_M('mid');}
 function fakeA_M(){
@@ -3185,7 +3187,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           if(w>0){this.say='Esperando o fogo acabar p/ smoke';st.wind=st.t-Math.min(.35,st.t-st.wind);break;}}
         if((!st.thrown)&&!this.manual&&this.team.sitBlocks(s.kind,tg)){this.say='Guardo a '+UNAME[s.kind]+' (não é aqui)';this.next();break;}
         // segurança: colega perto do alvo (ou defusando/plantando ali) cancela HE/molotov; flash em área dominada pelo próprio time é guardada
-        if((!st.thrown)&&!this.manual&&this.team.utilUnsafe(this,s.kind,tg,!!s.pro)){this.say='Guardo a '+UNAME[s.kind]+' (colega na área)';this.next();break;}
+        if((!st.thrown)&&!this.manual&&this.team.utilUnsafe(this,s.kind,tg,!!s.pro||(s.src!=='auto'&&this.team.side==='T'&&!!this.team.execd))){this.say='Guardo a '+UNAME[s.kind]+' (colega na área)';this.next();break;}
         // não joga HE/molotov em cima de colega (a menos que a ordem seja sua): espera abrir ou desiste e guarda a granada
         if(!st.thrown&&(s.kind==='he'||s.kind==='molly')&&!this.manual){
           const rr=s.kind==='he'?HE_R+2.5:6.5;
@@ -4117,7 +4119,7 @@ class Team{
     const extra=[];
     for(const k of ['smoke','flash','he','molly']){
       const left=(p.nades[k]||0)-(used[k]||0);
-      if(left>0&&PLACES[B[k][0]])extra.push(util(k,pick(B[k])));
+      if(left>0&&(typeof B[k][0]!=='string'||PLACES[B[k][0]]))extra.push(util(k,pick(B[k])));
     }
     if(this.enemy&&this.enemy.mem&&!this.isHuman&&this.mem.length>=3&&Math.random()<.7){
       const near=pl=>this.mem.filter(m=>Math.hypot(m.x-PLACES[pl].x,m.z-PLACES[pl].z)<22).length;
@@ -4274,14 +4276,14 @@ class Team{
     const w=L.map(pl=>{const k=this.name+'|'+pl.n,r=H[k]||{w:0,l:0};let x=.6+1.4*hs(this.name+pl.n)+.5*r.w-.6*r.l;if(style&&pl.st===style)x+=.8;return Math.max(.08,x);});
     let t=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<L.length;i++){t-=w[i];if(t<=0)return L[i];}return L[0];}
   applyPlay(lists,pl){
-    const st0=L=>{const si=L.findIndex(s=>s.t==='sync');if(si<0)return null;for(let i=si-1;i>=0;i--)if(L[i].t==='go'){const q=resolve(L[i].to);if(q)return {si,q};}return null;};
+    const st0=L=>{const si=L.findIndex(s=>s.t==='sync');if(si<0)return null;for(let i=si-1;i>=0;i--)if(L[i].t==='go'){const q=resolve(L[i].to);if(q)return {si,q,no:IS_MIR&&L[i].to==='Janela'?95:0};}return null;}; // no: da Janela do meio nenhum arco chega no B, joga quem está nos Apartamentos
     const info=lists.map(L=>L&&st0(L));
     lists=lists.map((L,i)=>L&&info[i]?L.filter((s,j)=>!(j>info[i].si&&s.t==='util'&&!s.src)):L);
     const cnt=lists.map(()=>0),ord={smoke:0,molly:1,he:2,flash:3};
     const U=[...pl.u].sort((a,b)=>ord[a[0]]-ord[b[0]]);
     const have=lists.map((L,i)=>{const p=this.players[i];return p&&p.alive?{...p.nades}:{smoke:0,flash:0,molly:0,he:0};});
     for(const [k,x,z,lab] of U){let bi=-1,bs=1e9;
-      lists.forEach((L,i)=>{if(!L||!info[i])return;const d=Math.hypot(info[i].q.x-x,info[i].q.z-z);if(d>80)return;const sc=cnt[i]*60+d+(have[i][k]>0?0:400);if(sc<bs){bs=sc;bi=i;}});
+      lists.forEach((L,i)=>{if(!L||!info[i])return;const d=Math.hypot(info[i].q.x-x,info[i].q.z-z);if(d>80)return;const sc=cnt[i]*60+d+info[i].no+(have[i][k]>0?0:400);if(sc<bs){bs=sc;bi=i;}});
       if(bi>=0&&have[bi][k]<=0)bi=-1; // ninguém (que ainda não usou) tem essa granada: a jogada sai sem ela
       if(bi>=0&&have[bi][k]>0)have[bi][k]--;
       if(bi<0)continue;const d=Math.hypot(info[bi].q.x-x,info[bi].q.z-z);
@@ -5034,8 +5036,9 @@ class Team{
         if(R.clock>o.t+9&&!hot){oo.done.add(o);continue;}
         if(o.k==='smoke'?R.smokes.some(m=>Math.hypot(m.x-o.x,m.z-o.z)<5):(R.fires.some(f=>Math.hypot(f.x-o.x,f.z-o.z)<5)||oo.l.some(q=>q!==o&&q.k==='molly'&&q.th&&Math.hypot(q.x-o.x,q.z-o.z)<7&&R.clock-q.th<8))){oo.done.add(o);continue;} // molotov e depois smoke na mesma porta é a jogada padrão
         const th=alive.filter(p=>p.nades[o.k]>0&&free(p)&&!p.manual&&Math.hypot(p.x-o.x,p.z-o.z)>10&&Math.hypot(p.x-o.x,p.z-o.z)<75&&!mates(o.x,o.z,o.k==='molly'?6:3,p))
-          .sort((a,b)=>Math.hypot(a.x-o.x,a.z-o.z)-Math.hypot(b.x-o.x,b.z-o.z))[0];
-        if(!th)continue;
+          .sort((a,b)=>Math.hypot(a.x-o.x,a.z-o.z)-Math.hypot(b.x-o.x,b.z-o.z)).find(p=>{const d=Math.hypot(p.x-o.x,p.z-o.z);if(d>THROW_R-6||!this.lobOK(p,o.x,o.z,o.k))return true; // vai como lineup
+            const q=planNade(o.k,p.x,p.z,o.x,o.z,nadeT0(o.k,d),nadeEye(o.k,p.x,p.z,d));return q&&q.err<2||!!nadeSpot(o.k,p,o);}); // só quem tem ângulo de verdade; senão tenta de novo daqui a pouco
+        if(!th){cd.ctopen=R.clock+.8;continue;}
         oo.done.add(o);o.th=R.clock;const d=Math.hypot(th.x-o.x,th.z-o.z);
         cd.ctopen=R.clock+.8;throwIt(th,o.k,o.x,o.z,o.k==='smoke'?4:3,{lu:d>THROW_R-6||!this.lobOK(th,o.x,o.z,o.k)?1:0});
 
@@ -5153,6 +5156,7 @@ class Team{
         const spots=names?names.map(n=>PLACES[n]).filter(Boolean):this.forwardSpots(p,HE_R+4,THROW_R-4);
         for(const k of (surplus?['he','molly','flash']:['he','molly'])){
           if(!p.nades[k])continue;
+          if(this.side==='T'&&!R.planted&&R.timeLeft>14&&p.nades[k]<=p.steps.reduce((n,x,i)=>n+(i>=p.si&&x.t==='util'&&x.kind===k&&x.src==='pb'?1:0),0))continue; // é a da jogada que está para sair
           const sp=spots.filter(s=>{const d=Math.hypot(s.x-p.x,s.z-p.z);return d>HE_R+4&&d<THROW_R-4&&this.lobOK(p,s.x,s.z,'he')&&!mates(s.x,s.z,HE_R,p)&&!used(s.x,s.z)&&([...this.intel.values()].some(v=>R.clock-v.t<(surplus?(12):(12))&&Math.hypot(v.x-s.x,v.z-s.z)<14)||(surplus&&false&&dgFor(this.side).some(c=>c.w>(1.8)&&Math.hypot(c.x-s.x,c.z-s.z)<12))||(lateT&&(this.execd||R.planted)));});
           if(!sp.length)continue;
           const t=pick(sp);
@@ -6789,8 +6793,14 @@ function arcOK(x0,z0,x1,z1,kind){
   if(ARC.size>6000)ARC.clear();ARC.set(k,v);return v;
 }
 const NPLAN=new Map(),NADE_TOL={smoke:3,molly:3,flash:5,he:4};
+/* Mirage: pontos de arremesso conferidos na malha, para onde o ponto de espera fica embaixo de parede: no fim da Rampa e no Palácio nenhum
+   arco chega em Entrada CT, Selva e Escadas; uns passos para o lado, chega. (B: lado da Van, para a molotov dos Apartamentos) */
+const NSPOT=IS_MIR?[[25,19],[38.5,36],[-42.5,-43.5]]:[];
+const nadeEye=(k,x,z,d)=>hAt(x,z)+NADE_EYE+((k==='smoke'||k==='molly')&&d>18?40/HU:0);
 /* v228: daqui não tem ângulo: o ponto mais perto (até ~9 u) de onde a granada cai no alvo */
 function nadeSpot(kind,p,tg){
+  for(const [x,z] of NSPOT){const e=Math.hypot(x-p.x,z-p.z),d=Math.hypot(tg.x-x,tg.z-z);if(e<1||e>13.5||d<8||Math.abs(hAt(x,z)-hAt(p.x,p.z))>3.5)continue;
+    const q=planNade(kind,x,z,tg.x,tg.z,nadeT0(kind,d),nadeEye(kind,x,z,d));if(q&&q.err<NADE_TOL[kind]*.7&&dvLen({x:p.x,z:p.z},{x,z})<e*1.4+2)return {x,z};}
   const C=[];{const P=findPath(p.x,p.z,tg.x,tg.z,0,false)||[];let px=p.x,pz=p.z,run=0;for(const w of P){const L=Math.hypot(w.x-px,w.z-pz);if(run+L>2&&run+L<10)C.push({x:w.x,z:w.z});run+=L;px=w.x;pz=w.z;if(run>10)break;}}
   for(const r of [2.5,5,8])for(let i=0;i<8;i++){const a=i*.785+r;C.push({x:p.x+Math.sin(a)*r,z:p.z+Math.cos(a)*r});}
   C.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));
