@@ -1316,6 +1316,11 @@ for(let r=0;r<N;r++)for(let c=0;c<N;c++){
   let w=0;for(let dr=-GS;dr<=GS&&!w;dr++)for(let dc=-GS;dc<=GS;dc++)if(solidCell(c+dc,r+dr)){w=1;break;}
   nearWall[r*N+c]=w;
 }}
+/* v242: Dust2: arcos, vigas e toldos que a grade lia como chão 3 a 5 m acima do piso (a malha 3D está livre embaixo): o bot segurava flutuando
+   (Canto Pit) ou contornava o vazio. [salto, tamanho, piso*10, ...] */
+if(!IS_MIR){const L=[10083,7,32,4225,4,61,6650,1,59,255,1,59,254,2,59,254,2,59,253,2,59,254,2,59,253,1,60,255,1,60,4523,8,60,249,5,60,2095,3,61,253,4,61,762,1,62,250,1,59,255,1,59,243,13,59,9894,2,63,252,4,63,253,3,63,253,3,63,253,4,63,252,4,63,253,3,63,216,1,63,36,3,63,5308,7,62,249,1,62,369,1,69,255,1,69,442,1,112,1267,1,105,250,6,105,1,1,105,1380,7,63,249,6,63,492,1,60,255,2,60,254,2,60,219,4,61,31,1,60,255,1,60,255,2,60,254,2,60,254,1,60,6070,5,103,248,12,103,1,11,103,232,12,103,1,11,103,238,5,103,4,5,103];for(let i=0,k=0;k<L.length;k+=3){i+=L[k];for(let n=L[k+1];n--;i++)HT[i]=L[k+2]/10;}
+  // paredão da Varanda no Meio: uma coluna de meia altura virava rampa e o bot tentava subir por ela; a parede é reta
+  for(let r=z2r(-8),c=x2c(-1.8);r<=z2r(5.2);r++)HT[r*N+c]=HT[r*N+c-1];}
 /* v240: folhas ABERTAS das portas da Dust2 (B, Meio, Long): eram só desenho e o bot passava por dentro da madeira. Valor 5 = folha: corpo e rota
    contornam pelo vão; o chão desenhado não muda. Faixas tiradas da malha das portas: [salto, tamanho, ...] */
 if(!IS_MIR){const L=[13379,1,252,1,1,2,763,2,254,2,254,1,259,2,253,3,253,2,253,2,254,2,253,1,6452,3,247,1,6,4,246,1,7,2,246,3,254,4,254,2,11578,2,252,3,252,3,5,1,253,4,251,3,253,1,5627,2,253,2,5,3,251,4,252,2];for(let i=0,k=0;k<L.length;k+=2){i+=L[k];for(let n=L[k+1];n--;i++)if(!solid[i])solid[i]=5;}}
@@ -1549,7 +1554,7 @@ function clearH(x,z,rad){ // vale pular por cima de caixa baixa (tipo 2); nunca 
 }
 function walkable(ax,az,bx,bz,upper){
   const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.55));
-  let ph=null,pc=z2r(az)*N+x2c(ax);
+  let ph=upper?hAtUpper(ax,az):hAtGround(ax,az),pc=z2r(az)*N+x2c(ax); // v242: conta desde o pé (o 1º passo passava sem conferir: colado na mureta, "ia reto" por cima dela para sempre)
   for(let i=1;i<=n;i++){const t=i/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t;
     if(!clearAt(x,z,.85))return false;
     const h=upper?hAtUpper(x,z):hAtGround(x,z);
@@ -2743,7 +2748,11 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     const via0=!this.manual&&cs0&&cs0.t==='go'&&cs0.mode!=='rush'&&nx0&&(nx0.t==='go'||nx0.t==='hold');
     const hj_=(!this.manual)&&!via0,a=(this.slot*2.399+(this.team.side==='T'?0:1.3)+(via0?Math.random()*1.2:0)+(hj_?G.roundNo*2.31+this.slot*.9:0)),rad=(1.4+(this.slot%3)*.7)*(via0?2.6:1)*(hj_?1.6:1);
     if(!exact)for(const k of [1,.6,.3]){const ox=tx+Math.cos(a)*rad*k,oz=tz+Math.sin(a)*rad*k;if(clearAt(ox,oz,.9)&&walkable(ox,oz,tx,tz,this.pathUpper)&&Math.abs(hAtGround(ox,oz)-hAtGround(tx,tz))<1){tx=ox;tz=oz;break;}}
-    const cs=this.steps&&this.steps[this.si];HOPM=(!this.manual);const sd_=this.manual?0:this.slot+1+(this.team.side==='T'?0:7)+(G.roundNo*7.31+(Math.random()<.35?Math.floor(Math.random()*5)*3.7:0)),win_=!!(cs&&cs.win);
+    const cs=this.steps&&this.steps[this.si];
+    if(!exact&&!this.manual&&cs&&(cs.t==='hold'||cs.t==='sync')&&this.restBad(tx,tz)){ // v242: ninguém marca posição no vão da porta nem dentro da mureta
+      const lk=cs.look?resolve(cs.look):null,see=lk&&gridLOSsolid(tx,tz,lk.x,lk.z),q=this.exitTo((x,z)=>clearAt(x,z,.75)&&!this.restBad(x,z)&&(!see||gridLOSsolid(x,z,lk.x,lk.z)),6,tx,tz);
+      if(q){tx=q[q.length-1].x;tz=q[q.length-1].z;}}
+    HOPM=(!this.manual);const sd_=this.manual?0:this.slot+1+(this.team.side==='T'?0:7)+(G.roundNo*7.31+(Math.random()<.35?Math.floor(Math.random()*5)*3.7:0)),win_=!!(cs&&cs.win);
     this.path=null;
     {const R_=G.R;PF_EX=((!this.manual)&&R_&&G.phase==='live'&&!R_.planted&&R_.clock>=4&&R_.clock<45&&!this.target&&!this.hasBomb&&!(this.team.side==='T'&&this.team.execd))?memGrid(this.team.side):null;}
     const vias=this.altVias(cs,tx,tz);
@@ -2755,6 +2764,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     }
     if(!this.path)this.path=findPath(this.x,this.z,tx,tz,sd_,win_,this.pathUpper);HOPM=false;PF_EX=null;this.pi=0;this.stuckT=0;this.lastX=this.x;this.lastZ=this.z;}
   followPath(dt,stop,mode,tol){
+    if(this.xg)return false; // saindo de um canto (freeTick)
     if(this.pfDefer){const a=this.pfDefer;if(PF.used<=PF.budget)this.setPath(a[0],a[1],a[2]);if(this.pfDefer){this.moving=false;return false;}}
     if(!this.path||this.pi>=this.path.length)return true;
     if(this.cnWait>0){ // fatiando o ângulo: para antes da quina e olha para o lado que vai abrir
@@ -2876,12 +2886,12 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       if(!ok2)blocked=true;
     }
     // waypoint colado em quina de parede: perto o bastante, considera alcançado
-    if(blocked&&d<2.6){this.pi++;this.stuckT=0;this.lastX=this.x;this.lastZ=this.z;return this.pi>=this.path.length;}
+    if(blocked&&d<2.6&&this.skipOK()){this.pi++;this.stuckT=0;this.lastX=this.x;this.lastZ=this.z;return this.pi>=this.path.length;}
     this.moving=true;this.walking=mode==='walk';this.moveAng=Math.atan2(dx,dz);
     /* a camada (chão do CT x Varanda) é decidida por layerGuard() a cada passo */
     this.stuckT+=dt;
     // engarrafamento: parado perto do waypoint (colegas na frente) -> considera alcançado e segue
-    if(this.stuckT>.8&&d<2.8&&Math.hypot(this.x-this.lastX,this.z-this.lastZ)<.4){
+    if(this.stuckT>.8&&d<2.8&&this.skipOK()&&Math.hypot(this.x-this.lastX,this.z-this.lastZ)<.4){
       this.pi++;this.stuckT=0;this.lastX=this.x;this.lastZ=this.z;return this.pi>=this.path.length;
     }
     if(this.stuckT>1.3){
@@ -2897,6 +2907,12 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     }
     return false;
   }
+  /* v242: pular um ponto da rota só se o próximo está livre em linha reta (pulava o contorno da folha da porta e ficava empurrando a madeira) */
+  skipOK(){
+    const w=this.path[this.pi+1];if(!w)return true;
+    const L=Math.hypot(w.x-this.x,w.z-this.z),n=Math.ceil(Math.min(L,6)/.3);
+    for(let i=2;i<=n;i++){const t=i*.3/L;if(t>1)break;if(!clearAt(this.x+(w.x-this.x)*t,this.z+(w.z-this.z)*t,.36))return false;}
+    return true;}
   detour(){
     const nxt=this.path&&this.path[Math.min(this.pi+1,this.path.length-1)];if(!nxt)return false;
     const cc=x2c(this.x),rr=z2r(this.z);let best=null,bs=1e9;
@@ -6347,7 +6363,8 @@ function lgSep(x,z,y,q){
 function lgReplan(pl){
   if(!pl.path||!pl.path.length||G.now-(pl._lgT||-9)<.5)return;
   pl._lgT=G.now;const e=pl.path[pl.path.length-1];
-  try{pl.setPath(e.x,e.z,true);}catch(er){}
+  const k=[pl.stuckT,pl.lastX,pl.lastZ];try{pl.setPath(e.x,e.z,true);}catch(er){}
+  [pl.stuckT,pl.lastX,pl.lastZ]=k; // refazer a rota não apaga que ele está preso
 }
 /* v188: andar do jogador na Mirage, pela continuidade da altura do pé */
 function mirLayer(p){
@@ -6385,11 +6402,12 @@ function layerGuard(pl){
   const k=z2r(pl.z)*N+x2c(pl.x),k0=g.k;
   if(k===k0){g.x=pl.x;g.z=pl.z;return;}
   const lay=(kk,up)=>up&&SG[kk]>0?SG[kk]:HT[kk]; // altura do piso da célula na camada
+  if(pl.upper&&!(SG[k0]>0))pl.upper=false; // v242: já saiu da laje: valia "andar de cima" fora dela e todo passo era desfeito (preso na caixa da Rampa CT)
   const h0=lay(k0,pl.upper);
   const exempt=pl.airT>0||pl.climbT>0||CLIMB[k]||CLIMB[k0]||solid[k]===2||solid[k0]===2;
   let up=pl.upper,ok=true;
   if(up){
-    if(SG[k]>0){ if((SG[k]-h0>1.35&&!exempt)||(USOL&&USOL[k]))ok=false; }  // em cima: degrau para baixo pode, para cima não; parede do andar de cima não passa
+    if(SG[k]>0){ if((SG[k]-h0>1.35&&!exempt)||(USOL&&USOL[k]&&!USOL[k0]&&!(pl.xg&&!pl.xg.rest)))ok=false; }  // em cima: degrau para baixo pode, para cima não; parede do andar de cima não passa
     else if(h0-HT[k]>1.35){ if(slabEdge(k0,k))up=false; else ok=false; } // queda: só pela borda aberta
     else if(HT[k]-h0>1.35&&!exempt)ok=false;
     else up=false;                                                        // saiu andando pelo lado do A
@@ -6402,6 +6420,54 @@ function layerGuard(pl){
   if(up!==pl.upper){pl.upper=up;lgReplan(pl);} // trocou de camada: a rota antiga era da outra camada
   g.x=pl.x;g.z=pl.z;g.k=k;
 }
+/* v242: ninguém fica enganchado em objeto nem parado em lugar ruim, em qualquer ponto dos mapas.
+   Preso (quer andar e não sai do lugar por 1,2 s): sai andando célula a célula até um chão com espaço e refaz a rota.
+   Parado no vão/folha de uma porta ou com o corpo dentro de uma mureta: dá uns passos até um ponto livre que ainda veja o ângulo. */
+Object.assign(Player.prototype,{
+  stepH(k){const S=REAL.ctSlabGrid;return !ML&&this.upper&&S&&S[k]>0?S[k]:HT[k];},
+  byLedge(x,z,r){const h=this.stepH(z2r(z)*N+x2c(x));for(let a=0;a<8;a++){const k=z2r(z+Math.sin(a*.785)*r)*N+x2c(x+Math.cos(a*.785)*r);if(!solid[k]&&this.stepH(k)-h>1.35)return true;}return false;},
+  restBad(x,z){
+    for(const d of DOORS){const u=d.ax==='x'?z-d.z:x-d.x,o=d.ax==='x'?x-d.x:z-d.z;if(Math.abs(u)<1.5&&Math.abs(o)<d.hw+.6)return true;}
+    for(let a=0;a<8;a++)if(solid[z2r(z+Math.sin(a*.785)*.9)*N+x2c(x+Math.cos(a*.785)*.9)]===5)return true;
+    return this.byLedge(x,z,.6);},
+  /* caminho curto por células livres (sem escalar nem despencar) até a primeira que passa no teste */
+  exitTo(test,mx,sx,sz,hop){ // hop: vale pular (sobe 1,8, desce 4,5), só quando não há saída andando
+    const k0=z2r(sz===undefined?this.z:sz)*N+x2c(sx===undefined?this.x:sx),Q=[k0],P=new Map([[k0,-1]]),M=Math.ceil(mx/CELL),c0=k0%N,r0=(k0/N)|0;
+    for(let q=0;q<Q.length&&q<700;q++){const k=Q[q],c=k%N,r=(k/N)|0;
+      if(k!==k0&&test(c2x(c),r2z(r))){const o=[];for(let i=k;i!==k0;i=P.get(i))o.push({x:c2x(i%N),z:r2z((i/N)|0)});return o.reverse();}
+      for(const d of DIRS){const nc=c+d[0],nr=r+d[1],n=nr*N+nc;if(nc<1||nr<1||nc>N-2||nr>N-2||Math.abs(nc-c0)>M||Math.abs(nr-r0)>M||P.has(n)||solid[n]||CLIMB[n]&&!hop)continue;
+        if(!hop&&this.upper&&USOL&&USOL[n])continue;
+        const dh=this.stepH(n)-this.stepH(k);if(dh>(hop?1.8:1.3)||dh<(hop?-4.5:-1.3))continue;
+        if(d[0]&&d[1]&&(solid[r*N+nc]||solid[nr*N+c]))continue;
+        P.set(n,k);Q.push(n);}}
+    return null;},
+  freeTick(dt){
+    const R=G.R,u=this._us&&this._us.R===R?this._us:(this._us={R,x:this.x,z:this.z,t:0,r:0,n:0,at:-99});
+    if(this.xg){const g=this.xg,w=g.p[0];g.t-=dt;
+      if(!w||g.t<=0||(g.rest&&(this.target||this.alert))){this.xg=null;u.t=u.r=0;u.x=this.x;u.z=this.z;
+        if(!g.rest&&this.path&&this.path.length){const e=this.path[this.path.length-1];this.setPath(e.x,e.z,true);}
+        else if(this.st)this.st.jg=null;return;}
+      if(!(this.airT>0)&&Math.abs(this.stepH(z2r(w.z)*N+x2c(w.x))-this.stepH(z2r(this.z)*N+x2c(this.x)))>1.3){this.airT=.45;this.hopA=1;}
+      const dx=w.x-this.x,dz=w.z-this.z,d=Math.hypot(dx,dz),s=(g.rest?3.4:5.5)*dt;
+      if(d<=s){this.x=w.x;this.z=w.z;g.p.shift();}else{this.x+=dx/d*s;this.z+=dz/d*s;}
+      this.moving=true;this.walking=!!g.rest;this.moveAng=Math.atan2(dx,dz);return;}
+    if(Math.hypot(this.x-u.x,this.z-u.z)>.6){u.x=this.x;u.z=this.z;u.t=u.r=0;}
+    if(this.planting||this.defusing||this.ladT>0||this.climbT>0||this.airT>0||this.throwing){u.t=u.r=0;return;}
+    if(this.moving&&this.path&&this.pi<this.path.length){
+      if((u.t+=dt)<1.2)return;u.t=0;
+      u.n=R.clock-u.at<8?u.n+1:0;u.at=R.clock;const mn=.8+u.n*1.3,x0=this.x,z0=this.z,far=(x,z)=>Math.hypot(x-x0,z-z0)>=mn;
+      const p=this.exitTo((x,z)=>far(x,z)&&clearAt(x,z,.75)&&!this.byLedge(x,z,.75),7)||this.exitTo((x,z)=>far(x,z)&&clearAt(x,z,.45),5)||this.exitTo((x,z)=>far(x,z)&&clearAt(x,z,.6),7,this.x,this.z,1);
+      if(p)this.xg={p,t:p.length*.16+.4};
+      return;}
+    const s=this.steps[this.si];
+    if(this.moving||climbAt(this.x,this.z)||this.target||this.alert||this.vis.length||this.flashT>0||s&&(s.aw||!/^(hold|until|sync|wait|cover)$/.test(s.t)||s.t==='hold'&&s.at&&!(this.st&&this.st.arrived))){u.r=0;return;}
+    if((u.r+=dt)<.5)return;
+    if(!this.restBad(this.x,this.z)){u.r=-1;return;}
+    const lk=s&&s.look?resolve(s.look):null,see=lk&&gridLOSsolid(this.x,this.z,lk.x,lk.z);
+    const p=this.exitTo((x,z)=>clearAt(x,z,.75)&&!this.restBad(x,z)&&(!see||gridLOSsolid(x,z,lk.x,lk.z))&&!this.team.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-x,q.z-z)<1.2),5);
+    if(p)this.xg={p,t:p.length*.25+.4,rest:1};else u.r=-6;
+  }
+});
 /* v188: todo método do jogador roda com a grade do andar dele */
 if(ML)for(const k of Object.getOwnPropertyNames(Player.prototype)){
   if(k==='constructor')continue;const ds=Object.getOwnPropertyDescriptor(Player.prototype,k);if(typeof ds.value!=='function')continue;
@@ -6419,7 +6485,7 @@ function stepSim(dt){
       G.phaseT-=dt;if(G.phaseT<=0)beginLive();break;
     case 'live':
       R.update(dt);
-      for(const t of G.teams)for(const p of t.players)if(p.alive)layerGuard(p);
+      for(const t of G.teams)for(const p of t.players)if(p.alive){p.freeTick(dt);layerGuard(p);}
       if(ML)for(const t of G.teams)for(const p of t.players)if(p.alive)mirLayer(p);
       // fotografia para o aprendizado do rival
       if(!R.snapZ&&R.clock>=26&&G.human&&G.human.side==='CT'){R.snapZ={A:0,B:0,M:0};for(const p of G.human.alive())R.snapZ[zoneOf(p.x,p.z)]++;}
