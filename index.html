@@ -3372,7 +3372,7 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1};
+const TAC={ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -5169,17 +5169,19 @@ const BUY_STYLE={rush_b:{fast:1,o:['flash','molly','smoke','he']},long_a:{o:['fl
    o.fix: só os itens que você escolheu à mão (w = arma): esses ficam, o resto ele decide com o dinheiro que sobrar */
 function fixPlan(p,f){const q=emptyPlan(p);for(const k in f||{})if(k==='w')Object.assign(q,f.w);else q[k]=f[k];return q;}
 function makePlan(p,mode,o){
-  o=o||{};const side=p.team.side,fix=o.fix||{},plan=fixPlan(p,fix),sty=o.sty||{},need=o.need||{},ord=sty.o||['smoke','flash','molly','he'];
+  o=o||{};const side=p.team.side,fix=o.fix||{},plan=fixPlan(p,fix),sty=o.sty||{},need=o.need||{},gd=TAC.gd&&side==='CT'&&!sty.fast,ord=gd?[...new Set([(sty.o||[])[0]==='molly'?'molly':'smoke','smoke','molly','flash','he'])]:sty.o||['smoke','flash','molly','he'];
   const spent=planCost(p,plan)+(o.res||0);let left=p.money-spent;
   const rifle=side==='T'?'ak':'m4',smg=side==='T'?'mac10':'mp9',mid=side==='T'?'galil':'famas',own=o.got||(o.lose?null:p.primary),noW=!!fix.w,secOk=!('sec' in fix)&&p.secondary===(side==='T'?'glock':'usp');
   const buy=(c)=>{if(left>=c){left-=c;return true;}return false;},gun=k=>{if(!buy(WEAPONS[k].price))return false;plan.pri=k;return true;};
-  const wa=(side==='CT'?UTIL_WANT2:UTIL_WANT_T)[p.roleKey],want={smoke:wa[0],flash:wa[1],molly:wa[2],he:wa[3]};
+  const wa=gd?(p.roleKey==='awp'?[1,1,1,0]:[1,1,1,1]):(side==='CT'?UTIL_WANT2:UTIL_WANT_T)[p.roleKey],want={smoke:wa[0],flash:wa[1],molly:wa[2],he:wa[3]};
   const tot=()=>plan.smoke+plan.flash+plan.molly+plan.he,nade=k=>{if(k in fix||tot()>=4||plan[k]>=(k==='flash'?2:1)||!buy(nadePrice(k,side)))return false;plan[k]++;return true;};
   const needs=()=>{for(const k of ord)while(plan[k]<(need[k]||0)&&nade(k));};           // 1º: o que a jogada pede dele
   const util=()=>{needs();for(const k of ord)while(plan[k]<want[k]&&nade(k));};          // 2º: o que a função dele costuma levar
   const vest=full=>{if('armor' in fix)return;const al=armorLevel(p);if(full&&al<2&&buy(ARMOR_PRICE[2]-ARMOR_PRICE[al]))plan.armor=2;else if(al<1&&buy(ARMOR_PRICE[1]))plan.armor=1;};
-  const kit=()=>{if(!('kit' in fix)&&side==='CT'&&!p.kit&&buy(UTIL_PRICE.kit))plan.kit=true;};
+  const kit=()=>{if(gd&&mode!=='pistol'&&!sty.kit&&(mode!=='full'||!['anchor','support','lurk'].includes(p.roleKey)))return;if(!('kit' in fix)&&side==='CT'&&!p.kit&&buy(UTIL_PRICE.kit))plan.kit=true;};
   if(mode==='pistol'){
+    if(gd&&(p.roleKey==='support'||p.roleKey==='anchor')){ // demos: 1 smoke e 1 a 2 flashes por time, quase nunca kit
+      needs();if(p.roleKey==='support')nade('smoke');nade('flash');if(p.roleKey!=='support'&&secOk&&left>=300&&buy(300))plan.sec='p250';return plan;}
     if((p.roleKey==='support'||p.roleKey==='anchor')&&!sty.fast){needs();if(p.roleKey==='anchor')kit();if(tot()<1)nade(ord[0]);if(secOk&&left>=300&&buy(300))plan.sec='p250';}
     else vest(false);
     return plan;
@@ -5198,7 +5200,8 @@ function makePlan(p,mode,o){
     vest(true);
     if(sty.kit)kit();
     /* v217: com o dinheiro justo (~4300), a granada-chave vem antes do kit, e entry/AWP só levam kit se sobrar */
-    needs();if(side==='CT'){const k1=ord.find(k=>want[k]);if(k1&&plan[k1]<1)nade(k1);if((p.roleKey!=='entry'&&p.roleKey!=='awp')||left>=1200)kit();}
+    /* v242: CT armado como nas demos: smoke e incendiária para todos (4,9 e 4,4 por time), kit para três, e só depois flash e HE */
+    needs();if(gd){nade(ord[0]);nade(ord[1]);kit();}else if(side==='CT'){const k1=ord.find(k=>want[k]);if(k1&&plan[k1]<1)nade(k1);if((p.roleKey!=='entry'&&p.roleKey!=='awp')||left>=1200)kit();}
     util();
     if(secOk){if(left>=(p.roleKey==='awp'?900:1900)&&buy(700))plan.sec='deagle';else if(p.roleKey==='awp'&&left>=400&&buy(300))plan.sec='p250';} // pistola melhor, primeiro para o AWP
     for(const k of ord)if(left>=1500&&!(k==='he'&&side==='CT'))nade(k); // sobra vira utilitária extra
@@ -5208,11 +5211,12 @@ function makePlan(p,mode,o){
     // meio-buy: gasta só o que passa do necessário para o full buy do próximo round (considerando o bônus de derrota)
     const keep=Math.max(0,(side==='T'?4300:4900)-LOSS_BONUS[Math.min(p.team.lossStreak,4)]);
     left=Math.max(0,p.money-keep-spent);if(left<=0)return plan;
-    vest(false);if(left>=600)kit();
+    vest(false);if(gd)nade('smoke');if(left>=600)kit();
     if(!own&&!noW&&!gun(mid))gun(smg);
     util();return plan;
   }
   if(mode==='force'){
+    if(gd&&left>=WEAPONS[smg].price+950)nade('smoke');
     if(!own&&!noW){
       if(!sty.fast&&left>=WEAPONS[mid].price+650)gun(mid);
       else if(left>=WEAPONS[smg].price+650)gun(smg);
@@ -5221,6 +5225,8 @@ function makePlan(p,mode,o){
     }
     vest(false);util();return plan;
   }
+  if(gd&&p.roleKey!=='awp'&&p.roleKey!=='entry'){ // eco do CT nas demos: 2 a 3 smokes por time, sem estragar a compra do round seguinte
+    const nx=left+LOSS_BONUS[Math.min(p.team.lossStreak,4)];if(nx>=4400)nade('smoke');if(p.roleKey==='support'&&nx>=4600)nade('flash');}
   if(left>=2800)vest(false); // eco: guarda dinheiro
   return plan;
 }
