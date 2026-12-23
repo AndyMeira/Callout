@@ -501,6 +501,7 @@ MIRAGE.MC={
   lanes:{A:{ramp:['Fundo T','Telhado T','Rampa'],jungle:['Beco T','Topo do Meio','Meio','Conector','Selva']},B:{apps:['Beco T','Apartamentos T','Casa','Apartamentos','Cozinha'],short:['Beco T','Topo do Meio','Meio','Janela','Short']}},
   laneDef:{A:'ramp',B:'apps'},laneName:{ramp:'a Rampa',jungle:'a Selva',apps:'os Apartamentos',short:'o Short'},
   look:{A:'Escadas',B:'Cozinha'},stage:{A:'Escadas',B:'Cozinha'},
+  rtE:{A:[[-12,44,'CT'],[-8.5,22,'Selva'],[40,43,'Palácio']],B:[[-40,-10,'Mercado'],[-16,-32,'Arcos'],[-58,-14,'Apartamentos']]}, // v250: por onde o CT entra no retake (espera escondido da bomba)
   catRe:/Short|Janela/,catWord:'Short',
   burst:{A:{smoke:['Escadas'],flash:[{x:1,z:22.3},{x:-3.7,z:20.7}],he:['Tripla','Tetris','Site A'],molly:['Tripla','Palácio']},B:{smoke:['Cozinha'],flash:[{x:-36.7,z:-44.8},{x:-33,z:-41.8}],he:['Van','Site B'],molly:['Fundo B','Canto B']}},
   adapt:['Tripla','Palácio','Escada Palácio','Van','Canto B','Site B','Site A'],
@@ -1415,6 +1416,7 @@ const MC=IS_MIR?MIRAGE.MC:{
   lanes:{A:{long:['Saída T','Fora do Long','Portas Long','Long','Esquina Long'],short:['Meio Baixo','Meio','Topo do Meio','Short','Escada Short']},B:{tunnel:['Pátio T','Túneis Baixos','Túneis Alto','Túneis','Saída Túneis'],mid:['Meio Baixo','Meio','Janela','Portas B']}},
   laneDef:{A:'long',B:'tunnel'},laneName:{short:'Short',long:'Long',mid:'o Meio',tunnel:'os Túneis'},
   look:{A:'Rampa CT',B:'Portas B'},stage:{A:'Rampa CT',B:'Portas B'},
+  rtE:{A:[[27,-43,'Rampa CT'],[21,-36,'Varanda'],[61,-25,'Long']],B:[[-33,-42,'Portas B'],[-28.5,-51,'Janela',1],[-59,-15,'Túneis']]}, // v250: por onde o CT entra no retake (espera escondido da bomba)
   catRe:/Short|Topo do Meio|Meio Leste/,catWord:'Catwalk',
   burst:{A:{smoke:['Rampa CT'],flash:['Esquina Long','Escada Short'],he:['Pit','Escada Short','Site A'],molly:['Pit','Goose']},B:{smoke:['Portas B'],flash:['Site B','Saída Túneis'],he:['Fundo B','Site B'],molly:['Fundo B','Canto B']}},
   adapt:['Pit','Goose','Escada Short','Fundo B','Canto B','Site B','Site A'],
@@ -2485,7 +2487,7 @@ class Player{
     if(this.tradeT>0)this.tradeT-=dt;
     if(!t)return false;
     if(this.team.mode==='save'||this.curMode()==='save'){
-      if(Math.hypot(t.x-this.x,t.z-this.z)>14)return false;
+      if(Math.hypot(t.x-this.x,t.z-this.z)>14&&!(TAC.zm&&this.wpn===WEAPONS.awp&&this.zT>.2))return false; // v250: guardando, mas parado com o scope aberto em cima do inimigo: atira
     }
     this.reactT-=dt;
     if(this.meleeTick(t,dt))return true;
@@ -3640,13 +3642,15 @@ Object.assign(Player.prototype,{
     if(!fighting||this.planting||this.defusing||climbAt(this.x,this.z)){this.sT=Math.max(this.sT,.2);this.sPhase='stand';return null;}
     const t=this.target,mode=this.curMode();
     const d=Math.hypot(t.x-this.x,t.z-this.z);
+    /* v250: AWP com a bala pronta não pula (fechava o scope com o inimigo na mira); o pulo fica para depois do tiro, enquanto puxa o ferrolho */
+    const awS=TAC.zm&&this.wpn===WEAPONS.awp&&!this.knife&&d>9&&this.cd<=.55;
 
       // abertura do duelo: sai de lado já no primeiro contato (ADAD), em vez de ficar parado esperando a reação
       if(this.opn){this.opn=0;if(mode!=='save'&&d>5.5&&this.airT<=0){this.sPhase='stand';this.sT=0;}}
 
     if((mode==='rush'||mode==='save')){
       // entrando/correndo sob fogo longe: pula para ficar difícil de acertar
-      if((this.jumpCd<=0)&&this.airT<=0&&d>14&&Math.random()<dt*.9){this.airT=.55;this.jumpCd=2.5+Math.random()*2;this.say='Pulando';}
+      if(!awS&&(this.jumpCd<=0)&&this.airT<=0&&d>14&&Math.random()<dt*.9){this.airT=.55;this.jumpCd=2.5+Math.random()*2;this.say='Pulando';}
       return null;
     }
     // AWP: depois do tiro (sem abate) não fica parado no ângulo: recua para a cobertura e reaparece
@@ -3666,13 +3670,12 @@ Object.assign(Player.prototype,{
       }
     }
     // 2) pulo para desviar de AWP a média/longa distância
-    if((this.jumpCd<=0)&&this.airT<=0&&d>16&&d<70&&Math.random()<dt*(t.wpn===WEAPONS.awp?1.3:.28)){this.airT=.55;this.jumpCd=3+Math.random()*2;this.strafeNow=true;this.say='Pulando';}
+    if(!awS&&(this.jumpCd<=0)&&this.airT<=0&&d>16&&d<70&&Math.random()<dt*(t.wpn===WEAPONS.awp?1.3:.28)){this.airT=.55;this.jumpCd=3+Math.random()*2;this.strafeNow=true;this.say='Pulando';}
     // 3) strafe / contra-strafe: para para atirar, sai de lado entre rajadas
     if(this.airT>0)return null;
     this.sT-=dt;
     {const lowW=this.wpn===WEAPONS.awp||(this.wpn.slot===1&&this.wpn.rng>=80);this.crouching=this.sPhase==='stand'&&this.crPref!==false&&(d>22||(d>12&&lowCover(this,t)))&&!this.moving&&!this.knife&&!(this.hurtT>.1)&&!(lowW&&d<30);}
     /* v244: AWP não sai de lado na hora do tiro (isso fechava o scope): com a bala pronta ele planta o pé, abre e atira; o passo de lado vem depois, enquanto puxa o ferrolho */
-    const awS=TAC.zm&&this.wpn===WEAPONS.awp&&!this.knife&&d>9&&this.cd<=.55;
     if(awS&&this.sPhase!=='stand'){this.sPhase='stand';this.sT=.3;this.strafeNow=false;}
     if(this.sPhase==='stand'){
       if(!awS&&(d>5)&&(this.sT<=0||(this.hurtT>.15&&Math.random()<dt*3&&this.sT<.25))){
@@ -4379,28 +4382,7 @@ class Team{
       }
     }
     // retake em grupo: junta o time num ponto seguro perto do site, joga utilitária nos cantos do plant e entra junto (defuser por último)
-    if(POST_PLANT[site]&&al.length>=2){
-      const st=PLACES[MC.stage[site]];
-      if(st){
-        const need=Math.max(...al.map(p=>Math.hypot(p.x-st.x,p.z-st.z)/8+Math.hypot(st.x-bp.x,st.z-bp.z)/8+(p.kit?5:10)));
-        const comp=al.filter(p=>!(p.manual&&p.steps[p.si]&&!o.force));
-        if(b.t>need+17&&comp.length>=2&&!comp.some(p=>Math.hypot(p.x-bp.x,p.z-bp.z)<14)){
-
-          const pp=POST_PLANT[site];let ci=0;
-          for(const p of comp){
-            const steps=[go({x:st.x,z:st.z},'run'),syncs('rt',9)];
-            if(p===smokeBy)steps.push(util('smoke',smokeAt));
-            const order_=['he','molly','smoke','flash'].filter(k=>p.nades[k]>0&&!(k==='smoke'&&p===smokeBy));
-            let n=0;for(const k of order_){if(n>=(k==='smoke'?0:2))break;const t=pp[(ci++)%pp.length];steps.push(util(k,{x:t.x,z:t.z}));n++;}
-            if(p!==best)steps.push(go({x:bp.x,z:bp.z},'rush'),{t:'defuse'});
-            else steps.push(wait(1.1),go({x:bp.x,z:bp.z},'rush'),{t:'defuse'});
-            this.give(p,steps,{manual:!!o.force,ack:o.ack?'retake em grupo':'',delay:o.delay!==undefined?o.delay:rnd(.1,.4)});
-          }
-          if(this.isHuman)comm(this,'IGL','Retake em grupo no '+site+'!','you');
-          return;
-        }
-      }
-    }
+    if(POST_PLANT[site]&&al.length>=2&&this.retakeSplit(o,al,site,bp,smokeAt))return;
     // clutch 1vN com tempo de sobra: esconde perto da bomba e só entra no último instante seguro (o T precisa vir ou perder tempo)
     if((al.length===1)&&this.enemy.alive().length>=1&&!o.force){
       const p=al[0],need=Math.hypot(p.x-bp.x,p.z-bp.z)/8+(p.kit?5:10);
@@ -4429,6 +4411,54 @@ class Team{
       const wave=ample?Math.min(2.4,order.indexOf(p)*1.1):0;
       this.give(p,steps,{manual:!!o.force,ack:o.ack?'retake direto na bomba':'',delay:(o.delay!==undefined?o.delay:rnd(.1,.4))+wave});
     }
+  }
+  rtEnt(site){return MC.rtE[site].map((e,i)=>({i,x:e[0],z:e[1],n:e[2],win:e[3],in:e.in||(e.in=dvLen({x:e[0],z:e[1]},PLANT_SPOT[site])/8)}));}
+  /* caminho de cada um até cada entrada: feito aos poucos enquanto a bomba está no chão (rtPrep), para a ordem de retake não engasgar */
+  rtCost(p,e){const c=p._rt&&p._rt.R===G.R&&p._rt[e.i];if(c&&Math.hypot(c.x-p.x,c.z-p.z)<9)return c.L;
+    const L=dvLen(p,e,p);if(!p._rt||p._rt.R!==G.R)p._rt={R:G.R};p._rt[e.i]={x:p.x,z:p.z,L};return L;}
+  rtPrep(){
+    const R=G.R;if(this.rtS&&this.rtS.R===R||!MC.rtE||R.clock<(this.rtN||0)&&this.rtN<R.clock+1)return;this.rtN=R.clock+.05;
+    const E=MC.rtE[R.bomb.site],al=this.alive();if(!E||al.length<2)return;
+    for(let i=0;i<E.length;i++)if(!E[i].in){E[i].in=dvLen({x:E[i][0],z:E[i][1]},PLANT_SPOT[R.bomb.site])/8;return;}
+    for(const p of al)for(let i=0;i<E.length;i++){const c=p._rt&&p._rt.R===R&&p._rt[i];if(!c||Math.hypot(c.x-p.x,c.z-p.z)>7){this.rtCost(p,{i,x:E[i][0],z:E[i][1]});return;}}
+  }
+  /* v250: RETAKE EM GRUPO como os times: cada um vai para a entrada que combina com o caminho dele, espera escondido, e todos entram
+     juntos, por lados diferentes (um grupo por lado). A granada sai antes; quem desarma entra por último. Sem tempo para isso, vai direto */
+  retakeSplit(o,al,site,bp,smokeAt){
+    const R=G.R,b=R.bomb,E=this.rtEnt(site);
+    const comp=al.filter(p=>!(p.manual&&p.steps[p.si]&&!o.force)),n=comp.length;if(n<2)return false;
+    const kit=al.some(p=>p.kit)?5:10,near=p=>Math.hypot(p.x-bp.x,p.z-bp.z)<14; // quem segurava o bomb e está vivo se esconde ali e espera o resto
+    const lim=b.t-kit-6,C=comp.map(p=>near(p)?null:E.map(e=>Math.hypot(p.x-e.x,p.z-e.z)/7.8+e.in>lim?99:this.rtCost(p,e)/7.6));
+    const far=C.map((c,i)=>i).filter(i=>C[i]);if(!far.length)return false;
+    let best=null,bs=1e9;const pick_=[];
+    const rec=k=>{
+      if(k===far.length){
+        const cnt=E.map(()=>0);let T=0,S=0,I=0;pick_.forEach((e,m)=>{const c=C[far[m]][e];T=Math.max(T,c);S+=c;cnt[e]++;I=Math.max(I,E[e].in);});
+        if(T+I>lim)return;
+        const used=cnt.filter(Boolean).length+(far.length<n?1:0); // um lado só: fácil de segurar; três lados com pouca gente: ninguém troca o abate
+        const sc=T+S/far.length*.4+(used<2?6:0)+(used>2?(far.length>3?2:7):0);
+        if(sc<bs){bs=sc;best={a:pick_.slice(),T,I};}return;}
+      for(let e=0;e<E.length;e++)if(C[far[k]][e]<90){pick_[k]=e;rec(k+1);}};
+    rec(0);if(!best)return false;
+    const at=comp.map((p,i)=>C[i]?E[best.a[far.indexOf(i)]]:null),eta=comp.map((p,i)=>C[i]?C[i][best.a[far.indexOf(i)]]:0);
+    let def=0;comp.forEach((p,i)=>{const v=q=>(comp[q].kit?0:9)+eta[q]*.2+(comp[q].roleKey==='awp'?1:0);if(v(i)<v(def))def=i;});
+    const slack=b.t-(best.T+best.I+kit),pp=POST_PLANT[site],hot=[...this.intel.values()].filter(v=>R.clock-v.t<10).map(v=>({x:v.x,z:v.z})),used=[];
+    let sm=0,fl=0;
+    comp.forEach((p,i)=>{
+      const e=at[i],from=e||p,steps=[e?go({x:e.x,z:e.z},'run'):go(this.hideNear({x:p.x,z:p.z},[]),'run'),syncs('rt',Math.max(3,Math.min(best.T-eta[i]+2.5,slack-5)))];
+      if(slack>9){
+        const T_=k=>[...hot,...pp].filter(t=>{const d=Math.hypot(t.x-from.x,t.z-from.z);return d>10&&d<THROW_R&&Math.hypot(t.x-bp.x,t.z-bp.z)>(k==='molly'?8:4)&&!used.some(u=>Math.hypot(u.x-t.x,u.z-t.z)<6)&&!at.some(q=>q&&Math.hypot(q.x-t.x,q.z-t.z)<9);}).slice(0,4).find(t=>this.lobOK(from,t.x,t.z,k));
+        if(!sm&&smokeAt&&i!==def&&p.nades.smoke>0&&Math.hypot(smokeAt.x-from.x,smokeAt.z-from.z)<THROW_R&&this.lobOK(from,smokeAt.x,smokeAt.z,'smoke')){sm=1;steps.push(util('smoke',smokeAt));}
+        else for(const k of ['molly','he'])if(p.nades[k]>0){const t=T_(k);if(t){used.push(t);steps.push(util(k,{x:t.x,z:t.z}));break;}}
+        if(fl<2&&p.nades.flash>0){const t=T_('flash')||(Math.hypot(bp.x-from.x,bp.z-from.z)<THROW_R?bp:null);if(t){fl++;steps.push(util('flash',{x:t.x,z:t.z}));}}
+      }
+      const w=(e?Math.max(0,best.I-e.in):best.I)*.8+(i===def?1.1:0);if(w>.3)steps.push(wait(Math.min(w,4)));
+      const g=go({x:bp.x,z:bp.z},'rush');if(e&&e.win)g.win=1;steps.push(g,{t:'defuse'});
+      this.give(p,steps,{manual:!!o.force,ack:o.ack?'retake em grupo':'',delay:o.delay!==undefined?o.delay:rnd(.1,.4)});
+    });
+    this.rtS={R,at:at.map(e=>e?e.n:'bomb'),T:best.T,slack};
+    if(this.isHuman){const g={};at.forEach(e=>{if(e)g[e.n]=(g[e.n]||0)+1;});comm(this,'IGL','Retake no '+site+': '+Object.keys(g).map(k=>g[k]+' '+k).join(', ')+'. Entra junto!','you');}
+    return true;
   }
   /* v207: ponto de peek no defuse: com linha de visão da C4, a 7–16 m, o mais perto do jogador (pro não corre até em cima da bomba) */
   defPeek(p,bp,taken){
@@ -4679,6 +4709,7 @@ class Team{
       const th=this.alive().filter(p=>p.nades.molly>0&&!p.target&&Math.hypot(p.x-R.bomb.x,p.z-R.bomb.z)<THROW_R-2).sort((a,b)=>Math.hypot(a.x-R.bomb.x,a.z-R.bomb.z)-Math.hypot(b.x-R.bomb.x,b.z-R.bomb.z))[0];
       if(th){this.mollyAt=G.now;this.give(th,[util('molly',{x:R.bomb.x,z:R.bomb.z})],{insert:true,delay:.15});comm(this,th.name,'Molotov na bomba!','warn');}
     }
+    if(R.planted&&this.side==='CT'&&R.bomb.state==='planted')this.rtPrep();
     if(R.planted&&this.side==='CT'&&!this.retaken&&R.clock>=this.retakeAt){this.retaken=true;if(this.isHuman&&!G.autoplay)comm(this,'','Bomba plantada! O time só vai defusar quando você mandar: use Retake (V) ou clique na bomba.','warn');else this.retake({});}
   }
   /* ---- utilitárias por iniciativa dos jogadores (ligado nos dois times; o seu time pode desligar no botão) ---- */
@@ -7513,25 +7544,25 @@ sun.shadow.camera.layers.enable(SIL_L.CT);sun.shadow.camera.layers.enable(SIL_L.
 /* v213: quem está dentro da smoke aparece só como silhueta escura (desenhada por cima da fumaça, sem detalhe nem cor de time) */
 const SMK_L=5,SMK_M=new THREE.MeshBasicMaterial({color:0x23262b,transparent:true,opacity:.62,depthWrite:false});
 /* v236: LUNETA. Só o lance: o AWP do seu time está parado e cravado e alguém entra na mira (ou o time acabou de ver ou ouvir alguém
-   bem ali): a visão dele aparece no canto. v240: fica enquanto ele segue cravado (2,5 s sem alvo, 1,8 s depois do tiro) e some logo que ele larga a mira;
-   com o jogo abaixo de ~40 quadros por segundo volta ao tempo curto, para não pesar. É a mesma cena desenhada de novo, só nesse quadrinho */
+   bem ali): a visão dele aparece no canto. v240: fica enquanto ele segue cravado (2,5 s sem alvo, 1,8 s depois do tiro) e some logo que ele larga a mira.
+   v250: vale em qualquer aparelho; no lento a imagem é guardada e redesenhada a cada poucos quadros (S.nf), em vez de a janela sumir. É a mesma cena desenhada de novo, só nesse quadrinho */
 const SCP={cut:null,p:null,on:0,off:0,k:0,sh:null,tg:null,ang:0,pit:0,cam:new THREE.PerspectiveCamera(14,1,.4,320),el:null,sky:new THREE.Color(0xa9bccb)};
 SCP.cam.layers.enable(3);SCP.cam.layers.enable(4);
 function scopeShot(f){if(f.by&&f.by===SCP.p)SCP.sh={t:0,hit:!!f.hit,v:f.by.target||SCP.tg};}
 function scopeTick(dt){
   const R=G.R,live=!NOGL&&!G.demo&&R&&G.phase==='live'&&(cam.kb||0)<.05&&!$('hud').hidden,S=SCP;
   const want=q=>q.alive&&q.wpn===WEAPONS.awp&&q.zT>.12&&(q.target||near(q)||wait(q));
-  /* v243: posicionado no ângulo, esperando o tiro: a visão fica aberta o tempo todo (só com linha livre à frente; em aparelho lento volta ao modo curto por 20 s) */
+  /* v243: posicionado no ângulo, esperando o tiro: a visão fica aberta o tempo todo (só com linha livre à frente) */
   const post=q=>{const s=q.steps[q.si];return !!s&&(s.t==='until'||s.t==='hold'&&(!s.at||q.st&&q.st.arrived))&&!q.flashT&&!q.saving;};
-  const wait=q=>{if(S.slow||S.wb>0||S.cd>0||!post(q)||q.zT<(S.p===q?.12:.6))return false;for(let r=3;r<=14;r+=1)if(solidTall(q.x+Math.sin(q.face)*r,q.z+Math.cos(q.face)*r))return false;return true;};
-  const near=q=>{for(const [id,v] of q.team.intel){if(R.clock-v.t>(S.slow?1.2:3))continue;const e=q.team.enemy.players.find(o=>o.id===id);if(!e||!e.alive)continue;
-    const d=Math.hypot(v.x-q.x,v.z-q.z);if(d>8&&d<70&&Math.abs(angDiff(q.face,Math.atan2(v.x-q.x,v.z-q.z)))<(S.slow?.16:.24)&&gridLOSsolid(q.x,q.z,v.x,v.z))return true;}return false;};
-  S.ft=(S.ft||.016)+(Math.min(dt,.1)-(S.ft||.016))*.04;{const w=S.slow;S.slow=S.slow?S.ft>.021:S.ft>.026;if(S.slow&&!w&&S.on)S.wb=20;}if(S.wb>0)S.wb-=dt;
+  const wait=q=>{if(S.cd>0||!post(q)||q.zT<(S.p===q?.12:.6))return false;for(let r=3;r<=14;r+=1)if(solidTall(q.x+Math.sin(q.face)*r,q.z+Math.cos(q.face)*r))return false;return true;};
+  const near=q=>{for(const [id,v] of q.team.intel){if(R.clock-v.t>3)continue;const e=q.team.enemy.players.find(o=>o.id===id);if(!e||!e.alive)continue;
+    const d=Math.hypot(v.x-q.x,v.z-q.z);if(d>8&&d<70&&Math.abs(angDiff(q.face,Math.atan2(v.x-q.x,v.z-q.z)))<.24&&gridLOSsolid(q.x,q.z,v.x,v.z))return true;}return false;};
+  S.ft=(S.ft||.016)+(Math.min(dt,.1)-(S.ft||.016))*.04;S.nf=S.ft>.045?4:S.ft>.026?3:S.ft>.0205?2:1; // aparelho lento: a janela fica, mas só é redesenhada a cada 2 a 4 quadros
   let p=null;if(live){p=S.p&&(S.sh||want(S.p))?S.p:G.human.players.find(want)||null;}
-  if(S.sh&&((S.sh.t+=dt)>(S.slow?.8:1.8)||S.sh.t>.7&&S.p&&S.p.alive&&S.p.target&&S.p.target.alive&&S.p.target!==S.sh.v)){if(S.sh.v&&!S.sh.v.alive&&!(S.p&&want(S.p))){S.on=0;S.p=null;S.tg=null;p=null;S.cd=1.2;}S.sh=null;}
+  if(S.sh&&((S.sh.t+=dt)>1.8||S.sh.t>.7&&S.p&&S.p.alive&&S.p.target&&S.p.target.alive&&S.p.target!==S.sh.v)){if(S.sh.v&&!S.sh.v.alive&&!(S.p&&want(S.p))){S.on=0;S.p=null;S.tg=null;p=null;S.cd=1.2;}S.sh=null;}
   if(S.cd>0){S.cd-=dt;p=null;}
   if(p){if(S.p!==p){S.p=p;S.age=0;S.sh=null;S.tg=null;S.ang=p.face;S.pit=0;}S.off=0;S.on=1;}
-  else if(S.on&&(!live||(S.off+=dt)>(S.slow||!S.p||!S.p.alive||S.p.knife||S.p.wpn!==WEAPONS.awp?.25:S.p.moving?(post(S.p)?1.6:.4):2.5)&&(S.age>.7||!S.p||!S.p.alive))){S.on=0;S.p=null;S.sh=null;S.tg=null;}
+  else if(S.on&&(!live||(S.off+=dt)>(!S.p||!S.p.alive||S.p.knife||S.p.wpn!==WEAPONS.awp?.25:S.p.moving?(post(S.p)?1.6:.4):2.5)&&(S.age>.7||!S.p||!S.p.alive))){S.on=0;S.p=null;S.sh=null;S.tg=null;}
   S.k+=((S.on?1:0)-S.k)*Math.min(1,dt*12);
   S.age=(S.age||0)+dt;let e=S.el;
   if(!e){if(!S.on)return;e=S.el=document.createElement('div');e.id='scope';e.innerHTML='<i></i><b></b><span></span>';$('hud').appendChild(e);}
@@ -7552,9 +7583,22 @@ function scopeRender(){
   const S=SCP;if(!S.on||!S.el)return;
   const r=S.el.getBoundingClientRect(),c=renderer.domElement.getBoundingClientRect(),m=meshes[S.p.id],vis=m&&m.g.visible,bg=scene.background,ac=renderer.autoClear,su=renderer.shadowMap.autoUpdate,fg=scene.fog;
   if(r.width<20)return;
+  const x0=r.left-c.left,y0=c.bottom-r.bottom,pr=renderer.getPixelRatio(),w=Math.floor(r.width*pr),h=Math.floor(r.height*pr),n=S.nf||1;
+  if(n>1&&S.tx&&S.tx.image.width===w&&S.tx.image.height===h&&S.tp===S.p&&!(S.sh&&S.sh.t<.05)&&++S.fr<n){ // repete a última imagem
+    renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.setViewport(x0,y0,r.width,r.height);renderer.render(S.qs,S.qc);
+    renderer.setViewport(0,0,c.width,c.height);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;return;}
   if(m)m.g.visible=false;if(S.cut)S.cut.value=99;scene.background=S.sky;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
   renderer.setScissorTest(true);renderer.setScissor(r.left-c.left,c.bottom-r.bottom,r.width,r.height);renderer.setViewport(r.left-c.left,c.bottom-r.bottom,r.width,r.height);
   renderer.render(scene,S.cam);
+  S.fr=0;S.tp=S.p;
+  if(n>1){
+    if(!S.tx||S.tx.image.width!==w||S.tx.image.height!==h){if(S.tx)S.tx.dispose();
+      const t=S.tx=new THREE.DataTexture(new Uint8Array(w*h*3),w,h,THREE.RGBFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.unpackAlignment=1;t.needsUpdate=true;
+      if(!S.qs){S.qc=new THREE.Camera();S.qs=new THREE.Scene();S.qm=new THREE.ShaderMaterial({uniforms:{t:{value:t}},depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}'});
+        const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),S.qm);q.frustumCulled=false;S.qs.add(q);}
+      S.qm.uniforms.t.value=t;}
+    renderer.copyFramebufferToTexture(new THREE.Vector2(Math.floor(x0*pr),Math.floor(y0*pr)),S.tx);
+  }
   renderer.setScissorTest(false);renderer.setViewport(0,0,c.width,c.height);
   if(m)m.g.visible=vis;if(S.cut)S.cut.value=1.1;scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
 }
