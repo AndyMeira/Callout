@@ -116,7 +116,7 @@ body.qlow #vig{display:none}
 #cards .pc .st{display:none}
 #cards .pc{overflow:hidden}#cards .pc>div:nth-child(2){min-width:0}#cards .pc .wp{font-size:9.5px}
 #cards .pc .wp,#cards .pc .ut{white-space:nowrap;flex-wrap:nowrap}
-.pc{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--me);padding:3px 7px 4px;cursor:pointer;display:grid;grid-template-columns:16px 1fr auto;gap:0 6px;align-items:center}
+.pc{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--me);padding:3px 7px 4px;cursor:pointer;display:grid;grid-template-columns:16px 1fr auto auto;gap:0 6px;align-items:center}
 .pc:hover{border-color:#4a5b72;border-left-color:var(--me)}
 .pc.sel{background:#1c2633;border-color:#fff;border-left-color:var(--me)}
 .pc.dead{opacity:.4}
@@ -125,7 +125,8 @@ body.qlow #vig{display:none}
 .pc .nm{white-space:nowrap;overflow:hidden}.pc .nm small{overflow:hidden;text-overflow:ellipsis;font:600 9px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
 .pc .st{font:500 10px var(--ui);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc .wp{font:600 10px var(--mono);text-align:right}
-.pc .hp{grid-column:1/4;height:3px;background:#222b37;margin-top:2px;position:relative}
+.pc .pv{font:700 12px var(--mono);min-width:34px;text-align:right}.pc.hurt .pv{color:#e8b04a}.pc.crit .pv{color:var(--bomb)}
+.pc .hp{grid-column:1/-1;height:3px;background:#222b37;margin-top:2px;position:relative}
 .pc .hp i{position:absolute;inset:0 auto 0 0;background:var(--ok)}
 .pc .hp b{position:absolute;inset:0 auto 0 0;background:#8fb8ff;height:1px;top:4px}
 .pc .ut{font:600 10px var(--mono);color:var(--mute);text-align:right;display:flex;gap:4px;justify-content:flex-end;align-items:center;min-height:11px}
@@ -265,7 +266,7 @@ table.st tr.hd td{font:700 11px var(--ui);letter-spacing:.14em;text-transform:up
   #radarWrap.big .rh .lbl{display:inline}
   #cards{position:static;width:auto;flex:1;min-width:0;gap:3px;justify-content:space-between}
   .pc{padding:3px 6px 4px;grid-template-columns:16px 1fr auto;gap:0 6px;flex:1}
-  .pc .n{font-size:15px}.pc .nm{font-size:12.5px}.pc .nm small,.pc .st,.pc .ut .mo{display:none}.pc .wp{font-size:9.5px}.pc .hp{margin-top:2px}.pc .ut{grid-column:auto;padding:0}.pc>div:nth-child(3){display:flex;gap:5px;align-items:center;justify-content:flex-end}.pc{grid-template-columns:14px 1fr auto}.u{width:8px;height:8px}.pc{padding:1px 5px 2px}.pc .nm{font-size:11px}.pc .n{font-size:12px}.pc .hp{height:3px;margin-top:1px}.pc .hp b{top:3px}
+  .pc .n{font-size:15px}.pc .nm{font-size:12.5px}.pc .nm small,.pc .st,.pc .ut .mo{display:none}.pc .wp{font-size:9.5px}.pc .hp{margin-top:2px}.pc .ut{grid-column:auto;padding:0}.pc>div:nth-child(3){display:flex;gap:5px;align-items:center;justify-content:flex-end}.pc{grid-template-columns:14px 1fr auto auto}.pc .pv{font-size:10.5px;min-width:29px}.u{width:8px;height:8px}.pc{padding:1px 5px 2px}.pc .nm{font-size:11px}.pc .n{font-size:12px}.pc .hp{height:3px;margin-top:1px}.pc .hp b{top:3px}
   #callbar{position:static;transform:none;width:auto;min-width:0;padding:6px;gap:5px}
   .tag{font-size:7px}.tag .hpb,.tag .prog{width:17px}
   #callbar{padding:4px;gap:3px}
@@ -301,9 +302,9 @@ table.st tr.hd td{font:700 11px var(--ui);letter-spacing:.14em;text-transform:up
   #callbar .btn{flex:none;padding:7px 10px;font-size:12px}
   .tag{font-size:7px}
   #hint{display:none}
-  #cards{position:static;width:150px;flex:none;gap:2px;order:3}
+  #cards{position:static;width:196px;flex:none;gap:2px;order:3}
   .pc{padding:2px 6px 3px;grid-template-columns:14px 1fr auto;gap:0 5px}
-  .pc .n{font-size:14px}.pc .nm{font-size:12px}.pc .nm small,.pc .st,.pc .ut .mo{display:none}.pc .wp{font-size:9px}.pc .hp{margin-top:2px}.pc .ut{grid-column:auto;padding:0}.pc>div:nth-child(3){display:flex;gap:5px;align-items:center;justify-content:flex-end}.pc{grid-template-columns:14px 1fr auto}.u{width:7px;height:7px}.pc{padding:1px 5px 2px}.pc .nm{font-size:10.5px}.pc .n{font-size:11px}.pc .hp{height:3px;margin-top:1px}.pc .hp b{top:3px}
+  .pc .n{font-size:14px}.pc .nm{font-size:12px}.pc .nm small,.pc .st,.pc .ut .mo{display:none}.pc .wp{font-size:9px}.pc .hp{margin-top:2px}.pc .ut{grid-column:auto;padding:0}.pc>div:nth-child(3){display:flex;gap:5px;align-items:center;justify-content:flex-end}.pc{grid-template-columns:14px 1fr auto auto}.pc .pv{font-size:10.5px;min-width:29px}.u{width:7px;height:7px}.pc{padding:1px 5px 2px}.pc .nm{font-size:10.5px}.pc .n{font-size:11px}.pc .hp{height:3px;margin-top:1px}.pc .hp b{top:3px}
 }
 /* barra de calls compacta: tudo numa linha rolável, sem dica */
 #callbar.mini{flex-direction:row;flex-wrap:nowrap;align-items:center;overflow-x:auto;scrollbar-width:none;gap:4px;padding:4px 6px;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
@@ -586,18 +587,32 @@ function proUtil(sd,ri,ids,trs,lim){ // agenda do round: quando, o quê, onde ca
 function proLook(p,sd){let best=null,bd=1e9;for(const n of (MC.danger||[])){const q=PLACES[n];if(!q)continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d>6&&d<55&&d<bd&&gridLOSsolid(p.x,p.z,q.x,q.z)){bd=d;best=q;}}return best;}
 /* v236: qual trilha de cada round é a do AWP e para onde ele mirava em cada parada (graus; das demos, com luneta): [trilha, ângulos...]; 0 = round sem AWP */
 const PRO_AWP={"CT":{"dust2":[0,0,0,[4,50,65,45,30,20,-165,-100,-35,-35],[4,-50,-45,0,0,-5,-50,5,-85,-15,-95,-80,-50],[4,-35,-30,0,15,15,-5,15,15,10,80,15,-75,-80,-80,-80,-80,-80,-80,-80],[4,55,-140,-45,-30,-35,-60,-65],0,[4,-50,-65,0,15,5,-5,25,40,95,85,80,10,-125,-95],[4,-35,-30,15,5,30],[4,60,170,-50,-15,-55,-50,-40],[0,60,75,45,-70,-50,-95,-160,160,-25,-55,-55,-55,-50,-25],0,0,0,0,0,[4,60,-115,-90,-30,-15,-85,-85,140,100,10,80,-25,-15],[4,-55,-110,0,0,0,10,20,-85,-55,-140,-45,-10,-10,-10],[4,-45,-75,5,10,-5,-5,-5,-175,120,100,135,-90,-20,-40,-80,-85],[1,70,75,35,-70,-50,-50],[4,-50,-90,-5,15,15,0,0,10,5,15,15,-5,-10,-5,-5],[4,65,80,20,5,-65,-55,-55,-40,-40,-50,-155,-50,-55,-50,-50,-50,-55,-60],0,0,0,[3,-60,-55,-5,-5,0,-55,-50,-85,-70,105,120,15,70,-155,-135,-85,-80,-70,-60],0,[3,70,45,20,20,20,-60,-85,-70,-60,-55,-40,-10,20,45,-70],[3,45,-160,-80,-20,-20,-85,145],[3,-5,-35,0,15,15,15],[3,105,80,25,15,-90,-80,-80,-80],0,0,0,0,[2,60,75,20,-10,-75,-70,-45,-25,-55,-95,-50,-50],[2,50,75,20,-10,-55,-145,-55,-20,-15,-20,-20,30,65,15,-50,-50,-50],[2,80,80,10,10,-50,-110,-20,-25,-25],0,0,[3,110,95,50,-45,-100,-25,-45,-60,-75],[3,115,-140,-20,-15,-50,-10,-90,-155],[3,95,-140,-20,-15,-25,-10,-10],[3,65,75,35,-55,-50,-55,-110,-125,-80,-80,-85,-90,-90],[3,-60,-10,-5,-55,-40,-10,10,15,15,10,-30,5,-10,-80,-85,-90,-90,-95],[3,-55,-15,60,95,170,-45,-35,-55,-80],[3,65,75,25,-50,-50,-50,-60],[3,65,75,10,-50,-50,-45,-60,-75,-100],[3,105,170,-85,-30,-25,-70,-60,-70,-110,-5,-10,30,30,25],[3,60,30,30,-30,-80,-35,-90,-60,-65],0,0,0,0,0,[1,40,-140,-80,-45,-20,-80,-85,170,65,180,-100,35,-30],0],"mirage":[0,0,0,[1,170,140,-165,-160,-165,125,105,90,135,95,90],[1,60,105,150,100,105,75,105,-145,160,130,125,125,135,130],0,[1,160,135,155,-160,-160,-175,110,145],[1,35,140,135,135,120,125,125,125],[1,175,155,115,110,110,100,100],[1,160,150,120,110,100,-50,-125,175,165,160],[1,175,155,115,110,90,-150,105,-160,120,55,-35,0,5,75],[0,170,175,-165,-150,-175,125,60,165,90,135],0,0,[4,40,60,120,120,125,175,155,130,175,125],[4,165,170,180,-140,-165,-170,165,90,90,110],[4,175,175,130,135,90,90,90,-25,-120,-160,165,165],[4,155,170,100,110,110,100,100],[4,175,170,90,170,170,55,65,75],[4,170,170,50,75,75,95,95,110,95,100,100],[4,155,170,90,110,110,5,70,50,50,55,55,140],0,[4,40,55,135,115,120,125,125,125,170,125,135,125,125,145,175,170],[4,170,170,120,110,85,-50,-155],0,0,[3,55,95,110,130,-175,125,120,125,125,140,155,165,170],[3,165,165,110,125,135,155,95,-145,-150,-170,115,175,165,-175,145,145,90,90,55,25,30],[3,170,150,100,-175,165,55,65,70],[3,145,150,130,150,75,45,90,75,-160,150,90,140,40,115,105,170,165,165,160],[3,70,80,90,115,80,100,120,110],[3,170,-165,-165,-165,-180,175,90,90,90],[3,145,150,100,110,70,95,-50,45],[3,65,80,130,100,100,165,155,160],[3,-165,160,125,95,40,165,155],0,0,0,0,[4,165,170,135,125,105,-5,45,60,100,125,125],[4,115,100,125,130,125],[4,45,90,135,165,110,95,95,175,160,110,110,125,125],[4,80,115,130,175,160],0,0,0,0,0,[1,170,175,115,-155,110,95,140,15,0,20,105,130,130,130],[1,170,155,120,175,170,55,65,80],[1,160,125,150,-170,150,175,85,80,85,55,40,80,160,165],[1,175,175,-175,-140,140,150,140,55,70],[1,165,170,100,105,105,140,170,-35,-10,-10,45,120],[1,165,165,120,150,100,95,-60],[1,170,155,110,110,15,85,10,50,165,10,75,90],[1,170,165,105,155,90,175,120,120,30],0,0,0,0,0,[4,155,170,85,110,110,45,-45,-5,10,55,120,145,145],[4,170,170,120,155,175,145],[4,35,55,120,125,165,130,130,155,120,120,130,175,175],[4,165,170,115,140,90,105,-105,-145,-155,-140,130,130,135,90,90],[4,155,170,90,110,110,140,-55,-145,165,165],[4,170,170,90,-145,100,-120,-175,-160,-150,125,105,90,90]]},"T":{"dust2":[0,0,0,[4,110,-180,-180,-180,-180,175,150,180,-175,-170,-165,-160,145,110,145,-170,175,175,175,130],0,0,[4,175,-180,-5,-90,-115,-140,-170,-170,-170,-150,-155,180,160,170,-170,-180,105,120],0,0,[4,175,-180,180,165,165,155,150,175,180,-90,-85,-45,-105,-120,-140,-150,-165,170],0,0,0,0,0,[4,160,180,-180,-170,-165,180,175,155,150,-175,170,170,150,170,-145,-130,-85,-45,-80,-110,-135,-120,-5,-155,-145,115],0,[4,135,-180,-180,120,-170,-140,150,175,-170,-180,-180,115,180,-175,-125,175,165,135,105,140,160,180,180],[4,110,-180,-180,180,175,170,180,-180,110,160,155,155,175,165,160,-180,180],[4,100,140,180,-175,175,180,170,140,125,-145,-105,-90,70,160,-170,180,180,180],[4,105,115,165,-145,-150,-165,-180,155,150,175,-175,-165,10,-135,-110,-180,-80,-105,-145,-170,-170,180],0,[4,120,-180,-180,120,-170,-140,-140,-155,120,75,155,130,130,150,155,-170,-170,-160,-165,-165],[3,100,145,145,140,130,180,-75,-105,-80,-120,-170,-125,130,105,130,160,105,-160,-165,180,175],0,0,0,[2,-140,-145,-170,-175,-165,-175,-180,180,90,100,120,140,110,90,85,110,150,170,170],[2,100,165,-175,-165,180,140,180,-180,-170,-160,-160,-170,145,160,155],[2,120,180,180,170,165,165,160,175,135,175,-160,170,-155,-160],[2,-115,-145,-170,-170,-155,-175,180,170,170,160],[2,125,145,145,150,145,-145,-165,135,-155,-175,175,175,175,-170,-175,175,170],[2,135,-180,-180,150,145,150,180,-90,-45,-80,-115,-160,-175,-170,-160,-155,-150,-140,95,145,95,90,115,55,-140,-125],[2,100,155,180,125,-95,-115,160,-180,180,-180,175,-170,-165,-165,170,125,130,130],[2,-90,-115,-145,-150,-165,-160,-160,-180,170,60],[2,135,180,175,180,155,160,135,150,165,-165,170,155,-130,-175,-115,-140,-155,85],0,0,0,0,[3,105,125,150,-140,-140,-140,-165,-165,175,180,175,170,170,170,175],0,0,0,0,0,[1,170,-180,-180,130,170,-145,-140,-60,-15,-80,-175,175,-175,175,180,180,180,165,150,-145,-150,-180,175],0,[1,100,155,-110,115,-180,-140,-140,-140,-165,-170,-170,-165,-160,120,-50,130,160,100,75,95,-85,-90,-90],[1,110,-180,165,-125,-175,175,-180,-180,-180,-135,180,-145,175,175,175,175],0,[1,95,165,180,175,165,-180,-170,-165,-160,-160,-170,120,120,120],[1,120,110,105,145,-135,130,130,130,145,170,-170,-180,-170,-170,-165],[1,-150,-160,-170,-170,-145,170,-180,105,140,110],0,0,0,0,[3,115,-175,130,-105,-140,165,-175,-160,-115,-110,-130,-175,175,110,130,145,-110,-115,-165,75,100,180,85],[3,125,-180,75,150,160,135,-160,-120,-110,-175,-180,180,180,180],[3,100,145,175,-180,-180,180,175,170,155,160,125,130]],"mirage":[0,0,[4,-175,-160,-90,-25,-50,-80,-35,-10,-15,-15,-15,-60,-55,-65,-20,-15,-20],[4,10,-30,-45,-85,-105,175,140,100,0,-35,-65,-40,-15,-15,-20,-50,-70,-75,-90,-95,-95,-105,-150],[4,-155,-110,-35,-55,-70,-65,-55,-45,-35,-25,-40,-150,-30],[4,-165,-150,-70,-75,-75,-100,-100,-130],0,0,0,0,0,0,0,0,0,0,0,0,0,[1,-170,-115,-45,-5,-60,-30,-75,-85,-105,-105,-125,-140,-145,-135,-125,-80,-45,-85],[1,-175,-160,-60,-10,-60,-75,-95,-95,-100,-95,-75,-5,-10,20,-80,-75,-65],[1,155,-110,-25,-20,-40,-105,-125,-125,-135,-150,-75,-45,-10,-10],[1,-155,-110,-20,-30,-85,-105,-125,-125,-145],0,0,0,0,0,[4,-175,-105,-40,-55,-80,-125,-125,-95,-85,-75,-60,-55,-145,150,-175,-75],[4,-10,-35,-60,-80,-120,-30,-35,5,-55,-55,-105,-165,-100,-30,-50,-55,-60],[4,50,-75,-90,-150,-125,-75,-15,-10,-5,-5,-35,-75],[4,-130,-150,-105,-35,-55,-55,-60,-80,-75,-125,-100,-90,-95,-95,-95,-100,-170],[4,-50,-10,0,-55,-85,-70,-85],[4,-50,-80,-65,-40,-80,-55],0,0,0,0,0,[3,-150,-160,-105,-90,-35,-15,65,-45,-25,-10,-25,-35,-50,-60,-70,-80,-80,-75],0,0,[3,-5,-55,-45,-85,140,-45,-30,-30,-30,-70,-85,45,90,-60],[3,10,-25,-65,110,85,-80,-85,-55,-80,-90,-80],0,0,0,0,[2,-180,-65,-115,-115,-160],0,0,0,0,[4,-175,-120,-50,-20,-20,70,30,5,5,-130,-5,-130,-100],0,[4,-180,-165,-70,-15,-15,-20,-35,-55,-60,-55,-55,-55,-70,-70,-45,-10,-20],0,0,0,0,0,0,0,0,[1,-175,-95,-20,-45,-90,-75,-175,95,45,-5,0,-30,-40,-30,-30,-70,-90,-80,-90,-85],0,0]}};
+/* v237: o PRIMEIRO ângulo do AWP em cada um desses rounds: [segundo em que já está de luneta, x, z, mira em graus, quantos segundos fica] */
+const PRO_AWP1={"CT":{"dust2":[0,0,0,0,[8,-6.1,-49.0,-1.1,7],[4,-6.6,-43.2,0.4,3],[10,21.3,-23.0,-54.5,12],0,[5,-4.6,-49.0,-1.8,4],[9,-9.1,-6.4,28.1,2],[12,10.8,-18.0,-41.8,7],0,0,0,0,0,0,[10,16.9,-18.0,-83.9,8],[5,-4.6,-49.0,-1.9,8],[10,-2.3,-4.8,-6.7,5],[8,51.5,-8.8,-51.1,8],[7,-13.2,-48.9,13.9,6],0,0,0,0,[11,-17.8,-18.1,-55.0,10],0,0,[13,16.9,-18.8,-83.0,7],[7,-14.4,-53.3,13.4,12],0,0,0,0,0,0,0,[14,26.6,-46.1,-20.0,2],0,0,[13,21.6,-24.9,-46.7,11],[10,0.6,-11.7,-8.6,3],[10,0.6,-10.6,-9.7,5],[8,54.5,-11.4,-50.2,4],[4,-3.3,-34.6,-3.0,2],0,[10,52.9,-9.7,-50.8,12],[7,59.3,-15.5,-50.0,10],[10,16.9,-18.9,-83.0,12],0,0,0,0,0,0,[11,16.9,-19.0,-81.3,12],0],"mirage":[0,0,0,0,[11,20.8,41.4,77.0,12],0,0,[9,-1.8,36.7,117.9,12],[7,-13.9,-4.0,108.8,12],[7,-15.0,-3.8,108.2,8],[7,-14.8,-3.9,108.4,9],0,0,0,[7,-2.0,37.2,117.6,12],[14,-45.8,-46.0,92.9,4],0,[7,-15.6,-3.2,109.8,12],[10,-9.7,-23.1,53.7,6],[10,3.8,22.5,91.9,10],[7,-16.2,-3.5,108.4,4],0,[7,-1.9,36.8,117.1,2],[14,-17.2,-4.9,87.1,2],0,0,[11,-3.8,1.9,123.3,12],0,[11,-9.7,-22.8,54.8,12],0,[10,20.8,43.3,95.2,12],[13,-38.5,-46.6,89.6,12],[7,-15.2,-3.6,109.3,6],[7,-2.9,29.2,102.1,3],0,0,0,0,0,[8,-14.8,-4.1,95.2,3],[5,-9.8,48.6,127.4,12],[10,4.6,22.7,92.7,12],[4,-9.4,48.5,127.8,12],0,0,0,0,0,[10,-17.0,-3.4,107.7,6],[10,-8.6,-22.2,50.8,7],[12,-41.5,-47.1,86.6,10],0,[7,-15.9,-3.7,107.3,8],[10,-17.1,-3.2,106.9,6],[7,-15.7,-3.1,109.9,3],0,0,0,0,0,0,[7,-16.2,-3.4,108.0,5],[8,-11.3,-11.9,174.0,12],[6,-9.5,48.4,126.9,6],[9,-14.4,-8.9,86.4,5],[7,-16.1,-3.7,107.6,5],[12,-17.2,-3.8,101.5,4]]},"T":{"dust2":[0,0,0,[3,-5.4,48.2,-178.8,8],0,0,[3,-5.4,47.8,-178.8,3],0,0,[3,-5.4,47.6,-178.8,3],0,0,0,0,0,[5,-5.0,23.3,-177.7,5],0,[3,-5.2,53.1,-178.7,3],[3,-4.8,51.5,-177.7,8],[5,-8.6,50.2,178.7,8],[8,8.9,23.1,-145.5,6],0,[3,-5.4,48.5,-178.8,3],[8,26.8,11.8,131.4,2],0,0,0,[11,-57.6,-7.8,-176.3,7],[4,-4.7,50.8,-175.7,7],[3,-8.4,53.1,178.4,5],[10,-55.5,-5.2,-167.4,3],0,[3,-5.4,49.7,-178.5,3],[4,-7.8,52.5,179.7,12],[14,-56.9,-8.2,-167.8,5],[3,-7.9,51.9,179.2,6],0,0,0,0,[8,12.7,26.6,-140.2,3],0,0,0,0,0,[3,-5.5,49.8,-178.7,3],0,[11,18.7,33.8,-140.3,5],[3,-5.2,52.8,-178.2,6],0,[4,-8.5,53.7,179.0,6],[11,26.0,11.2,128.2,8],[10,-62.5,-3.1,169.5,8],0,0,0,0,[3,-4.4,52.6,-175.9,6],[3,-5.7,47.6,-179.8,2],[5,-9.1,51.3,174.7,12]],"mirage":[0,0,0,[7,41.1,20.4,-82.6,10],[9,34.9,-22.3,-69.7,6],[11,32.1,-1.6,-98.8,12],0,0,0,0,0,0,0,0,0,0,0,0,0,0,[10,32.0,-22.9,-54.6,4],[12,29.1,2.4,-122.5,12],0,0,0,0,0,0,[11,27.5,2.2,-123.8,12],[7,42.4,20.1,-82.1,8],[12,34.5,-38.5,-20.9,8],[11,30.7,-22.2,-54.6,2],0,[9,37.8,20.5,-81.6,8],0,0,0,0,0,[11,32.4,-36.7,-15.9,7],0,0,[7,42.4,20.3,-82.7,1],0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,[10,35.2,-17.7,-76.3,2],0,0]}};
+let AW_B=false; // o AWP do time que está montando a jogada vai ter a arma?
+/* vai direto (caminho mais curto) para o ângulo, segura e só depois segue o resto. mx: tempo máximo parado */
+function awpAngle(o,mx){
+  const q=o&&snapPt(o[1],o[2]);if(!q)return null;const a=o[3]*Math.PI/180;
+  return [go(q,'run'),{t:'until',T:o[0]+Math.min(o[4],mx||99),mn:1.6,aw:1,look:{x:q.x+Math.sin(a)*40,z:q.z+Math.cos(a)*40}}];
+}
+/* lista pronta (jogada sua, stack): o AWP abre num ângulo clássico dos pros e depois cumpre a lista */
+function awpFirst(sd,L,tm,mx){
+  const O=(PRO_AWP1[sd][IS_MIR?'mirage':'dust2']||[]).filter(o=>o&&o[0]<=(tm||12));if(!O.length||!L)return L;
+  const h=awpAngle(pick(O),mx||8);return h?[...h,...L]:L;
+}
 /* sorteia o round e dá a trilha do AWP a quem joga de AWP (função 2); as outras ficam sorteadas */
 function proPick(sd,rds,aw){
   const A=PRO_AWP[sd][IS_MIR?'mirage':'dust2']||[],on=TAC.aw&&aw,W=on?rds.map((_,i)=>i).filter(i=>A[i]):[];
   const ri=W.length?pick(W):Math.floor(Math.random()*rds.length),ids=shuffle(rds[ri].map((_,i)=>i)),aim=W.length?A[ri]:null;
   if(aim){const k=ids.indexOf(aim[0]);if(k>=0&&ids.length>2){ids[k]=ids[2];ids[2]=aim[0];}}
-  return {ri,ids,look:(i,j,q)=>{if(!aim||i!==2||ids[2]!==aim[0])return null;const a=aim[j+1]*Math.PI/180;return {x:q.x+Math.sin(a)*20,z:q.z+Math.cos(a)*20};}};
+  const o1=aim&&ids[2]===aim[0]?PRO_AWP1[sd][IS_MIR?'mirage':'dust2'][ri]:0;
+  return {ri,ids,o1,look:(i,j,q)=>{if(!aim||i!==2||ids[2]!==aim[0])return null;const a=aim[j+1]*Math.PI/180;return {x:q.x+Math.sin(a)*20,z:q.z+Math.cos(a)*20};}};
 }
 function proCT(aw){
-  const {ri,ids,look}=proPick('CT',PRC(),aw),rd=PRC()[ri],tr=ids.map(i=>rd[i]),out=[];LAST_PU=proUtil('CT',ri,ids,tr,1e9);
+  const {ri,ids,look,o1}=proPick('CT',PRC(),aw),rd=PRC()[ri],tr=ids.map(i=>rd[i]),out=[];LAST_PU=proUtil('CT',ri,ids,tr,1e9);
   for(let i=0;i<5;i++){const t=tr[i];if(!t){out.push(null);continue;}
-    const st=[];let lastP=null,lj=0;
-    for(let j=1;j<t.length;j++){const [,x,z,wk]=t[j];const q=snapPt(x,z);if(!q)continue;
+    const st=[];let lastP=null,lj=0;const h=i===2&&o1?awpAngle(o1):null,h1=h?o1[0]+o1[4]:0;if(h){st.push(...h);lastP=h[0].to;}
+    for(let j=1;j<t.length;j++){const [,x,z,wk]=t[j];if(h&&t[j][0]<h1)continue;const q=snapPt(x,z);if(!q)continue;
       st.push(go(q,wk?'walk':'run'));const nx=t[j+1];if(nx)st.push({t:'until',T:nx[0]-1.2,look:look(i,j,q)||proLook(q)||{x:nx[1],z:nx[2]}});lastP=q;lj=j;}
     if(!lastP){const q=snapPt(t[0][1],t[0][2]);if(!q){out.push(null);continue;}lastP=q;}
     const lk=look(i,lj,lastP)||proLook(lastP)||SITE_CENTER[zoneOf(lastP.x,lastP.z)==='A'?'B':'A'];
@@ -612,12 +627,12 @@ function stageTrim(l){
   return l.filter((x,i)=>i>=k||i===lg||x.t!=='go');
 }
 function proOpen(dur,aw){
-  const {ri,ids,look}=proPick('T',PRT(),aw),rd=PRT()[ri],tr=ids.map(i=>rd[i]),lim=dur===undefined?Infinity:dur;LAST_PU=proUtil('T',ri,ids,tr,lim);
+  const {ri,ids,look,o1}=proPick('T',PRT(),aw),rd=PRT()[ri],tr=ids.map(i=>rd[i]),lim=dur===undefined?Infinity:dur;LAST_PU=proUtil('T',ri,ids,tr,lim);
   const out=[];
   for(let i=0;i<5;i++){
     const t=tr[i];if(!t){out.push(null);continue;}
-    const st=[];let lastP=null;
-    for(let j=1;j<t.length;j++){const [tt,x,z,wk]=t[j];if(tt>lim)break;const q=snapPt(x,z);if(!q)continue;
+    const st=[];let lastP=null;const h=i===2&&o1?awpAngle(o1):null,h1=h?o1[0]+o1[4]:0;if(h){st.push(...h);lastP=h[0].to;}
+    for(let j=1;j<t.length;j++){const [tt,x,z,wk]=t[j];if(tt>lim)break;if(h&&tt<h1)continue;const q=snapPt(x,z);if(!q)continue;
       st.push(go(q,wk?'walk':'run'));const nx=t[j+1];if(nx&&nx[0]<=lim)st.push({t:'until',T:nx[0]-1.2,look:look(i,j,q)||proLook(q,'T')||{x:nx[1],z:nx[2]}});lastP=q;}
     if(!lastP){out.push(null);continue;}
     const prev=t[Math.max(0,t.length-2)],ang=Math.atan2(lastP.x-prev[1],lastP.z-prev[2]),lk={x:lastP.x+Math.sin(ang)*20,z:lastP.z+Math.cos(ang)*20};
@@ -626,7 +641,7 @@ function proOpen(dur,aw){
 
   return out;
 }
-function tOpen_M(dur,aw){
+function tOpen_M(dur,aw=AW_B){
   if(PRT().length&&Math.random()<.85){const o=proOpen(dur,aw),b=tOpen_M_hand(dur);return o.map((l,i)=>l||b[i]);}
   return tOpen_M_hand(dur);
 }
@@ -1039,6 +1054,7 @@ if(!IS_MIR)(function(){const B={4:atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
       PRÓPRIO A — entre o bolsão do spawn CT e a varanda é parede. Nosso
       grid tinha uma escadinha falsa em x 15.9..17.7 — fechada. A RAMPA
       real do CT pro A (x 24-30, z -47) fica intacta. */
+const HBAN=new Uint8Array(N*N),HOPX=[];
 if(!IS_MIR)(function(){
   const wall=(c0,c1,r0,r1)=>{for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++)solid[r*N+c]=1;};
   wall(58,63,37,38); // 1) diagonal oeste (x -42..-38.7)
@@ -1051,6 +1067,17 @@ if(!IS_MIR)(function(){
      (o bot ficava empurrando o vão de uma célula ao lado do muro). Vira parede; a rota contorna pela passagem aberta em x≈10 */
   for(let r=z2r(53.9);r<=z2r(55.5);r++)for(let c=x2c(-10.2);c<=x2c(9.6);c++){const i=r*N+c;if(solid[i]===2)solid[i]=1;}
   {const i=z2r(54.6)*N+x2c(-9.8);if(solid[i]===0)solid[i]=1;}
+  /* v237: os pros pulam essa mureta direto para o Meio (195 travessias em 3 demos, quase metade entre x -10 e -6 ou 1 e 5).
+     Volta a ser pulável, mas só no trecho largo, longe do vão que prendia o bot */
+  for(let r=z2r(53.5);r<=z2r(56.3);r++)for(let c=x2c(-9.3);c<=x2c(6);c++){const i=r*N+c;if(solid[i]){solid[i]=2;HOPX.push(i);if(c<x2c(-7.6)||c>x2c(4.6))HBAN[i]=1;}} // HBAN: colado na parede o corpo não passa, a rota pula pelo miolo
+})();
+/* v237: passagens dos pros (6 demos): degrau baixo que a grade tratava como parede vira chão; caixa ou beirada que eles pulam
+   sempre vira pulo barato (HOPC). Listas em faixas: [salto, tamanho, ...] */
+const HOPC=new Uint8Array(N*N);
+(function(){const run=(L,f)=>{let i=0;for(let k=0;k<L.length;k+=2){i+=L[k];for(let j=0;j<L[k+1];j++)f(i+j);}};
+  run(IS_MIR?[24233,1,256,2,256,2,256,2]:[9414,4,256,4,4221,1,255,2,1547,1,845,1,256,2,256,2,256,2,3988,4,256,4,5166,2,26950,1,256,1,256,1,256,1,256,1],i=>{solid[i]=0;});
+  if(!IS_MIR)run([5926,1,256,2,9,5,165,2,82,2,9,5,165,2,91,5,165,2,91,5,165,2,91,5,165,2,94,2,162,2,256,2,99,1,157,2,99,1,157,2,99,1,157,2,99,1,13,2,243,1,13,2,749,1,159,4,97,1,159,4,97,1,255,1,1402,14,16,4,5,1,235,14,16,4,240,2,8,4,248,2,8,4,248,4,8,2,248,4,8,2,248,2,256,2,256,2,256,2,256,2,256,2,256,2,256,2,163,2,93,2,164,1,92,2,1531,3,256,3,256,3,256,3,256,3,10654,4,256,5,258,1,5493,3,256,3,11995,3,256,3,256,3,257,2,256,2,415,3,257,2,7018,1,256,1],i=>{if(solid[i]===2)HOPC[i]=1;});
+  for(const i of HOPX)HOPC[i]=1;
 })();
 const climbAt=(x,z)=>{const c=Math.floor((x+HALF)/CELL),r=Math.floor((z+HALF)/CELL);return c<0||r<0||c>=N||r>=N?0:CLIMB[r*N+c];};
 const solidCell=(c,r)=>c<0||r<0||c>=N||r>=N||solid[r*N+c]>0;
@@ -1472,7 +1499,7 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
     for(const d of DIRS){
       const nc=cc+d[0],nr=cr+d[1];
       const hopC=HOPM&&solid[nr*N+nc]===2&&nc>0&&nr>0&&nc<N-1&&nr<N-1;
-      if(solidCell(nc,nr)&&!hopC)continue;
+      if(solidCell(nc,nr)&&!hopC||HBAN[nr*N+nc])continue;
       if(upper&&USOL&&USOL[nr*N+nc])continue; // v207f: parede do andar de cima (malha 3D)
       if(CLIMB[nr*N+nc]&&!win)continue; // degraus/peitoril da janela só em rotas marcadas (win)
       if(!win&&!hopC&&H[nr*N+nc]-H[cur]>1.35)continue;
@@ -1492,7 +1519,7 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
       }
       if(d[0]&&d[1]&&((solidCell(cc+d[0],cr)&&!(HOPM&&solid[cr*N+cc+d[0]]===2))||(solidCell(cc,cr+d[1])&&!(HOPM&&solid[(cr+d[1])*N+cc]===2))))continue;
       const ni=nr*N+nc;if(CLOSED[ni])continue;
-      const g=G_[cur]+d[2]*(BC[ni]+(LT_?LT_[ni]*.9:0)+(PF_EX?PF_EX[ni]*EXPO_W:0)+(FG?FG[ni]:0))+(hopC?(solid[cur]===2?.5:8):0)+(edgeJ?6:0);
+      const g=G_[cur]+d[2]*(BC[ni]+(LT_?LT_[ni]*.9:0)+(PF_EX?PF_EX[ni]*EXPO_W:0)+(FG?FG[ni]:0))+(hopC?(solid[cur]===2?.5:HOPC[ni]?2.5:8):0)+(edgeJ?6:0);
       if(g<G_[ni]){G_[ni]=g;PAR[ni]=cur;h.push(g+hyp(nc-ec,nr-er)*HW,ni);}
     }
   }
@@ -1781,7 +1808,7 @@ const WEAPONS={
  famas:{n:'FAMAS',side:'CT',slot:1,price:1950,dmg:30,iv:.09,acc:.72,rng:95,mv:.45,ar:.7,hs:.2,spd:220,kr:300,tag:'FAM'},
  ak:{n:'AK-47',side:'T',slot:1,price:2700,dmg:36,iv:.1,acc:.8,rng:115,mv:.38,ar:.775,hs:.26,spd:215,kr:300,tag:'AK'},
  m4:{n:'M4A4',side:'CT',slot:1,price:2900,dmg:33,iv:.09,acc:.82,rng:120,mv:.38,ar:.7,hs:.26,spd:225,kr:300,tag:'M4'},
- awp:{n:'AWP',slot:1,price:4750,dmg:115,iv:1.45,acc:.9,rng:420,mv:.08,ar:.95,hs:0,spd:200,kr:100,tag:'AWP'},
+ awp:{n:'AWP',slot:1,price:4750,dmg:115,iv:1.45,acc:.9,rng:420,mv:.08,ar:.975,hs:0,spd:200,kr:100,tag:'AWP'},
  scout:{n:'SSG 08',slot:1,price:1700,dmg:86,iv:1.25,acc:.88,rng:360,mv:.5,ar:.85,hs:.3,spd:230,kr:300,tag:'SCT'},
  nova:{n:'Nova',slot:1,price:1050,dmg:68,iv:.9,acc:.62,rng:24,mv:.6,ar:.5,hs:.1,spd:220,kr:900,tag:'NOV'},
  xm1014:{n:'XM1014',slot:1,price:2000,dmg:46,iv:.34,acc:.6,rng:27,mv:.55,ar:.8,hs:.1,spd:215,kr:600,tag:'XM'},
@@ -1943,7 +1970,7 @@ function fakeB(){if(IS_MIR)return fakeB_M();
    (IEM Rio 2026): aos 15–35 s o T real fica em Fora do Long, Meio Baixo, Suicídio
    e Túneis, com smoke no Xbox e flash nas Portas do Long — e não nas Portas do
    Meio (que os bots ocupavam logo de cara). dur = quanto segura antes de seguir. */
-function tOpen(dur,aw){if(IS_MIR)return tOpen_M(dur,aw);
+function tOpen(dur,aw=AW_B){if(IS_MIR)return tOpen_M(dur,aw);
   if(PRT().length&&Math.random()<.85){const o=proOpen(dur,aw),b=tOpen_hand(dur);return o.map((l,i)=>l||b[i]);}
   return tOpen_hand(dur);
 }
@@ -2405,9 +2432,36 @@ class Player{
     if(this.meleeTick(t,dt))return true;
     if(this.reactT<=0&&this.cd<=0&&!this.strafeNow&&!(this.airT>0)&&!(this.swapT>0)&&!this.knife&&this.canShoot()){
       const a=Math.atan2(t.x-this.x,t.z-this.z);
-      if(Math.abs(angDiff(this.face,a))<.22)this.shoot(t);
+      if(Math.abs(angDiff(this.face,a))<.22&&!this.waitLand(t))this.shoot(t);
     }
     return true;
+  }
+  /* v237: palpite do AWP. Cravado há um tempo e ninguém apareceu: de vez em quando vara a folha da porta que está na mira, ou atira pela
+     smoke que fechou a visão, supondo que tem alguém ali. Ele não sabe se tem (não consulta o inimigo). No máximo 2 por round */
+  awpGuess(st){
+    const R=G.R;if(st.gT===undefined)st.gT=R.clock+rnd(1.6,4.5);
+    if(R.clock<st.gT||this.target||this.cd>0||(this.stillT||0)<.4||this.knife||this.wpn!==WEAPONS.awp||!this.canShoot())return;
+    st.gT=R.clock+rnd(5,12);
+    if(this.gsR!==R){this.gsR=R;this.gsN=0;}
+    const am=this.amm();if(this.gsN>=2||(am&&am.m<3)||Math.random()<.45||Math.abs(angDiff(this.face,this.lookBase))>.12)return;
+    const a=this.lookBase,ux=Math.sin(a),uz=Math.cos(a);let px,pz,D=0,say='';
+    for(const s of R.smokes){const al=(s.x-this.x)*ux+(s.z-this.z)*uz,pe=Math.abs((s.x-this.x)*uz-(s.z-this.z)*ux);
+      if(s.r>1.2&&al>7&&al<55&&pe<s.r*.8&&gridLOSsolid(this.x,this.z,s.x,s.z)){const o=rnd(-.8,.8);px=s.x+uz*o;pz=s.z-ux*o;D=al;say='Atirando pela smoke';break;}}
+    if(!D)for(const d of DOORS){const L=Math.hypot(d.x-this.x,d.z-this.z);if(L<14||L>90)continue;
+      const k=d.ax==='x'?(d.z-this.z)/(uz||1e-6):(d.x-this.x)/(ux||1e-6);if(k<0||(d.ax==='x'?Math.abs(this.x+ux*k-d.x):Math.abs(this.z+uz*k-d.z))>d.hw)continue;
+      const o=(Math.random()<.5?-1:1)*rnd(d.slit,Math.min(d.hw,d.slit+1.2));px=d.ax==='x'?d.x+o:d.x;pz=d.ax==='x'?d.z:d.z+o;D=L;say='Varando a porta';break;}
+    if(!D)return;
+    for(const q of this.team.players)if(q!==this&&q.alive){const al=(q.x-this.x)*ux+(q.z-this.z)*uz;if(al>0&&al<D+25&&Math.abs((q.x-this.x)*uz-(q.z-this.z)*ux)<1.6)return;}
+    const m=(D+22)/D;this.gsN++;this.say=say;
+    this.shoot({x:this.x+(px-this.x)*m,z:this.z+(pz-this.z)*m,cr:0,jy:0,airT:0,moving:false,alive:false});
+  }
+  /* v237: AWP contra quem pula: um tiro só. O bom de mira segura e atira no pouso (o alvo cai num ponto certo e demora a sair dali);
+     o apressado atira no ar. Decide uma vez por pulo */
+  waitLand(t){
+    if(!TAC.aw||this.wpn!==WEAPONS.awp)return false;
+    if(!(t.airT>0)){this.jmpV=null;return false;}
+    if(this.jmpV!==t){this.jmpV=t;this.jmpW=Math.random()<clamp(.55+(this.aim-1)*1.8,.3,.9);}
+    return this.jmpW;
   }
   shoot(t){
     const w=this.wpn,R=G.R;
@@ -2427,7 +2481,8 @@ class Player{
     }
     const tsT=1-.3*(t.cr||0),gT=hAtPlayer(t,t.x,t.z)+(t.jy||0);
     const headAim=Math.random()<w.hs*this.aim*TUNE.hs;
-    const aimY=gT+(headAim?2.0:1.15)*tsT;
+    // alvo no ar: a altura muda a cada instante, e a mira erra mais para cima ou para baixo (quem tem mais mira erra menos)
+    const aimY=gT+(headAim?2.0:TAC.hz?1.36:1.15)*tsT+(TAC.aw&&t.airT>0?rnd(-1,1)*(w===WEAPONS.awp?2:1.6)*clamp(1.6-this.aim*.6,.7,1.2):0);
     let cone=.006+(1-w.acc)*.052;
     cone*=1.55-.75*this.aim;                                  // habilidade estreita o cone
     if(this.team.side==='CT')cone/=TAC.ctm; // compensação de mapa (só Mirage)
@@ -2450,7 +2505,7 @@ class Player{
     const wallT=wb<D?wb:1e9;
     const impX=wb<D?this.x+rx*wb:0,impZ=wb<D?this.z+rz*wb:0;
     // 2) hitboxes de qualquer inimigo no caminho (colateral é possível)
-    let hitT=1e9,hitP=null,hitHead=false;
+    let hitT=1e9,hitP=null,hitHead=false,hz='peito';
     for(const e of this.team.enemy.players){
       if(!e.alive)continue;
       const ts=1-.3*(e.cr||0),ge=hAtPlayer(e,e.x,e.z)+(e.jy||0);
@@ -2458,7 +2513,7 @@ class Player{
       if(along<0||along>Math.min(wallT,D))continue;
       const perp=Math.abs(px*rz-pz*rx),yAt=eS+vy*along;
       if(perp<.3&&Math.abs(yAt-(ge+2.0*ts))<.32){if(along<hitT){hitT=along;hitP=e;hitHead=true;}continue;}
-      if(perp<.45&&yAt>ge&&yAt<ge+1.72*ts){if(along<hitT){hitT=along;hitP=e;hitHead=false;}}
+      if(perp<.45&&yAt>ge&&yAt<ge+1.72*ts){if(along<hitT){hitT=along;hitP=e;hitHead=false;const h=(yAt-ge)/ts;hz=h<.9?'perna':perp>.3?'braço':h<1.22?'barriga':'peito';}}
     }
     const hit=!!hitP&&hitT<wallT;
     const bxx=hit?this.x+rx*hitT:(impX||this.x+rx*D),bzz=hit?this.z+rz*hitT:(impZ||this.z+rz*D);
@@ -2469,7 +2524,7 @@ class Player{
       if(Math.hypot(e.x-this.x,e.z-this.z)<48)e.alert={x:this.x,z:this.z,t:1.2};
     }
     if(hitP){
-      hitP.hurt(viaDoor?w.dmg*.7:w.dmg,hitHead&&!viaDoor,this,w);
+      hitP.hurt(viaDoor?w.dmg*(TAC.aw&&w===WEAPONS.awp?.93:.7):w.dmg,hitHead&&!viaDoor,this,w,TAC.hz?hitHead&&!viaDoor?'cabeça':hitHead?'peito':hz:null);
     }
     // cadência: de longe, tap (1 tiro) ou rajada de 3; de perto, spray. Pausa restaura a precisão do primeiro tiro
     if((w!==WEAPONS.awp)&&w.iv<.3){
@@ -2484,17 +2539,18 @@ class Player{
     this.hp-=MOLLY_DPS*dt;this.hurtT=.3;
     if(this.hp<=.5)this.die(by||null,MOLLY_W,false);
   }
-  hurt(dmg,head,by,w){
+  /* v237: dano por parte do corpo, como no CS2: cabeça x4, peito e braço x1, barriga x1,25, perna x0,75 (o colete não cobre a perna) */
+  hurt(dmg,head,by,w,part){
     if(!this.alive)return;
-    const raw=dmg*(head?3.5:1);
+    const raw=dmg*(head?(part?4:3.5):part==='barriga'?1.25:part==='perna'?.75:1),h0=this.hp;
     if(by&&by.team!==this.team){this.dmgBy=this.dmgBy||{};this.dmgBy[by.id]=(this.dmgBy[by.id]||0)+Math.min(raw,this.hp);}
     let hpd=raw*TUNE.dmg;
-    if(this.armor>0&&(!head||this.helmet)){
+    if(this.armor>0&&(!head||this.helmet)&&part!=='perna'){
       hpd=raw*w.ar*TUNE.dmg;this.armor=Math.max(0,this.armor-raw*(1-w.ar)*.5);
       if(this.armor<=0)this.helmet=false;
     }
     hpd=Math.min(hpd,this.hp);
-    this.hp-=hpd;by.dmg+=hpd;by.roundDmg+=hpd;this.hurtT=.3;
+    this.hp-=hpd;by.dmg+=hpd;by.roundDmg+=hpd;this.hurtT=.3;if(part)by.lastHit={p:part,d:Math.round(h0)-Math.round(Math.max(0,this.hp)),t:G.now};
     G.fx.push({k:'hit',x:this.x,z:this.z,armor:this.armor>0,bx:by.x,bz:by.z,head:!!head});
     if(!this.alert||this.alert.t<.5)this.alert={x:by.x,z:by.z,t:1.2};
     if((by.team!==this.team)&&G.R){this.team.tell(by.id,{x:by.x,z:by.z,t:G.R.clock,src:'shot'},this);this.shotFrom={x:by.x,z:by.z,t:G.R.clock};dgAdd(this.team.side,by.x,by.z,.25);}
@@ -2913,6 +2969,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           break;}
         if(!s.at&&s.look)this.lookBase=this.lookAt(s.look);
         this.say='Segurando'+(s.look&&typeof s.look==='string'?' '+s.look:'');
+        if(TAC.aw&&this.wpn===WEAPONS.awp&&!this.manual)this.awpGuess(st);
         /* v218: segurar "vivo" como os pros (demos: depois dos 15 s o pro fica parado só ~22% do tempo; o bot ficava 70–86%):
            passinhos de lado andando (sem som), volta ao ponto e pausa, sempre vendo o ângulo. Inimigo à vista: para e atira parado */
         if(s.at&&!this.manual&&!this.flashT&&!this.planting&&!this.defusing&&!climbAt(this.x,this.z)){
@@ -2961,7 +3018,9 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(st.t>=s.dur){this.afterCover(s);this.next();}
         break;}
       case 'wait':this.say='Aguardando';if(st.t>=s.dur)this.next();break;
-      case 'until':{this.say='Segurando';if(s.look&&!st.lk){st.lk=1;this.lookBase=this.lookAt(s.look);}if(G.R.clock>=s.T||this.target)this.next();break;}
+      case 'until':{this.say='Segurando';if(s.look&&!st.lk){st.lk=1;this.lookBase=this.lookAt(s.look);}if(s.aw&&!st.a0){st.a0=G.R.clock;}
+        if(s.aw)this.awpGuess(st);
+        if(G.R.clock>=Math.max(s.T,(st.a0||0)+(s.mn||0))||this.target)this.next();break;}
       case 'bwait':{
         const Rb=G.R,bb=Rb.bomb;this.say='Esperando o momento do defuse';
         if(bb.state!=='planted'||bb.t<=Math.hypot(bb.x-this.x,bb.z-this.z)/8+(this.kit?5:10)+s.m){this.next();break;}
@@ -3255,12 +3314,13 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
 /* ================= TIME ================= */
 
 /* ---- táticas de CS: contra-strafe, pulo, checar o ângulo antes de avançar, recuar p/ cobertura e rota alternativa ---- */
-function learnSave(){try{const H=G.history;if(!H||G.demo)return;const o={v:1,ctZones:(H.ctZones||[]).slice(-40),tSites:(H.tSites||[]).slice(-40),dg:{CT:((H.dg||{}).CT||[]).map(c=>({x:+c.x.toFixed(1),z:+c.z.toFixed(1),w:+(c.w*.7).toFixed(2)})).filter(c=>c.w>.2).slice(0,60),T:((H.dg||{}).T||[]).map(c=>({x:+c.x.toFixed(1),z:+c.z.toFixed(1),w:+(c.w*.7).toFixed(2)})).filter(c=>c.w>.2).slice(0,60)}};localStorage.setItem('callout_learn_v1',JSON.stringify(o));}catch(e){}}
-function learnLoad(){try{const o=JSON.parse(localStorage.getItem('callout_learn_v1')||'null');if(!o||o.v!==1)return;const H=G.history;if(!H)return;H.ctZones=(o.ctZones||[]).concat(H.ctZones);H.tSites=(o.tSites||[]).concat(H.tSites);H.dg=o.dg||{CT:[],T:[]};}catch(e){}}
+const LEARN_K='callout_learn_v1'+(IS_MIR?'_mirage':''); // v237: cada mapa tem a sua memória (antes os pontos de perigo de um entravam no outro)
+function learnSave(){try{const H=G.history;if(!H||G.demo)return;const o={v:1,ctZones:(H.ctZones||[]).slice(-40),tSites:(H.tSites||[]).slice(-40),dg:{CT:((H.dg||{}).CT||[]).map(c=>({x:+c.x.toFixed(1),z:+c.z.toFixed(1),w:+(c.w*.7).toFixed(2)})).filter(c=>c.w>.2).slice(0,60),T:((H.dg||{}).T||[]).map(c=>({x:+c.x.toFixed(1),z:+c.z.toFixed(1),w:+(c.w*.7).toFixed(2)})).filter(c=>c.w>.2).slice(0,60)}};localStorage.setItem(LEARN_K,JSON.stringify(o));}catch(e){}}
+function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null');if(!o||o.v!==1)return;const H=G.history;if(!H)return;H.ctZones=(o.ctZones||[]).concat(H.ctZones);H.tSites=(o.tSites||[]).concat(H.tSites);H.dg=o.dg||{CT:[],T:[]};}catch(e){}}
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1};
+const TAC={ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -3412,7 +3472,7 @@ Object.assign(Player.prototype,{
       }
     }
     // 2) pulo para desviar de AWP a média/longa distância
-    if((this.jumpCd<=0)&&this.airT<=0&&d>16&&d<70&&Math.random()<dt*(TAC.aw?.03:t.wpn===WEAPONS.awp?1.3:.28)){this.airT=.55;this.jumpCd=3+Math.random()*2;this.strafeNow=true;this.say='Pulando';}
+    if((this.jumpCd<=0)&&this.airT<=0&&d>16&&d<70&&Math.random()<dt*(t.wpn===WEAPONS.awp?1.3:.28)){this.airT=.55;this.jumpCd=3+Math.random()*2;this.strafeNow=true;this.say='Pulando';}
     // 3) strafe / contra-strafe: para para atirar, sai de lado entre rajadas
     if(this.airT>0)return null;
     this.sT-=dt;
@@ -3437,8 +3497,8 @@ Object.assign(Player.prototype,{
     return null;
   },
   /* antes de passar por uma área que ainda não foi varrida: gasta utilitária (flash/HE/molotov/smoke) à frente, como em uma entrada de verdade */
-  /* v236: CT de AWP nos primeiros segundos: vai direto para o ângulo dele; não para no caminho para vasculhar nem jogar granada */
-  awOpen(){return !!TAC.aw&&this.primary==='awp'&&this.team.side==='CT'&&!this.manual&&G.R.clock<16;},
+  /* v236: quem joga de AWP, nos primeiros segundos: vai direto para o ângulo dele; não para no caminho para vasculhar nem jogar granada */
+  awOpen(){return !!TAC.aw&&this.primary==='awp'&&!this.manual&&G.R.clock<(this.team.side==='CT'?16:12);},
   preEntry(dt){
     const R=G.R,tm=this.team;
     this.peT=(this.peT||0)-dt;if(this.peT>0)return;this.peT=.3;
@@ -4012,10 +4072,13 @@ class Team{
     this.stratKey=key;this.execd=null;
     const defs=this.side==='T'?T_STRATS:CT_STRATS;
     const def=defs[key];LAST_PU=null;
-    let lists=pre||def.build();
+    AW_B=!!TAC.aw&&this.awpLikely();let lists=pre||def.build();
+    if(!pre&&this.side==='CT'&&AW_B)lists[2]=awpFirst('CT',lists[2]);
     if((this.side==='CT')&&PRC().length&&key!=='stack_a'&&key!=='stack_b'&&!(this.isHuman&&!G.autoplay)&&Math.random()<.75){const o=proCT(this.awpLikely());lists=o.map((l,i)=>l||lists[i]);}
     if(this.side==='T'&&def.site&&!(this.isHuman&&!G.autoplay)&&this.buyMode!=='eco'&&this.buyMode!=='pistol'){
       const op=tOpen(this.buyMode==='full'||!this.buyMode?rnd(28,38):11,this.awpLikely());lists=lists.map((l,i)=>[...(op[i]||[]),...(op[i]?stageTrim(l):l)]);}
+    // Dust2: sem trilha com ângulo de AWP nesta jogada, ele disputa a Porta do Meio logo na saída e depois segue
+    if(this.side==='T'&&!IS_MIR&&AW_B&&lists[2]&&!lists[2].slice(0,4).some(x=>x.aw)&&!(this.isHuman&&!G.autoplay)&&!(BUY_STYLE[key]||{}).fast)lists[2]=awpFirst('T',lists[2],5,3);
     this.proU=LAST_PU&&LAST_PU.length?LAST_PU:null;LAST_PU=null;
     this.applyLists(lists,def.name,{delay:0,burst:def.site&&!def.auto?def.site:null});
     if(this.side==='T'&&def.site)this.execd=def.site;
@@ -5957,7 +6020,11 @@ function spawnPlayers(){
 /* recalcula a compra do seu time para a jogada escolhida; o que você mudou à mão fica como está */
 function humanPlan(){
   const t=G.human,key=G.humanStrat,L=G.hLists;
-  if(!L||L.key!==key||L.rd!==G.roundNo){LAST_PU=null;G.hLists={key,rd:G.roundNo,l:(t.side==='T'?T_STRATS:CT_STRATS)[key].build()};LAST_PU=null;}
+  if(!L||L.key!==key||L.rd!==G.roundNo){LAST_PU=null;{
+    AW_B=!!TAC.aw&&t.awpLikely();const df=(t.side==='T'?T_STRATS:CT_STRATS)[key],l=df.build();
+    if(AW_B&&t.side==='CT')l[2]=awpFirst('CT',l[2]);
+    else if(AW_B&&!IS_MIR&&df.site&&!(BUY_STYLE[key]||{}).fast)l[2]=awpFirst('T',l[2],5,3); // Dust2: disputa rápida da Porta do Meio antes da execução
+    G.hLists={key,rd:G.roundNo,l};}LAST_PU=null;}
   G.plans=teamPlan(t,key,stepNeed(G.hLists.l),G.lockB);
 }
 function beginBuy(){
@@ -6747,20 +6814,23 @@ const SIL_M={CT:new THREE.MeshBasicMaterial({color:0x6fb4ff,transparent:true,opa
 sun.shadow.camera.layers.enable(SIL_L.CT);sun.shadow.camera.layers.enable(SIL_L.T);
 /* v213: quem está dentro da smoke aparece só como silhueta escura (desenhada por cima da fumaça, sem detalhe nem cor de time) */
 const SMK_L=5,SMK_M=new THREE.MeshBasicMaterial({color:0x23262b,transparent:true,opacity:.62,depthWrite:false});
-/* v236: LUNETA. Quando o AWP do seu time para e puxa o zoom, a visão dele aparece num quadro no canto: segurando o ângulo no começo
-   do round e sempre que há alguém na mira; fica até ver o resultado do tiro. É a mesma cena desenhada de novo, só nesse quadrinho */
+/* v236: LUNETA. Só o lance: o AWP do seu time está parado e cravado e alguém entra na mira (ou o time acabou de ver ou ouvir alguém
+   bem ali): a visão dele aparece no canto. Abateu, perdeu o alvo ou saiu do combate: some. É a mesma cena desenhada de novo, só nesse quadrinho */
 const SCP={cut:null,p:null,on:0,off:0,k:0,sh:null,tg:null,ang:0,pit:0,cam:new THREE.PerspectiveCamera(14,1,.4,320),el:null,sky:new THREE.Color(0xa9bccb)};
 SCP.cam.layers.enable(3);SCP.cam.layers.enable(4);
 function scopeShot(f){if(f.by&&f.by===SCP.p)SCP.sh={t:0,hit:!!f.hit,v:f.by.target||SCP.tg};}
 function scopeTick(dt){
   const R=G.R,live=!NOGL&&!G.demo&&R&&G.phase==='live'&&(cam.kb||0)<.05&&!$('hud').hidden,S=SCP;
-  const want=q=>q.alive&&q.wpn===WEAPONS.awp&&!q.knife&&!q.moving&&(q.stillT||0)>.3&&(q.target||q.holding&&R.clock<30&&QUAL!=='low'&&gridLOSsolid(q.x,q.z,q.x+Math.sin(q.face)*15,q.z+Math.cos(q.face)*15));
+  const want=q=>q.alive&&q.wpn===WEAPONS.awp&&!q.knife&&!q.moving&&(q.stillT||0)>.3&&(q.target||near(q));
+  const near=q=>{for(const [id,v] of q.team.intel){if(R.clock-v.t>1.2)continue;const e=q.team.enemy.players.find(o=>o.id===id);if(!e||!e.alive)continue;
+    const d=Math.hypot(v.x-q.x,v.z-q.z);if(d>8&&d<70&&Math.abs(angDiff(q.face,Math.atan2(v.x-q.x,v.z-q.z)))<.16&&gridLOSsolid(q.x,q.z,v.x,v.z))return true;}return false;};
   let p=null;if(live){p=S.p&&(S.sh||want(S.p))?S.p:G.human.players.find(want)||null;}
-  if(S.sh&&(S.sh.t+=dt)>1.15)S.sh=null;
-  if(p){if(S.p!==p){S.p=p;S.sh=null;S.tg=null;S.ang=p.face;S.pit=0;}S.off=0;S.on=1;}
-  else if(S.on&&(!live||(S.off+=dt)>.35)){S.on=0;S.p=null;S.sh=null;S.tg=null;}
+  if(S.sh&&(S.sh.t+=dt)>.8){if(S.sh.v&&!S.sh.v.alive){S.on=0;S.p=null;S.tg=null;p=null;S.cd=.6;}S.sh=null;}
+  if(S.cd>0){S.cd-=dt;p=null;}
+  if(p){if(S.p!==p){S.p=p;S.age=0;S.sh=null;S.tg=null;S.ang=p.face;S.pit=0;}S.off=0;S.on=1;}
+  else if(S.on&&(!live||(S.off+=dt)>.25&&(S.age>.7||!S.p||!S.p.alive))){S.on=0;S.p=null;S.sh=null;S.tg=null;}
   S.k+=((S.on?1:0)-S.k)*Math.min(1,dt*12);
-  let e=S.el;
+  S.age=(S.age||0)+dt;let e=S.el;
   if(!e){if(!S.on)return;e=S.el=document.createElement('div');e.id='scope';e.innerHTML='<i></i><b></b><span></span>';$('hud').appendChild(e);}
   e.style.display=S.on?'':'none';if(!S.on)return;
   const q=S.p;if(q.target&&q.target.alive&&!S.sh)S.tg=q.target;
@@ -6773,7 +6843,7 @@ function scopeTick(dt){
   const fv=clamp(2*Math.atan(3.1/d)*57.3,7,22);C.fov+=(fv-C.fov)*Math.min(1,dt*8);C.near=t?Math.max(.4,d*.45):clamp(d*.2,.4,6); // com alvo, o que está bem na frente da luneta não tapa a visão
   C.updateProjectionMatrix();
   C.position.set(q.x+Math.sin(aa)*.5,ey,q.z+Math.cos(aa)*.5);C.lookAt(q.x+Math.sin(aa)*20,ey+Math.tan(pp)*19.5,q.z+Math.cos(aa)*20);
-  const tx=q.name+(S.sh?(S.sh.v&&!S.sh.v.alive?' · abate':S.sh.hit?' · acertou':' · errou'):'');if(e._t!==tx){e._t=tx;e.lastChild.textContent=tx;}
+  const tx=q.name+(S.sh?(S.sh.v&&!S.sh.v.alive?' · abate':S.sh.hit?' · '+(q.lastHit?q.lastHit.p+' −'+q.lastHit.d+'%':'acertou'):' · errou'):'');if(e._t!==tx){e._t=tx;e.lastChild.textContent=tx;}
 }
 function scopeRender(){
   const S=SCP;if(!S.on||!S.el)return;
@@ -8574,10 +8644,10 @@ function buildHud(){
   const cd=$('cards');cd.innerHTML='';cardEls.length=0;
   G.human.players.forEach((p,i)=>{
     const d=document.createElement('div');d.className='pc';sideCss(d,G.human.side);
-    d.innerHTML='<div class="n">'+(i+1)+'</div><div><div class="nm">'+p.name+' <small></small></div><div class="st"></div></div><div><div class="wp"></div><div class="ut"></div></div><div class="hp"><i></i><b></b></div>';
+    d.innerHTML='<div class="n">'+(i+1)+'</div><div><div class="nm">'+p.name+' <small></small></div><div class="st"></div></div><div><div class="wp"></div><div class="ut"></div></div><div class="pv"></div><div class="hp"><i></i><b></b></div>';
     d.onclick=e=>{SFX.click();if(e.shiftKey||e.ctrlKey){toggleSel(i);}else{G.sel=new Set([i]);}refreshSel();};
     cd.appendChild(d);
-    cardEls.push({d,role:d.querySelector('small'),st:d.querySelector('.st'),wp:d.querySelector('.wp'),ut:d.querySelector('.ut'),hp:d.querySelector('.hp i'),ar:d.querySelector('.hp b')});
+    cardEls.push({d,role:d.querySelector('small'),st:d.querySelector('.st'),wp:d.querySelector('.wp'),ut:d.querySelector('.ut'),hp:d.querySelector('.hp i'),ar:d.querySelector('.hp b'),pv:d.querySelector('.pv')});
   });
   refreshSel();
 }
@@ -8646,6 +8716,7 @@ function updateHUD(){
     {const am=p.alive?p.amm():null;c.wp.textContent=p.wpn.tag+(am?' '+am.m+'/'+am.r:'')+(p.armor>0?(p.helmet?' ◆':' ◇'):'');}
     {const k=(p.nades.smoke?'S':'')+(p.nades.molly?'M':'')+(p.nades.he?'H':'')+(p.nades.flash?'F'+p.nades.flash:'')+(p.kit?'K':'')+'|'+fmt$(p.money);
       if(c.utk!==k){c.utk=k;c.ut.innerHTML='<span class="ui">'+(p.nades.smoke?'<i class="u us" title="Smoke"></i>':'')+(p.nades.flash?'<i class="u uf" title="Flash"></i>'+(p.nades.flash>1?'<i class="u uf" title="Flash"></i>':''):'')+(p.nades.he?'<i class="u uh" title="HE"></i>':'')+(p.nades.molly?'<i class="u um" title="Molotov"></i>':'')+(p.kit?'<i class="u uk" title="Kit"></i>':'')+'</span><b class="mo">'+fmt$(p.money)+'</b>';}}
+    {const v=p.alive?Math.max(1,Math.round(p.hp))+'%':'0%';if(c.pvk!==v){c.pvk=v;c.pv.textContent=v;}}
     c.hp.style.width=Math.max(0,p.hp)+'%';c.ar.style.width=Math.max(0,p.armor)+'%';
     c.d.classList.toggle('dead',!p.alive);c.d.classList.toggle('hurt',p.alive&&p.hp<=60&&p.hp>30);c.d.classList.toggle('crit',p.alive&&p.hp<=30);
   });
