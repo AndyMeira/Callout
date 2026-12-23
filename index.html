@@ -1756,23 +1756,23 @@ function rayBlock(ax,az,ay,bx,bz,by){
 
 /* ---- armas e economia ---- */
 const WEAPONS={
- glock:{n:'Glock-18',side:'T',slot:2,price:0,dmg:28,iv:.17,acc:.66,rng:55,mv:.5,ar:.5,hs:.16,spd:8.8,kr:300,tag:'GLK'},
- usp:{n:'USP-S',side:'CT',slot:2,price:0,dmg:33,iv:.17,acc:.68,rng:60,mv:.5,ar:.5,hs:.18,spd:8.8,kr:300,tag:'USP'},
- p250:{n:'P250',slot:2,price:300,dmg:38,iv:.2,acc:.68,rng:66,mv:.5,ar:.64,hs:.2,spd:8.8,kr:300,tag:'P250'},
- deagle:{n:'Desert Eagle',slot:2,price:700,dmg:53,iv:.5,acc:.74,rng:95,mv:.4,ar:.93,hs:.28,spd:8.6,kr:300,tag:'DEAG'},
- mac10:{n:'MAC-10',side:'T',slot:1,price:1050,dmg:26,iv:.075,acc:.72,rng:44,mv:.7,ar:.575,hs:.16,spd:8.8,kr:600,tag:'MAC'},
- mp9:{n:'MP9',side:'CT',slot:1,price:1250,dmg:27,iv:.07,acc:.72,rng:46,mv:.7,ar:.6,hs:.16,spd:8.8,kr:600,tag:'MP9'},
- galil:{n:'Galil AR',side:'T',slot:1,price:1800,dmg:30,iv:.09,acc:.72,rng:95,mv:.45,ar:.775,hs:.2,spd:8.2,kr:300,tag:'GAL'},
- famas:{n:'FAMAS',side:'CT',slot:1,price:1950,dmg:30,iv:.09,acc:.72,rng:95,mv:.45,ar:.7,hs:.2,spd:8.2,kr:300,tag:'FAM'},
- ak:{n:'AK-47',side:'T',slot:1,price:2700,dmg:36,iv:.1,acc:.8,rng:115,mv:.38,ar:.775,hs:.26,spd:8,kr:300,tag:'AK'},
- m4:{n:'M4A4',side:'CT',slot:1,price:2900,dmg:33,iv:.09,acc:.82,rng:120,mv:.38,ar:.7,hs:.26,spd:8,kr:300,tag:'M4'},
- awp:{n:'AWP',slot:1,price:4750,dmg:115,iv:1.45,acc:.9,rng:420,mv:.08,ar:.95,hs:0,spd:7.2,kr:100,tag:'AWP'},
- scout:{n:'SSG 08',slot:1,price:1700,dmg:86,iv:1.25,acc:.88,rng:360,mv:.5,ar:.85,hs:.3,spd:8.1,kr:300,tag:'SCT'},
- nova:{n:'Nova',slot:1,price:1050,dmg:68,iv:.9,acc:.62,rng:24,mv:.6,ar:.5,hs:.1,spd:8.6,kr:900,tag:'NOV'},
- xm1014:{n:'XM1014',slot:1,price:2000,dmg:46,iv:.34,acc:.6,rng:27,mv:.55,ar:.8,hs:.1,spd:8.3,kr:600,tag:'XM'},
- g3sg1:{n:'G3SG1',side:'T',slot:1,price:5000,dmg:78,iv:.24,acc:.82,rng:300,mv:.1,ar:.65,hs:.25,spd:7.2,kr:300,tag:'G3'},
- knife:{n:'Faca',slot:3,price:0,dmg:40,iv:.5,acc:.9,rng:3,mv:1,ar:.8,hs:0,spd:9.5,kr:1500,tag:'KNF'},
- scar20:{n:'SCAR-20',side:'CT',slot:1,price:5000,dmg:78,iv:.24,acc:.82,rng:300,mv:.1,ar:.65,hs:.25,spd:7.2,kr:300,tag:'SC20'}
+ glock:{n:'Glock-18',side:'T',slot:2,price:0,dmg:28,iv:.17,acc:.66,rng:55,mv:.5,ar:.5,hs:.16,spd:240,kr:300,tag:'GLK'},
+ usp:{n:'USP-S',side:'CT',slot:2,price:0,dmg:33,iv:.17,acc:.68,rng:60,mv:.5,ar:.5,hs:.18,spd:240,kr:300,tag:'USP'},
+ p250:{n:'P250',slot:2,price:300,dmg:38,iv:.2,acc:.68,rng:66,mv:.5,ar:.64,hs:.2,spd:240,kr:300,tag:'P250'},
+ deagle:{n:'Desert Eagle',slot:2,price:700,dmg:53,iv:.5,acc:.74,rng:95,mv:.4,ar:.93,hs:.28,spd:230,kr:300,tag:'DEAG'},
+ mac10:{n:'MAC-10',side:'T',slot:1,price:1050,dmg:26,iv:.075,acc:.72,rng:44,mv:.7,ar:.575,hs:.16,spd:240,kr:600,tag:'MAC'},
+ mp9:{n:'MP9',side:'CT',slot:1,price:1250,dmg:27,iv:.07,acc:.72,rng:46,mv:.7,ar:.6,hs:.16,spd:240,kr:600,tag:'MP9'},
+ galil:{n:'Galil AR',side:'T',slot:1,price:1800,dmg:30,iv:.09,acc:.72,rng:95,mv:.45,ar:.775,hs:.2,spd:215,kr:300,tag:'GAL'},
+ famas:{n:'FAMAS',side:'CT',slot:1,price:1950,dmg:30,iv:.09,acc:.72,rng:95,mv:.45,ar:.7,hs:.2,spd:220,kr:300,tag:'FAM'},
+ ak:{n:'AK-47',side:'T',slot:1,price:2700,dmg:36,iv:.1,acc:.8,rng:115,mv:.38,ar:.775,hs:.26,spd:215,kr:300,tag:'AK'},
+ m4:{n:'M4A4',side:'CT',slot:1,price:2900,dmg:33,iv:.09,acc:.82,rng:120,mv:.38,ar:.7,hs:.26,spd:225,kr:300,tag:'M4'},
+ awp:{n:'AWP',slot:1,price:4750,dmg:115,iv:1.45,acc:.9,rng:420,mv:.08,ar:.95,hs:0,spd:200,kr:100,tag:'AWP'},
+ scout:{n:'SSG 08',slot:1,price:1700,dmg:86,iv:1.25,acc:.88,rng:360,mv:.5,ar:.85,hs:.3,spd:230,kr:300,tag:'SCT'},
+ nova:{n:'Nova',slot:1,price:1050,dmg:68,iv:.9,acc:.62,rng:24,mv:.6,ar:.5,hs:.1,spd:220,kr:900,tag:'NOV'},
+ xm1014:{n:'XM1014',slot:1,price:2000,dmg:46,iv:.34,acc:.6,rng:27,mv:.55,ar:.8,hs:.1,spd:215,kr:600,tag:'XM'},
+ g3sg1:{n:'G3SG1',side:'T',slot:1,price:5000,dmg:78,iv:.24,acc:.82,rng:300,mv:.1,ar:.65,hs:.25,spd:215,kr:300,tag:'G3'},
+ knife:{n:'Faca',slot:3,price:0,dmg:40,iv:.5,acc:.9,rng:3,mv:1,ar:.8,hs:0,spd:250,kr:1500,tag:'KNF'},
+ scar20:{n:'SCAR-20',side:'CT',slot:1,price:5000,dmg:78,iv:.24,acc:.82,rng:300,mv:.1,ar:.65,hs:.25,spd:215,kr:300,tag:'SC20'}
 };
 /* munição como no CS2: [pente, reserva, tempo de recarga (s); espingardas: s por cartucho] */
 const AMMO={glock:[20,60,2.27],usp:[12,24,2.2],p250:[13,39,2.2],deagle:[7,21,2.2],mac10:[30,90,2.6],mp9:[30,60,2.1],galil:[35,140,3],famas:[25,100,3.3],ak:[30,90,2.43],m4:[30,120,3.07],awp:[5,10,3.67],scout:[10,20,3.7],nova:[8,32,.55],xm1014:[7,32,.55],g3sg1:[20,90,4.7],scar20:[20,90,3.1]};
@@ -1823,7 +1823,7 @@ const MOLLY_DPS=24,MOLLY_W={tag:'MOLO',kr:300};
 const MONEY_MAX=16000,START_MONEY=800;
 const LOSS_BONUS=[1400,1900,2400,2900,3400];
 const PLANT_T=3.2,BOMB_T=40,ROUND_T=115,FREEZE_T=3,BUY_T=25;
-const WALK_MUL=.5;
+const WALK_MUL=.52,UPS=IS_MIR?.03:1/29.333; // UPS: 1 unidade do CS2 em unidades do jogo (cada mapa tem a sua escala)
 
 /* ---- estratégias pré-round ---- */
 const go=(to,mode,look)=>({t:'go',to,mode:mode||'run',look});
@@ -2110,7 +2110,7 @@ class Player{
     if(this.melee){
       if(d>2.7||!t.alive||this.planting||this.defusing||this.flashT>0||Math.abs(hAtPlayer(this,this.x,this.z)-hAtPlayer(t,t.x,t.z))>1.4){this.melee=0;this.swapT=.35;return false;}
       this.mcd-=dt;
-      if(d>1.3&&!this.moving){const k=Math.min(1,dt*WEAPONS.knife.spd*.9/d);const nx=this.x+(t.x-this.x)*k*.5,nz=this.z+(t.z-this.z)*k*.5;if(clearAt(nx,nz,.3)){this.x=nx;this.z=nz;}}
+      if(d>1.3&&!this.moving){const k=Math.min(1,dt*WEAPONS.knife.spd*UPS*.9/d);const nx=this.x+(t.x-this.x)*k*.5,nz=this.z+(t.z-this.z)*k*.5;if(clearAt(nx,nz,.3)){this.x=nx;this.z=nz;}}
       if(this.mcd<=0&&d<1.65&&Math.abs(angDiff(this.face,a))<.7){
         const bk=behind();this.mcd=bk?1.1:1.0;this.sinceShot=0;this.muzzleT=0;
 
@@ -2163,12 +2163,9 @@ class Player{
 
   speed(mode){
     let s=this.wpn.spd;
-    if(mode==='walk')s*=WALK_MUL;else if(mode==='rush'||mode==='save')s*=1.04;s*=.94; // escala 29,1 HU por unidade
+    if(mode==='walk')s*=WALK_MUL; // v234: velocidade exata do CS2 por arma (faca 250, AK 215, M4 225, AWP 200); antes corria até 8% a mais
     if(this.back)s*=.9; // de costas anda mais devagar
-    /* v218: velocidade calibrada nas demos (95º percentil da corrida): a Mirage tem outra escala de mapa (HU por unidade 12% maior),
-       e os bots corriam 12% rápido demais nela e 3% na Dust2 */
-    s*=IS_MIR?.895:.967;
-    return s;
+    return s*UPS;
   }
   /* v218: passinho de lado segurando (jiggle) e a espera da trilha dos pros também contam como segurar ângulo: o pro para e atira
      com o tempo de quem segura; antes o bot perdia o bônus de reação (~28%) justamente ao segurar "vivo" */
@@ -2287,6 +2284,7 @@ class Player{
     // direção do olhar
     let goal;
     if(fighting)goal=Math.atan2(this.target.x-this.x,this.target.z-this.z);
+    else if(TAC.ap&&this.team.side==='CT'&&!this.manual&&!this.knife&&!this.planting&&!this.defusing&&(this.apA=this.expectAng(dt))!==null)goal=this.apA;
     else if(this.moving){
       goal=this.moveAng;
       if((!this.manual)&&!this.planting){
@@ -2328,6 +2326,29 @@ class Player{
   idle(dt){
     if(!this.alive)return;
     this.face+=clamp(angDiff(this.face,this.lookBase+.4*Math.sin(G.now*.8+this.slot*1.9)),-3*dt,3*dt);
+  }
+  /* v234: CT parado que ouviu passos ou recebeu a call mira onde o inimigo vai APARECER (primeiro ponto do caminho dele
+     que dá para ver daqui), e não em linha reta para o barulho, que quase sempre é uma parede */
+  expectAng(dt){
+    const R=G.R;this.apT=(this.apT||0)-dt;
+    if(this.apT>0)return this.apR;
+    this.apT=.25;let b=null,bd=40;
+    if(this.alert){b=this.alert;bd=Math.hypot(b.x-this.x,b.z-this.z);}
+    for(const [id,v] of this.team.intel){const age=R.clock-v.t;if(age>5||(b&&b!==this.alert&&age>4))continue;
+      const e=this.team.enemy.players.find(q=>q.id===id);if(!e||!e.alive)continue;
+      const d=Math.hypot(v.x-this.x,v.z-this.z);if(d<bd){bd=d;b=v;}}
+    if(!b)return this.apR=null;
+    const k=Math.round(b.x/2)+'|'+Math.round(b.z/2)+'|'+Math.round(this.x/2)+'|'+Math.round(this.z/2);
+    if(k===this.apK){this.apT=.4;return this.apR;}
+    this.apK=k;this.apT=.7;
+    if(gridLOS(this.x,this.z,b.x,b.z))return this.apR=Math.atan2(b.x-this.x,b.z-this.z);
+    let P=null;try{P=findPath(b.x,b.z,this.x,this.z,0);}catch(e){}
+    let x=b.x,z=b.z;
+    for(const q of P||[]){const L=Math.hypot(q.x-x,q.z-z),n=Math.max(1,Math.ceil(L/1.2));
+      for(let i=1;i<=n;i++){const px=x+(q.x-x)*i/n,pz=z+(q.z-z)*i/n;
+        if(gridLOS(this.x,this.z,px,pz)){const d=Math.hypot(px-this.x,pz-this.z);return this.apR=d<2.5?null:Math.atan2(px-this.x,pz-this.z);}}
+      x=q.x;z=q.z;}
+    return this.apR=null;
   }
   // peeker's advantage: swing largo e rápido dá vantagem a quem espia; half-peek devolve; crossfire (vários ângulos) reduz
   paFac(b){
@@ -3224,7 +3245,7 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem('callout_learn_
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1};
+const TAC={ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:0};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -5062,6 +5083,10 @@ function teamPlan(t,key,need,lock){
   for(const b of P){const n=need[b.slot]||{},q=plan[b.slot];
     for(const k of sty.o||['smoke','flash','molly','he'])while(!(k in lk(b))&&q[k]<Math.min(k==='flash'?2:1,n[k]||0)&&q.smoke+q.flash+q.molly+q.he<4){
       const a=rich(nadePrice(k,side),b);if(!a)break;q.gotN=q.gotN||{};q.gotN[k]=(q.gotN[k]||0)+1;q[k]++;plan[a.slot].give.push({to:b.slot,k,nade:1});}}
+  /* v234: full buy com dinheiro desigual: quem está cheio compra o rifle de quem ia ficar zerado (este guarda para o próximo round) */
+  if(mode==='full')for(let n=0;n<2;n++){
+    const b=P.filter(p=>free(p)&&!p.primary&&!plan[p.slot].got&&!plan[p.slot].give.length&&plan[p.slot].pri===rifle&&left(p)<1000).sort((x,y)=>left(x)-left(y))[0];if(!b)break;
+    const a=P.filter(q=>q!==b&&free(q)&&!plan[q.slot].got&&left(q)-pr(rifle)>=Math.max(500,left(b))).sort((x,y)=>left(y)-left(x))[0];if(!a)break;take(a,b,rifle,false);}
   // full buy: quem ficou sem smoke ou flash recebe uma de quem tem sobra
   if(mode==='full')for(const b of P){const q=plan[b.slot];for(const k of ['smoke','flash'])if(!(k in lk(b))&&!q[k]&&!b.nades[k]&&q.smoke+q.flash+q.molly+q.he<4){
     const a=rich(nadePrice(k,side)+500,b);if(!a)continue;q.gotN=q.gotN||{};q.gotN[k]=1;q[k]=1;plan[a.slot].give.push({to:b.slot,k,nade:1});}}
@@ -5071,7 +5096,7 @@ function teamPlan(t,key,need,lock){
 function stepNeed(lists){return lists.map(L=>{const n={smoke:0,flash:0,he:0,molly:0};for(const s of L||[])if(s.t==='util'&&s.src!=='auto'&&n[s.kind]!==undefined)n[s.kind]++;return n;});}
 function applyTeamPlan(t,plan){
   const Q=[];
-  for(const p of t.players)for(const g of plan[p.slot].give||[]){Q.push({...g,from:p,to:t.players[g.to],t:.2+Math.min(Q.length*.25,1.2),q:0});if(g.hand)p.primary=null;}
+  for(const p of t.players)for(const g of plan[p.slot].give||[]){Q.push({...g,from:p,to:t.players[g.to],t:.9+Math.min(Q.length*.2,.6),q:0});if(g.hand)p.primary=null;}
   for(const p of t.players)applyPlan(p,plan[p.slot]);
   for(const g of Q){if(t.isHuman){const n=g.nade?UNAME[g.k]:WEAPONS[g.k].n;comm(t,g.from.name,g.hand?g.to.name+', fica com a minha '+n+'.':'Comprei '+n+' pra '+g.to.name+'.','you');}
     if(t.isHuman)G.R.gifts.push(g);else if(!g.nade)g.to.primary=g.k;}
@@ -5080,11 +5105,13 @@ function applyTeamPlan(t,plan){
 function giftStep(dt){
   const R=G.R;
   R.gifts=R.gifts.filter(g=>{if((g.t-=dt)>0)return true;
-    if(!g.d)g.d=R.addDrop({type:g.nade?'nade':'wpn',side:g.from.team.side,key:g.k,x:g.from.x,z:g.from.z,owner:g.from});
+    if(!g.d)g.d=R.addDrop({type:g.nade?'nade':'wpn',side:g.from.team.side,key:g.k,x:g.from.x,z:g.from.z,owner:g.from,mute:1}),G.fx.push({k:'draw',x:g.from.x,z:g.from.z,v:.45});
+    if(!g.nade&&!g.cf){g.cf=1;showBanner('','');}
     g.q+=dt/.5;const q=Math.min(1,g.q),a=g.from,b=g.to,L=Math.hypot(b.x-a.x,b.z-a.z)||1,f=Math.max(0,1-.9/L)*q;g.d.x=a.x+(b.x-a.x)*f;g.d.z=a.z+(b.z-a.z)*f;g.d.hy=Math.sin(q*Math.PI)*1.1+(1-q)*.9;
+    if(q>=1&&!g.ld){g.ld=1;G.fx.push({k:'drop',x:g.d.x,z:g.d.z,w:g.nade?0:WEAPONS[g.k].slot===1?2:1,v:1.7});} // o som sai quando bate no chão
     if(g.q<3)return true;giftEnd(g);return false;});
 }
-function giftEnd(g){if(g.d)G.R.drops=G.R.drops.filter(x=>x!==g.d);if(!g.nade)g.to.primary=g.k;G.fx.push({k:'pickup',x:g.to.x,z:g.to.z});}
+function giftEnd(g){if(g.d)G.R.drops=G.R.drops.filter(x=>x!==g.d);if(!g.nade)g.to.primary=g.k;G.fx.push({k:'pickup',x:g.to.x,z:g.to.z,v:1.5});}
 function applyPlan(p,plan){
   const c=planCost(p,plan);
   if(c>p.money)return false;
@@ -5806,7 +5833,7 @@ function newRound(){
       R.checkEnd();
     },
     /* itens no chão: armas, granadas e kit dos que morreram (ou trocaram de arma) */
-    addDrop(o){const R=this;const d={id:++R.dropN,t:R.clock,gone:false,ang:Math.random()*6.28,...o};R.drops.push(d);G.fx.push({k:'drop',x:d.x,z:d.z,w:d.type!=='wpn'?0:WEAPONS[d.key].slot===1?2:1,d:d.snd||0});return d;},
+    addDrop(o){const R=this;const d={id:++R.dropN,t:R.clock,gone:false,ang:Math.random()*6.28,...o};R.drops.push(d);if(!d.mute)G.fx.push({k:'drop',x:d.x,z:d.z,w:d.type!=='wpn'?0:WEAPONS[d.key].slot===1?2:1,d:d.snd||0});return d;},
     dropLoot(p){
       const R=this,off=()=>{const a=Math.random()*6.28,r=.4+Math.random()*1.1,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;return clearAt(x,z,.3)?{x,z}:{x:p.x,z:p.z};};
       if(p.primary)R.addDrop({type:'wpn',key:p.primary,snd:.3,...off()});
@@ -7878,7 +7905,7 @@ function renderWorld(dt){
      m.rel=(m.rel||0)+((mv?m.relT||0:0)-(m.rel||0))*Math.min(1,dt*(mv?10:5));
      const hip=clamp(m.rel,-.65,.65);m.lowr.rotation.y=hip; // o quadril gira no máximo ~37° do peito; o resto sai na passada
      {const r=(m.mvA||0)-p.face-hip,q=Math.min(1,dt*12);m.vx=(m.vx||0)+(Math.sin(r)-(m.vx||0))*q;m.vz=(m.vz||0)+(Math.cos(r)-(m.vz||0))*q;}
-     if(mv&&ok_)m.t+=Math.min(.9,gd/((2.1+2*m.runK)*(.72+.28*Math.max(0,m.vz)))*6.2832);
+     if(mv&&ok_)m.t+=Math.min(.9,gd/((3.1+2*m.runK)*(.84+.16*Math.max(0,m.vz)))*6.2832);
      const sg=m.bkw&&mv?-1:1,run=p.walking?.62:1,ph=m.t,sn=Math.sin(ph);
      // agachar de verdade (quadril desce, coxas e joelhos dobram) e pulo (pernas recolhidas)
      const ckT=(p.planting||p.defusing)?.95:clamp(p.cr||0,0,1);m.ck=(m.ck||0)+(ckT-(m.ck||0))*Math.min(1,dt*9);const ck=m.ck;
@@ -8057,9 +8084,9 @@ function renderWorld(dt){
       case 'die':if(!G.demo&&(f.head||f.awp))G.slowT=.55;if(!G.demo&&cam.mode==='auto'&&FIGHT.c&&fightOwns(f.x,f.z))camFocus(f.x,f.z,78,1.1);bloodAt(f.x,f.z,f.x-(f.bx!==undefined?f.bx:f.x-1),f.z-(f.bz!==undefined?f.bz:f.z),f.head?9:7,f.head,true);SFX.die(f.x,f.z);if(f.head)SFX.headshot(f.x,f.z);break;
       case 'nbounce':SFX.clink(f.x,f.z,f.w);if(!f.w){if((f.s||0)>10)spawnPuff(f.x,.3,f.z,0xc9b48c,.3,1.1,.45,.8,.45);SFX.thud(f.x,f.z,Math.min(1,(f.s||8)/22));spawnSparks(f.x,f.z,4+Math.round((f.s||8)/4),0xb9a889,2.2+(f.s||8)*.08,.25);if(!G.demo&&(f.s||0)>16)cam.shake=Math.max(cam.shake,.25);}break;
       case 'smoke':for(let i=0;i<4;i++)spawnPuff(f.x+rnd(-1,1),.6,f.z+rnd(-1,1),0xcfc6b4,.8,3,1,.6,.5,rnd(-2,2),rnd(-2,2));SFX.smoke(f.x,f.z);spawnPop(f.x,f.z,0x7fe39a,2.4,.5);break;
-      case 'pickup':SFX.pick(f.x,f.z);break;
-      case 'draw':if(!G.demo)SFX.draw(f.x,f.z);break;
-      case 'drop':if(!G.demo)SFX.drop(f.x,f.z,f.w,f.d);break;
+      case 'pickup':SFX.pick(f.x,f.z,f.v);break;
+      case 'draw':if(!G.demo)SFX.draw(f.x,f.z,f.v);break;
+      case 'drop':if(!G.demo)SFX.drop(f.x,f.z,f.w,f.d,f.v);break;
       case 'he':fxLight(0xff8a4a,9,.35,f.x,f.z);for(let i=0;i<7;i++)spawnPuff(f.x+rnd(-2,2),1+rnd(0,1.5),f.z+rnd(-2,2),i%2?0x3a3631:0x6b6258,1.2,4+rnd(0,2),1.5,rnd(1.2,2.4),.55,rnd(-1,1),rnd(-1,1));SFX.he(f.x,f.z);spawnPop(f.x,f.z,0xff7a30,HE_R*.55,.35);spawnShock(f.x,f.z,HE_R*1.1,0xffc080);spawnScorch(f.x,f.z,HE_R*.45);spawnSparks(f.x,f.z,26,0xff5a40,18,1.4);heFx.push({x:f.x,z:f.z,t:0});if(!G.demo)cam.shake=Math.max(cam.shake,1.2);break;
       case 'molly':fxLight(0xff9a30,5,.5,f.x,f.z);SFX.molly(f.x,f.z);spawnPop(f.x,f.z,0xff9a30,3.4,.4);break;
       case 'radio':if(!G.demo)SFX.radio();break;
@@ -8330,10 +8357,10 @@ const SFX=(()=>{
     molly(x,z){if(!ctx||muted)return;if(playSample('molly',x,z,.7))return;if(pk('molly_glass',x,z,.6)){pk('fire_loop',x,z,.4,{loop:7,jit:0,wet:.5});return;}const t=ctx.currentTime,o=out(x,z,.5,.8);tn(o,t,.18,600,180,'triangle',.4);nz(o,t,.9,1200,.7,'bandpass',.7,.05);for(let i=0;i<6;i++)nz(o,t+.1+i*.11,.05,3500,2,'highpass',.4);},
     flash(x,z){if(!ctx||muted)return;if(playSample('flash',x,z,.8))return;const t=ctx.currentTime,o=out(x,z,.7,1);nz(o,t,.14,4200,.9,'highpass',1,.001);tn(o,t,.9,3600,3200,'sine',.12);tn(o,t,.2,200,60,'sine',.6);},
     he(x,z){if(!ctx||muted)return;if(playSample('he',x,z,.9))return;if(pk('boom_he',x,z,1.1,{wet:.55})){if(near(x,z)>30)pk('boom_far',x,z,.45,{wet:1.1});return;}const t=ctx.currentTime,o=out(x,z,.95,1);tn(o,t,.55,150,34,'sine',1);nz(o,t,.55,900,.7,'lowpass',1,.002);nz(o,t+.02,.12,5200,.9,'highpass',.7,.001);nz(o,t+.1,.9,480,.6,'lowpass',.45,.05);tn(o,t,.12,420,90,'square',.25);},
-    draw(x,z){if(!ctx||muted)return;pk('gun_draw',x,z,.2,{wet:.3});},
+    draw(x,z,v){if(!ctx||muted)return;pk('gun_draw',x,z,v||.2,{wet:.3});},
     /* w: 0 granada/kit, 1 pistola, 2 arma longa, 3 C4 */
-    drop(x,z,w,d){if(!ctx||muted)return;if(!w)pk('nade_bounce',x,z,.25,{delay:d,rate:.9});else pk('gun_drop',x,z,w===1?.3:.45,{delay:d,wet:.5,rate:w===1?1.25:w===3?.7:1});},
-    pick(x,z){if(!ctx||muted)return;if(pk('gun_draw',x,z,.4,{rate:.85})){pk('gun_draw',x,z,.25,{delay:.11,rate:1.1});return;}const t=ctx.currentTime,o=out(x,z,.25,.2);tn(o,t,.07,700,1100,'square',.22);tn(o,t+.07,.09,1500,1900,'square',.18);nz(o,t,.05,3000,1,'highpass',.3,.002);},
+    drop(x,z,w,d,v=1){if(!ctx||muted)return;if(!w)pk('nade_bounce',x,z,.25*v,{delay:d,rate:.9});else pk('gun_drop',x,z,(w===1?.3:.45)*v,{delay:d,wet:.5,rate:w===1?1.25:w===3?.7:1});},
+    pick(x,z,v=1){if(!ctx||muted)return;if(pk('gun_draw',x,z,.4*v,{rate:.85})){pk('gun_draw',x,z,.25*v,{delay:.11,rate:1.1});return;}const t=ctx.currentTime,o=out(x,z,.25,.2);tn(o,t,.07,700,1100,'square',.22);tn(o,t+.07,.09,1500,1900,'square',.18);nz(o,t,.05,3000,1,'highpass',.3,.002);},
     throw(x,z){if(!ctx||muted)return;const t=ctx.currentTime,o=out(x,z,.25,.3);nz(o,t,.14,1600,1.2,'bandpass',.7,.03);},
     plant(){if(!ctx||muted)return;if(playSample('plant',0,0,.8))return;const t=ctx.currentTime;for(let i=0;i<3;i++)tn(master,t+i*.17,.1,i<2?900:1300,null,'square',.14);},
     boom(){if(!ctx||muted)return;if(playSample('boom',0,0,1))return;if(pk('boom_c4',null,null,1)){pk('boom_far',null,null,.55,{delay:.05});return;}const t=ctx.currentTime;tn(master,t,1.6,90,24,'sine',1);nz(master,t,1.8,420,.6,'lowpass',1,.004);nz(rev,t,2,900,.6,'lowpass',.8,.01);},
@@ -8663,6 +8690,7 @@ UI.onFreeze=()=>{
   const me=G.human;
   showBanner('Round '+G.roundNo,'Você é '+(me.side==='T'?'Terrorista':'Contra-terrorista')+' · '+(G.human.stratLabel||''),COLCSS[me.side]);
   SFX.horn();
+  {const g=G.R.gifts.find(g=>!g.nade);if(g)camFocus((g.from.x+g.to.x)/2,(g.from.z+g.to.z)/2,15,2.9);} // alguém dá arma: a câmera chega perto para ver a troca
   const tm=me.stratKey&&(me.side==='T'?T_STRATS:CT_STRATS)[me.stratKey];
   comm(me,'IGL',(tm?tm.name+'. ':'')+'Vamos nessa.','you');
   if(G.ecoRd&&G.roundNo>1)comm(me,'IGL','Leitura: '+G.ecoRd.txt,'warn');
