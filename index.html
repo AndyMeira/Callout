@@ -7740,25 +7740,35 @@ function getFire(i){if(!fireMeshes[i]){const g=new THREE.Group();
     const a=Math.random()*6.283,r=Math.sqrt(Math.random())*.92;sp.userData={ox:Math.cos(a)*r,oz:Math.sin(a)*r,ph:Math.random()*6.28,sp:9+Math.random()*9,h:.7+Math.random()*.7*(1-r*.5)};sp.renderOrder=5;g.add(sp);fls.push(sp);}
   g.userData={base,fls,smk:0,sc:false};scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
 
-const _lgA=new THREE.Vector3(),_lgQ=new THREE.Quaternion(),_lgE=new THREE.Euler(),_lgV=new THREE.Vector3(),_lgT=new THREE.Vector3(),_lgU=new THREE.Vector3(),_lgO=[0,0,0,0,0,0];
-/* v229: rampa e escada: cada pé acompanha a inclinação do piso. O quadril baixa até o pé de baixo alcançar o chão,
-   o joelho do lado de cima dobra e a sola inclina junto. Devolve [quadril, joelho E, joelho D, tornozelo E, tornozelo D] */
-function legSlope(m,p,yaw,kL,kR,dt){
-  const O=_lgO;O[0]=O[3]=O[4]=0;O[1]=kL;O[2]=kR;const e=.7,h=(a,b)=>hAtPlayer(p,p.x+a,p.z+b),h0=h(0,0);
-  const g=(a,b)=>{const u=h(a,b)-h0,d=h0-h(-a,-b);return Math.abs(u)>.75||Math.abs(d)>.75?0:clamp((u+d)/(2*e),-.8,.8);}; // degrau alto (caixa, borda) não é rampa
-  const f=(p.jy||0)>.08||p.airT>0?0:1,k=Math.min(1,dt*9);m.slX=(m.slX||0)+(g(e,0)*f-(m.slX||0))*k;m.slZ=(m.slZ||0)+(g(0,e)*f-(m.slZ||0))*k;
-  if(Math.abs(m.slX)+Math.abs(m.slZ)<.03)return O;
-  const c=Math.cos(yaw),n=Math.sin(yaw),SX=m.slX*c-m.slZ*n,SZ=m.slX*n+m.slZ*c,A=.66,B=.52,dh=[0,0],up=[0,0];
-  const ank=(q,kn,o)=>o.set(0,-A-B*Math.cos(kn),-B*Math.sin(kn)).applyQuaternion(q);
-  [m.legL,m.legR].forEach((l,i)=>{ank(l.quaternion,O[1+i],_lgV);dh[i]=SX*(_lgV.x+l.position.x)+SZ*_lgV.z;up[i]=Math.max(0,A+B+_lgV.y-.04);});
-  const lo=Math.min(up[0],up[1]),P=Math.max(-.2,Math.min(0,dh[0]+(up[0]-lo)*2,dh[1]+(up[1]-lo)*2)); // só o pé apoiado puxa o quadril; o que está no ar, não
-  O[0]=P;O[5]=SZ;
-  [m.legL,m.legR].forEach((l,i)=>{const kn=O[1+i];ank(l.quaternion,kn,_lgT);_lgT.y+=dh[i]-P;
-    const L=clamp(_lgT.length(),.4,1.178),k2=Math.PI-Math.acos(clamp((A*A+B*B-L*L)/(2*A*B),-1,1));
-    _lgU.set(0,-1,0).applyQuaternion(l.quaternion);const p0=Math.atan2(-_lgU.z,-_lgU.y);
-    ank(l.quaternion,k2,_lgV).normalize();_lgQ.setFromUnitVectors(_lgV,_lgT.normalize());l.quaternion.premultiply(_lgQ);
-    _lgU.set(0,-1,0).applyQuaternion(l.quaternion);O[3+i]=-(Math.atan2(-_lgU.z,-_lgU.y)-p0)-(k2-kn)-Math.atan(SZ)*.85;O[1+i]=k2;});
-  return O;
+const _lgQ=new THREE.Quaternion(),_lgF=new THREE.Quaternion(),_lgE=new THREE.Euler(0,0,0,'YXZ'),_lgX=new THREE.Vector3(),_lgD=new THREE.Vector3(),_lgZ=new THREE.Vector3(),_lgA=new THREE.Matrix4(),_lgB=new THREE.Matrix4(),_lgO=[0,0];
+const LEG_A=.66,LEG_B=.52,LEG_H=1.2,ANK_Y=.02;
+/* v231: a perna alcança o pé, e não o contrário. (x,y,z) = tornozelo no referencial do quadril; pit = sola (+ ponta para baixo); yaw = ponta para fora.
+   O joelho sempre dobra para a frente do quadril, em qualquer direção de passada. */
+function legIK(l,x,y,z,pit,yaw){
+  _lgD.set(x-l.position.x,y-LEG_H,z);const L=clamp(_lgD.length(),.45,1.172),A=LEG_A,B=LEG_B,kn=Math.PI-Math.acos(clamp((A*A+B*B-L*L)/(2*A*B),-1,1));_lgD.normalize();
+  _lgX.set(1,0,-yaw*.6).addScaledVector(_lgD,-(_lgD.x-yaw*.6*_lgD.z)).normalize();_lgB.makeBasis(_lgX,_lgD,_lgZ.crossVectors(_lgX,_lgD));
+  const cy=-A-B*Math.cos(kn),cz=-B*Math.sin(kn),n=Math.hypot(cy,cz);
+  _lgX.set(1,0,0);_lgD.set(0,cy/n,cz/n);_lgA.makeBasis(_lgX,_lgD,_lgZ.crossVectors(_lgX,_lgD)).transpose();
+  l.quaternion.setFromRotationMatrix(_lgB.multiply(_lgA));const u=l.userData;u.knee.rotation.set(kn,0,0);
+  _lgQ.copy(l.quaternion).multiply(u.knee.quaternion).invert();u.an.quaternion.copy(_lgQ.multiply(_lgF.setFromEuler(_lgE.set(pit,yaw,0))));
+}
+/* caminho dos pés: apoiado, o pé vai para trás no chão na velocidade do corpo; no ar, volta por cima. De lado o passo é curto e as pernas
+   não se cruzam. Cada pé pisa na altura do piso embaixo dele (rampa, escada). Devolve [quanto o quadril baixa, inclinação para a frente] */
+function legWalk(m,p,yaw,dt,mk,ck,ak){
+  const dx=m.vx||0,dz=m.vz||0,ax=Math.abs(dx),run=m.runK,k=Math.min(1,dt*12),c=Math.cos(yaw),n=Math.sin(yaw),h=(a,b)=>hAtPlayer(p,p.x+a*c+b*n,p.z-a*n+b*c),h0=h(0,0),air=ak>.3;
+  const lim=v=>Math.abs(v)>.75?0:v,sl=air?0:clamp((lim(h(0,.6)-h0)-lim(h(0,-.6)-h0))/1.2,-.8,.8);m.slZ=(m.slZ||0)+(sl-(m.slZ||0))*k;
+  const D=.56-.2*run,fz=Math.max(0,dz),fw=(.34+.16*run*fz)*mk,bk=(.34+(.06+.27*run)*fz)*mk,F=m.fF||(m.fF=[0,0]),u0=(m.t+Math.PI/2)/6.2832;let low=0;const T=[];
+  for(let i=0;i<2;i++){const sd=i?1:-1;let u=(u0+i*.5)%1;if(u<0)u+=1;
+    let s,lf=0,pt=0;
+    if(u<D){const w=u/D;s=fw-(fw+bk)*w;pt=(w<.2?-(1-w/.2)*.3:w>.55?(w-.55)/.45*.75:0);}
+    else{const w=(u-D)/(1-D),e=w*w*(3-2*w);s=-bk+(fw+bk)*e;lf=Math.sin(Math.PI*Math.pow(w,.72))*(.12+.05*run+.23*run*fz)*mk;pt=.75+(-.3-.75)*e+Math.sin(Math.PI*Math.min(1,w*1.6))*.35*run;}
+    pt*=dz*mk;const wd=.15+.1*ax*mk+.07*ck+.03*(1-mk),x=sd*wd+dx*s*.3,z=dz*s*(1-.25*ax)+(1-mk)*sd*(.07+.2*ck)-.04*mk;
+    const g=air?0:lim(h(x,z)-h0);F[i]+=(g-F[i])*Math.min(1,dt*16);if(u<D||mk<.3)low=Math.min(low,F[i]);
+    T.push([x,ANK_Y+F[i]+lf*(1-.3*ax)+Math.max(0,pt)*.17,z,pt,sd*.1*(1-.5*mk)]);}
+  m.hipY=(m.hipY||0)+(Math.max(-.3,low)-(m.hipY||0))*k;
+  const drop=m.hipY-.012-mk*(.012+.018*run)-(.008+.017*run)*mk*Math.cos(u0*12.566)-.42*ck; // agachado e correndo o quadril fica mais baixo; sobe e desce 2x por ciclo
+  for(let i=0;i<2;i++){const t=T[i];legIK(i?m.legR:m.legL,t[0],t[1]-drop+ak*(i?.26:.4),t[2]-ak*.12,t[3]-Math.atan(m.slZ)*(1-ak)+ak*.45,t[4]);const to=(i?m.legR:m.legL).userData.to;to.rotation.x=-clamp(t[3],0,.75)*.75;}
+  _lgO[0]=drop;_lgO[1]=m.slZ;return _lgO;
 }
 function renderWorld(dt){
   ensureMeshes();fxWarm();
@@ -7800,27 +7810,20 @@ function renderWorld(dt){
      if(m.wk!==wkk){m.wk=wkk;while(m.wgrp.children.length)m.wgrp.remove(m.wgrp.children[0]);const w=buildWeapon(wk,wk==='knife'||WCLS[wk]==='pistol'&&wsk>1?0:wsk);m.wgrp.add(w);{const LY=m.g.layers.mask;w.traverse(o=>o.layers.mask=LY);}const ps=wPose(wk);if(ps){m.wgrp.position.set(...ps.o);m.handR.position.set(...ps.R);m.handL.position.set(...ps.L);}else{m.wgrp.position.set(.3,1.5,.55);m.handR.position.set(.34,1.5,.84);m.handL.position.set(-.04,1.46,.94);}m.wz=m.wgrp.position.z;m.flash.position.set(m.wgrp.position.x,m.wgrp.position.y,m.wz+w.userData.len);}
      const mv=p.moving?(p.walking?.5:1):0,off=m.hv?m.hv[2]*6.28:0,now=G.now;
      m.mvK=(m.mvK||0)+(mv-(m.mvK||0))*Math.min(1,dt*8);const mk=m.mvK;
-     m.t+=dt*(mv?(p.walking?7:11):0);
-     // pernas viradas para o lado em que andam; tronco e arma continuam mirando (strafe, andar de costas)
-     let relT=0;
-     if(mv&&p.strafing){relT=(p.sMv>=0?1:-1)*1.5;m.bkw=false;}
-     else if(mv){const raw=angDiff(p.face,p.moveAng);if(Math.abs(raw)>(m.bkw?1.35:1.85)){m.bkw=true;relT=angDiff(p.face,p.moveAng+Math.PI);}else{m.bkw=false;relT=raw;}}
-     m.rel=(m.rel||0)+(relT-(m.rel||0))*Math.min(1,dt*(mv?10:5));
-     const hip=clamp(m.rel,-.6,.6),ro=m.rel-hip;m.lowr.rotation.y=hip; // v228: o quadril gira no máximo ~35° do peito; o resto da direção sai na passada (antes a cintura torcia até 90°)
-     const sg=m.bkw&&mv?-1:1,run=p.walking?.62:1,ph=m.t,sn=Math.sin(ph),cs=Math.cos(ph),amp=.78*run*mk;
+     // direção e distância que o corpo andou de fato: é isso que move os pés (strafe, de costas, diagonal)
+     const gx=p.x-(m.lx===undefined?p.x:m.lx),gz=p.z-(m.lz===undefined?p.z:m.lz),gd=Math.hypot(gx,gz),ok_=gd>1e-4&&gd<2.5;m.lx=p.x;m.lz=p.z;
+     const rk_=mv?(p.walking?0:1):(m.runK||0);m.runK=(m.runK||0)+(rk_-(m.runK||0))*Math.min(1,dt*8);
+     if(mv&&ok_){const w=Math.atan2(gx,gz),raw=angDiff(p.face,w);m.bkw=Math.abs(raw)>(m.bkw?1.35:1.85);m.relT=m.bkw?angDiff(p.face,w+Math.PI):raw;m.mvA=w;}
+     m.rel=(m.rel||0)+((mv?m.relT||0:0)-(m.rel||0))*Math.min(1,dt*(mv?10:5));
+     const hip=clamp(m.rel,-.65,.65);m.lowr.rotation.y=hip; // o quadril gira no máximo ~37° do peito; o resto sai na passada
+     {const r=(m.mvA||0)-p.face-hip,q=Math.min(1,dt*12);m.vx=(m.vx||0)+(Math.sin(r)-(m.vx||0))*q;m.vz=(m.vz||0)+(Math.cos(r)-(m.vz||0))*q;}
+     if(mv&&ok_)m.t+=Math.min(.9,gd/((2.1+2*m.runK)*(.72+.28*Math.max(0,m.vz)))*6.2832);
+     const sg=m.bkw&&mv?-1:1,run=p.walking?.62:1,ph=m.t,sn=Math.sin(ph);
      // agachar de verdade (quadril desce, coxas e joelhos dobram) e pulo (pernas recolhidas)
      const ckT=(p.planting||p.defusing)?.95:clamp(p.cr||0,0,1);m.ck=(m.ck||0)+(ckT-(m.ck||0))*Math.min(1,dt*9);const ck=m.ck;
      const air=(p.jy||0)>.08||p.airT>0;m.ak=(m.ak||0)+((air?1:0)-(m.ak||0))*Math.min(1,dt*12);const ak=m.ak;
      const ca=ck*.78;
-     const cR=Math.cos(ro),lat=1-.66*Math.abs(Math.sin(ro)),bs=.13*mk*run*sg*lat,sL=sn*amp*.7*sg*lat-bs,sR=-sn*amp*.7*sg*lat-bs,hl_=sL*cR-ca-ak*.8,hr_=sR*cR-ca-ak*.55; // coxa vai mais à frente do que atrás; de lado o passo é curto (sem espacate)
-     _lgA.set(cR,0,-Math.sin(ro)); // eixo da passada, virado para onde ele anda
-     for(const [leg,a,cx,z] of [[m.legL,sL,-ca-ak*.8,-.03-ck*.05-ak*.05],[m.legR,sR,-ca-ak*.55,.03+ck*.05+ak*.05]])leg.quaternion.setFromAxisAngle(_lgA,a).multiply(_lgQ.setFromEuler(_lgE.set(cx,0,z)));
-     const kb=.07+.2*mk*run+.12*mk*(1-lat),kl_=kb+Math.max(0,-cs*sg)*(.75+.5*lat)*run*mk+2*ca+ak*1.4,kr_=kb+Math.max(0,cs*sg)*(.75+.5*lat)*run*mk+2*ca+ak*1.1;
-     const SL=legSlope(m,p,p.face+hip,kl_,kr_,dt);m.kneeL.rotation.x=SL[1];m.kneeR.rotation.x=SL[2];
-     // tornozelo mantém o pé quase plano; calcanhar sobe na saída do passo e dedos dobram
-     m.anL.rotation.x=-(hl_+kl_)*.85+Math.max(0,hl_)*.55*mk-Math.max(0,-hl_)*.2*mk+SL[3];m.anR.rotation.x=-(hr_+kr_)*.85+Math.max(0,hr_)*.55*mk-Math.max(0,-hr_)*.2*mk+SL[4];
-     m.toL.rotation.x=Math.max(0,hl_)*.7*mk+ak*.4;m.toR.rotation.x=Math.max(0,hr_)*.7*mk+ak*.4;
-     m.inner.position.y=-.05*mk*Math.abs(sn)*run-.97*(1-Math.cos(ca))+SL[0];
+     const SL=legWalk(m,p,p.face+hip,dt,mk,ck,ak);m.inner.position.y=SL[0];
      const aim=p.target?1:0,hurt=Math.max(0,p.hurtT||0);
      // inclinação para os lados: strafe e espiada (peek)
      let leanT=0;
@@ -7829,7 +7832,7 @@ function renderWorld(dt){
      m.lean=(m.lean||0)+(leanT-(m.lean||0))*Math.min(1,dt*10);
      // coluna em dois níveis: quadril (up) e peito (C), girando em sentidos opostos no passo
      const breathe=Math.sin(now*1.9+off)*.012,shift=Math.sin(now*.55+off)*.02*(1-mk);
-     m.up.rotation.x=.09*mk*run+breathe+hurt*.5+ca*.45+(p.planting||p.defusing?.16:0)+(SL[0]?SL[5]*.22*mk:0);
+     m.up.rotation.x=.09*mk*run+breathe+hurt*.5+ca*.45+(p.planting||p.defusing?.16:0)+SL[1]*.22*mk;
      m.up.rotation.y=-sn*.1*mk*sg*(1-aim*.85);
      m.up.rotation.z=sn*.04*mk+shift+m.lean*.4+Math.sin(now*55)*hurt*.1;
      m.C.rotation.x=.05*mk*run+breathe*.7-hurt*.55+(p.planting||p.defusing?.12:0)+aim*.03;
