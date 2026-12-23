@@ -600,10 +600,11 @@ function awpEye(o,q,a){
   if(v0<25)for(let r=.8;r<=2.41;r+=.8)for(let i=0;i<8;i++){const x=q.x+Math.cos(i*.785)*r,z=q.z+Math.sin(i*.785)*r;if(!clearAt(x,z,.7)||!walkable(q.x,q.z,x,z))continue;const s=see(x,z)-r*2;if(s>bs+8){bs=s;b={x,z};}}
   /* a beirada da ladeira tapa por um palmo: nesses pontos vale a altura real do olho do CS2 em pé (2,18; a nossa é 1,62) */
   if(bs<45){let c=null,cs=bs;for(const p of [q,b]){const v=see(p.x,p.z,.55);if(v>cs+10){cs=v;c={x:p.x,z:p.z,eu:.55};}}if(c)b=c;}
-  return o.eye=b;
+  o.see=see(b.x,b.z,b.eu);return o.eye=b;
 }
 function awpAngle(o,mx){
-  let q=o&&snapPt(o[1],o[2]);if(!q)return null;const a=o[3]*Math.PI/180;if(TAC.zm)q=awpEye(o,q,a);
+  let q=o&&snapPt(o[1],o[2]);if(!q)return null;const a=o[3]*Math.PI/180;if(TAC.zm){q=awpEye(o,q,a);if(o.see<10)return null;} // ângulo em que ele não enxerga nada: fica sem
+ 
   return [go(q,'run'),{t:'until',T:o[0]+Math.min(o[4],mx||99),mn:1.6,aw:1,eu:q.eu,look:{x:q.x+Math.sin(a)*40,z:q.z+Math.cos(a)*40}}];
 }
 /* lista pronta (jogada sua, stack): o AWP abre num ângulo clássico dos pros e depois cumpre a lista */
@@ -2305,7 +2306,7 @@ class Player{
     this.cd-=dt;this.sinceShot+=dt;if(this.sinceShot>.45)this.burst=0;
     if(this.swapT>0)this.swapT-=dt;
     this.ammoTick(dt);
-    if(this.flashT>0)this.flashT-=dt;
+    if(this.flashT>0)this.flashT=Math.max(0,this.flashT-dt); // v244: parava um fio abaixo de zero, e as regras com "!flashT" achavam que ele seguia cego até o fim do round
     if(this.muzzleT>0)this.muzzleT-=dt;
     if(this.hurtT>0)this.hurtT-=dt;
     if(this.tagV<1)this.tagV=Math.min(1,this.tagV+1.5*dt);if(this.punT>0)this.punT-=dt; // im: recupera a velocidade e a mira
@@ -3602,7 +3603,8 @@ Object.assign(Player.prototype,{
       return null;
     }
     // AWP: depois do tiro (sem abate) não fica parado no ângulo: recua para a cobertura e reaparece
-    if(this.awpShot){this.awpShot=false;if(t.alive&&this.coverCd<=0&&!this.manual&&Math.random()<.65&&d>14){this.coverCd=3;if(this.goCover()){this.say='AWP trocando de ângulo';return 'cover';}}}
+    if(this.awpShot){this.awpShot=false;if(TAC.zm&&t.alive)this.sT=0; /* v244: errou, sai da linha enquanto puxa o ferrolho (cobertura ou passo de lado) */
+      if(t.alive&&this.coverCd<=0&&!this.manual&&Math.random()<(TAC.zm?.85:.65)&&d>(TAC.zm?10:14)){this.coverCd=3;if(this.goCover()){this.say='AWP trocando de ângulo';return 'cover';}}}
     // pente vazio em combate sem pistola pra trocar: recua pra cobertura (de costas) e recarrega
     if((this.relT>0)&&this.coverCd<=0&&!this.pis&&d>8&&!this.manual&&!this.knife){const am=this.amm();if(am&&am.m<=0&&!(this.team.side==='CT'&&R.planted&&R.bomb.t<18)&&!(this.team.alive().length===1&&this.team.enemy.alive().length<=1)){this.coverCd=3.5;if(this.goCover()){this.say='Recarregando atrás da cobertura';return 'cover';}}}
     // 1) recuar para cobertura quando está perdendo a troca (pouca vida ou em desvantagem numérica)
@@ -3622,8 +3624,11 @@ Object.assign(Player.prototype,{
     if(this.airT>0)return null;
     this.sT-=dt;
     {const lowW=this.wpn===WEAPONS.awp||(this.wpn.slot===1&&this.wpn.rng>=80);this.crouching=this.sPhase==='stand'&&this.crPref!==false&&(d>22||(d>12&&lowCover(this,t)))&&!this.moving&&!this.knife&&!(this.hurtT>.1)&&!(lowW&&d<30);}
+    /* v244: AWP não sai de lado na hora do tiro (isso fechava o scope): com a bala pronta ele planta o pé, abre e atira; o passo de lado vem depois, enquanto puxa o ferrolho */
+    const awS=TAC.zm&&this.wpn===WEAPONS.awp&&!this.knife&&d>9&&this.cd<=.55;
+    if(awS&&this.sPhase!=='stand'){this.sPhase='stand';this.sT=.3;this.strafeNow=false;}
     if(this.sPhase==='stand'){
-      if((d>5)&&(this.sT<=0||(this.hurtT>.15&&Math.random()<dt*3&&this.sT<.25))){
+      if(!awS&&(d>5)&&(this.sT<=0||(this.hurtT>.15&&Math.random()<dt*3&&this.sT<.25))){
         // lado com espaço, de preferência mantendo a linha de visão
         const px=(t.z-this.z)/d,pz=-(t.x-this.x)/d;let dir=this.sDir;
         const ok=k=>{const nx=this.x+px*k*1.4,nz=this.z+pz*k*1.4;return clearAt(nx,nz,.8)&&!climbAt(nx,nz)&&!(R.fireAt(nx,nz))&&gridLOS(nx,nz,t.x,t.z);};
