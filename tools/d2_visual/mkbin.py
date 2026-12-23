@@ -40,7 +40,7 @@ def matid(n):
     return 254
 pal=[('crate.*painted',(110,140,160)),('plaster_blue|blue',(150,172,190)),('salmo|pink|red_wall',(214,158,138)),('yellow',(222,196,138)),('marble',(226,220,208)),('brick',(178,124,92)),('awning|canopy',(176,92,70)),('crate|pallet|wood|plank|cart|door',(150,105,65)),('tarp|awning|fabric|cloth',(170,120,80)),('metal|container|bars|ac_unit|dish|lamp|lantern|300d|car_|truck|tire',(110,112,115)),
      ('blend|ground|asphalt|floortile|brick_ground|curb',(196,176,140)),('trim|merlon|arch|column|bracket|frame|window',(215,200,170)),('',(205,182,145))]
-DROP='tree|branches|cables|electric|telephone|wire|power_pole|antenna|insulator|palm|weeds|sagebrush|sumac|agave|grass|plant|pottery|small_rocks|garbage|wire_attach'
+DROP='nomerge\\d+_(?:dust_\\d+[a-z]?|steam_|lightshaft_)|tree|branches|cables|electric|telephone|wire|power_pole|antenna|insulator|palm|weeds|sagebrush|sumac|agave|grass|plant|pottery|small_rocks|garbage|wire_attach'
 LITE='|trim|merlon|bracket|window|bars|lantern|lamp|dish|ac_unit|sign|satellite|rubble|debris|piles_small|cable|pipe|vent|chain'
 for tag,extra in (('full',''),('lite',LITE)):
     pos=[];col=[];idx=[];mid=[];off=0
