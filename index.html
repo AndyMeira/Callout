@@ -1316,6 +1316,9 @@ for(let r=0;r<N;r++)for(let c=0;c<N;c++){
   let w=0;for(let dr=-GS;dr<=GS&&!w;dr++)for(let dc=-GS;dc<=GS;dc++)if(solidCell(c+dc,r+dr)){w=1;break;}
   nearWall[r*N+c]=w;
 }}
+/* v240: folhas ABERTAS das portas da Dust2 (B, Meio, Long): eram só desenho e o bot passava por dentro da madeira. Valor 5 = folha: corpo e rota
+   contornam pelo vão; o chão desenhado não muda. Faixas tiradas da malha das portas: [salto, tamanho, ...] */
+if(!IS_MIR){const L=[13379,1,252,1,1,2,763,2,254,2,254,1,259,2,253,3,253,2,253,2,254,2,253,1,6452,3,247,1,6,4,246,1,7,2,246,3,254,4,254,2,11578,2,252,3,252,3,5,1,253,4,251,3,253,1,5627,2,253,2,5,3,251,4,252,2];for(let i=0,k=0;k<L.length;k+=2){i+=L[k];for(let n=L[k+1];n--;i++)if(!solid[i])solid[i]=5;}}
 calcNearWall();
 const CLEAR_MAX=8*GS;
 let CLEAR=new Uint8Array(N*N);
@@ -6863,20 +6866,22 @@ sun.shadow.camera.layers.enable(SIL_L.CT);sun.shadow.camera.layers.enable(SIL_L.
 /* v213: quem está dentro da smoke aparece só como silhueta escura (desenhada por cima da fumaça, sem detalhe nem cor de time) */
 const SMK_L=5,SMK_M=new THREE.MeshBasicMaterial({color:0x23262b,transparent:true,opacity:.62,depthWrite:false});
 /* v236: LUNETA. Só o lance: o AWP do seu time está parado e cravado e alguém entra na mira (ou o time acabou de ver ou ouvir alguém
-   bem ali): a visão dele aparece no canto. Abateu, perdeu o alvo ou saiu do combate: some. É a mesma cena desenhada de novo, só nesse quadrinho */
+   bem ali): a visão dele aparece no canto. v240: fica enquanto ele segue cravado (2,5 s sem alvo, 1,8 s depois do tiro) e some logo que ele larga a mira;
+   com o jogo abaixo de ~40 quadros por segundo volta ao tempo curto, para não pesar. É a mesma cena desenhada de novo, só nesse quadrinho */
 const SCP={cut:null,p:null,on:0,off:0,k:0,sh:null,tg:null,ang:0,pit:0,cam:new THREE.PerspectiveCamera(14,1,.4,320),el:null,sky:new THREE.Color(0xa9bccb)};
 SCP.cam.layers.enable(3);SCP.cam.layers.enable(4);
 function scopeShot(f){if(f.by&&f.by===SCP.p)SCP.sh={t:0,hit:!!f.hit,v:f.by.target||SCP.tg};}
 function scopeTick(dt){
   const R=G.R,live=!NOGL&&!G.demo&&R&&G.phase==='live'&&(cam.kb||0)<.05&&!$('hud').hidden,S=SCP;
   const want=q=>q.alive&&q.wpn===WEAPONS.awp&&!q.knife&&!q.moving&&(q.stillT||0)>.3&&(q.target||near(q));
-  const near=q=>{for(const [id,v] of q.team.intel){if(R.clock-v.t>1.2)continue;const e=q.team.enemy.players.find(o=>o.id===id);if(!e||!e.alive)continue;
-    const d=Math.hypot(v.x-q.x,v.z-q.z);if(d>8&&d<70&&Math.abs(angDiff(q.face,Math.atan2(v.x-q.x,v.z-q.z)))<.16&&gridLOSsolid(q.x,q.z,v.x,v.z))return true;}return false;};
+  const near=q=>{for(const [id,v] of q.team.intel){if(R.clock-v.t>(S.slow?1.2:3))continue;const e=q.team.enemy.players.find(o=>o.id===id);if(!e||!e.alive)continue;
+    const d=Math.hypot(v.x-q.x,v.z-q.z);if(d>8&&d<70&&Math.abs(angDiff(q.face,Math.atan2(v.x-q.x,v.z-q.z)))<(S.slow?.16:.24)&&gridLOSsolid(q.x,q.z,v.x,v.z))return true;}return false;};
+  S.ft=(S.ft||.016)+(Math.min(dt,.1)-(S.ft||.016))*.04;S.slow=S.slow?S.ft>.021:S.ft>.026;
   let p=null;if(live){p=S.p&&(S.sh||want(S.p))?S.p:G.human.players.find(want)||null;}
-  if(S.sh&&(S.sh.t+=dt)>.8){if(S.sh.v&&!S.sh.v.alive){S.on=0;S.p=null;S.tg=null;p=null;S.cd=.6;}S.sh=null;}
+  if(S.sh&&((S.sh.t+=dt)>(S.slow?.8:1.8)||S.sh.t>.7&&S.p&&S.p.alive&&S.p.target&&S.p.target.alive&&S.p.target!==S.sh.v)){if(S.sh.v&&!S.sh.v.alive&&!(S.p&&want(S.p))){S.on=0;S.p=null;S.tg=null;p=null;S.cd=.6;}S.sh=null;}
   if(S.cd>0){S.cd-=dt;p=null;}
   if(p){if(S.p!==p){S.p=p;S.age=0;S.sh=null;S.tg=null;S.ang=p.face;S.pit=0;}S.off=0;S.on=1;}
-  else if(S.on&&(!live||(S.off+=dt)>.25&&(S.age>.7||!S.p||!S.p.alive))){S.on=0;S.p=null;S.sh=null;S.tg=null;}
+  else if(S.on&&(!live||(S.off+=dt)>(S.slow||!S.p||!S.p.alive||S.p.knife||S.p.wpn!==WEAPONS.awp?.25:S.p.moving?.4:2.5)&&(S.age>.7||!S.p||!S.p.alive))){S.on=0;S.p=null;S.sh=null;S.tg=null;}
   S.k+=((S.on?1:0)-S.k)*Math.min(1,dt*12);
   S.age=(S.age||0)+dt;let e=S.el;
   if(!e){if(!S.on)return;e=S.el=document.createElement('div');e.id='scope';e.innerHTML='<i></i><b></b><span></span>';$('hud').appendChild(e);}
@@ -8582,7 +8587,7 @@ const radarBase=document.createElement('canvas');radarBase.width=radarBase.heigh
     if(v===0){g.fillStyle=siteAt(c2x(c),r2z(r))?'#3a3d47':TINT[r*N+c]?'#2f3636':'#2b323d';g.fillRect(c*px,r*px,px+.6,px+.6);}
     else if(v===2||(!IS_MIR&&c>=x2c(-4.4)&&c<=x2c(-1.4)&&r>=z2r(-16.2)&&r<=z2r(-13.8))){g.fillStyle='#4a525f';g.fillRect(c*px,r*px,px+.6,px+.6);}
     else if(v===3){g.fillStyle='#3d6a9a';g.fillRect(c*px,r*px,px+.6,px+.6);}
-    else if(v===4){g.fillStyle='#5b6372';g.fillRect(c*px,r*px,px+.6,px+.6);}
+    else if(v>=4){g.fillStyle='#5b6372';g.fillRect(c*px,r*px,px+.6,px+.6);}
   }
   g.textAlign='center';g.textBaseline='middle';
   g.font='800 120px "Big Shoulders Display",Impact,sans-serif';g.fillStyle='rgba(255,255,255,.07)';
