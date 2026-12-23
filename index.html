@@ -5330,32 +5330,48 @@ function makePlan(p,mode,o){
    Além de cada um comprar o seu: AWP vai para a mão do AWP; quem compra arma melhor deixa a antiga para quem está sem;
    quem está rico compra rifle (ou a granada que a jogada pede) para quem está curto. lock: itens que você escolheu à mão */
 function teamPlan(t,key,need,lock){
-  const R=G.R,P=t.players,sty=BUY_STYLE[key]||{},side=t.side,rifle=side==='T'?'ak':'m4',plan=[],lk=p=>lock&&lock[p.slot]||{};
+  const R=G.R,P=t.players,sty=BUY_STYLE[key]||{},side=t.side,rifle=side==='T'?'ak':'m4',plan=[],lk=p=>LK[p.slot];
+  // arma escolhida à mão que não cabe no dinheiro do próprio jogador: um colega compra e larga para ele
+  const wish=[],LK=P.map(p=>{const f=lock&&lock[p.slot]||{};if(f.w&&f.w.pri&&planCost(p,fixPlan(p,f))>p.money){wish.push([p,f.w.pri]);return {...f,w:{pri:null}};}return f;});
   let mode=(t.isHuman&&G.hMode)||t.buyMode;if(R.pistol&&mode!=='eco')mode='pistol';if(mode==='half'&&sty.fast&&!(t.isHuman&&G.hMode))mode='force';
   // v233: três ou mais já têm fuzil: o time joga o round e quem tem dinheiro arma os outros
   if(mode==='half'&&!(t.isHuman&&G.hMode)&&P.filter(p=>p.primary&&WEAPONS[p.primary].price>2000).length>=3)mode='force';
   const awW=TAC.aw&&mode==='full'&&(side==='CT'||!IS_MIR);
   const mk=(p,x)=>Object.assign(makePlan(p,mode,{sty,aw:awW,need:need[p.slot],fix:lk(p),...x}),{give:[]});
   for(const p of P)plan[p.slot]=mk(p);
-  if(mode==='pistol'||mode==='eco')return plan;
   const free=p=>!lk(p).w,left=p=>p.money-planCost(p,plan[p.slot]),pr=k=>k?WEAPONS[k].price:0;
   const give=(a,b,k,hand)=>{plan[b.slot].got={from:a.slot,k,hand};plan[a.slot].give.push({to:b.slot,k,hand});};
+  /* a compra de a guardando c para a arma de um colega: sai o supérfluo (pistola cara, granada extra), ficam a arma e o colete dele.
+     any: pedido seu, basta caber no dinheiro */
+  const lean=(a,c,any)=>{const q=plan[a.slot];if(q.got||q.gotN)return null;
+    const x=mk(a,{res:c+q.give.reduce((n,g)=>n+(g.hand?0:pr(g.k)),0)});x.give=q.give;if(q.gone)x.gone=1;
+    return planCost(a,x)+c<=a.money&&(any||(x.pri===q.pri&&x.armor===q.armor))?x:null;};
+  for(const [b,k] of wish){let a=null,x=null;
+    for(const any of [0,1])if(!x)for(const q of P.filter(q=>q!==b&&!wish.some(w=>w[0]===q)).sort((m,n)=>left(n)-left(m)))if((x=lean(q,pr(k),any))){a=q;break;}
+    if(x){plan[a.slot]=x;const g=plan[b.slot].give;plan[b.slot]=mk(b,{got:k});plan[b.slot].give=g;give(a,b,k,false);}}
+  if(mode==='pistol'||mode==='eco')return plan;
   const has=p=>plan[p.slot].got?plan[p.slot].got.k:plan[p.slot].pri||(plan[p.slot].gone?null:p.primary);
   const aw=P[2];
-  if(!sty.fast&&free(aw)&&aw.primary!=='awp'){ // AWP na mão de outro: troca com o AWP do time
-    const h=P.find(q=>q!==aw&&q.primary==='awp'&&free(q)&&!plan[q.slot].pri);
+  if(!sty.fast&&free(aw)&&aw.primary!=='awp'&&!plan[aw.slot].give.length){ // AWP na mão de outro: troca com o AWP do time
+    const h=P.find(q=>q!==aw&&q.primary==='awp'&&free(q)&&!plan[q.slot].pri&&!plan[q.slot].give.length);
     if(h){const old=aw.primary;plan[aw.slot]=mk(aw,{got:'awp',lose:1});plan[h.slot]=mk(h,old?{got:old}:{lose:1});plan[h.slot].gone=1;give(h,aw,'awp',true);if(old){plan[aw.slot].gone=1;give(aw,h,old,true);}}
   }
   const poor=()=>P.filter(p=>free(p)&&!plan[p.slot].got&&(!p.primary||plan[p.slot].gone||(!plan[p.slot].pri&&pr(p.primary)<=2000))&&pr(plan[p.slot].pri)<pr(rifle)).sort((a,b)=>pr(plan[a.slot].pri)-pr(plan[b.slot].pri)||a.money-b.money);
-  if(poor().length&&free(aw)&&aw.primary&&aw.primary!=='awp'&&!plan[aw.slot].pri&&!plan[aw.slot].got)plan[aw.slot]=mk(aw,{handOk:1});
+  if(poor().length&&free(aw)&&aw.primary&&aw.primary!=='awp'&&!plan[aw.slot].pri&&!plan[aw.slot].got&&!plan[aw.slot].give.length)plan[aw.slot]=mk(aw,{handOk:1});
   const take=(a,b,k,hand)=>{plan[b.slot]=mk(b,{got:k});give(a,b,k,hand);};
+  // fuzil que sobra e ninguém está sem: fica para o mais curto dos que iam comprar um (ele guarda o dinheiro)
+  const buyer=a=>P.filter(q=>q!==a&&free(q)&&!q.primary&&!plan[q.slot].got&&!plan[q.slot].give.length&&plan[q.slot].pri===rifle).sort((x,y)=>x.money-y.money)[0];
   // comprou arma melhor: a antiga fica para quem está pior
   for(const a of P.filter(p=>p.primary&&!plan[p.slot].gone&&plan[p.slot].pri&&plan[p.slot].pri!==p.primary).sort((x,y)=>pr(y.primary)-pr(x.primary))){
-    const b=poor().find(q=>q!==a&&!plan[q.slot].give.length&&pr(a.primary)>pr(plan[q.slot].pri));if(b){plan[a.slot].gone=1;take(a,b,a.primary,true);}}
+    const b=poor().find(q=>q!==a&&!plan[q.slot].give.length&&pr(a.primary)>pr(plan[q.slot].pri))||(pr(a.primary)>=2700&&buyer(a));if(b){plan[a.slot].gone=1;take(a,b,a.primary,true);}}
   // rico compra para o curto, sem se quebrar no próximo round
   /* v233: a sobra é do time. Em full buy basta sobrar um troco para quem dá (quem ganha a arma também guarda o dinheiro dele); em meio-buy só dá quem ainda fica com o full do próximo round */
   const lb=LOSS_BONUS[Math.min(t.lossStreak,4)],keep=R.decider||G.roundNo===G.cfg.half?200:mode==='full'?300:mode==='force'?500:Math.max(300,(side==='T'?4300:4900)-lb),rich=(c,b)=>P.filter(q=>q!==b&&free(q)&&!plan[q.slot].got&&left(q)>=c+keep).sort((x,y)=>left(y)-left(x))[0];
-  for(let n=0;n<4;n++){const b=poor().find(q=>!plan[q.slot].give.length);if(!b)break;const a=rich(pr(rifle),b);if(!a)break;take(a,b,rifle,false);}
+  for(let n=0;n<4;n++){const b=poor().find(q=>!plan[q.slot].give.length);if(!b)break;let a=rich(pr(rifle),b),k=rifle;
+    // ninguém com sobra e ele ia de pistola ou SMG: quem tem mais dinheiro abre mão do supérfluo e compra
+    if(!a&&pr(plan[b.slot].pri||(plan[b.slot].gone?null:b.primary))<1800)for(const w of [rifle,side==='T'?'galil':'famas']){
+      for(const q of P.filter(q=>q!==b&&free(q)).sort((x,y)=>left(y)-left(x))){const x=lean(q,pr(w)+keep);if(x){plan[q.slot]=x;a=q;k=w;break;}}if(a)break;}
+    if(!a)break;take(a,b,k,false);}
   if(!sty.fast&&mode==='full'&&free(aw)&&!P.some(q=>has(q)==='awp')&&!aw.primary&&!plan[aw.slot].got&&!plan[aw.slot].give.length&&aw.money>=1000){const a=rich(4750,aw);if(a)take(a,aw,'awp',false);}
   /* v236: AWP é do time: se quem joga de AWP não tem como comprar, um colega com dinheiro compra a AWP e fica com o rifle (dos pros: CT armado tem AWP em 8 de cada 10 rounds) */
   if(awW&&!sty.fast&&free(aw)&&!P.some(q=>has(q)==='awp')&&!plan[aw.slot].give.length&&!plan[aw.slot].got){
@@ -5363,7 +5379,11 @@ function teamPlan(t,key,need,lock){
     if(c&&(aw.primary===rifle||(!aw.primary&&aw.money>=pr(rifle)+650))){
       const hand=!!aw.primary;
       plan[aw.slot]=mk(aw,hand?{got:'awp'}:{got:'awp',res:pr(rifle)});plan[c.slot]=mk(c,{got:rifle,res:4750});if(hand)plan[aw.slot].gone=1;
-      give(c,aw,'awp',false);give(aw,c,rifle,hand);}}
+      give(c,aw,'awp',false);give(aw,c,rifle,hand);}
+    else{ // colega que guardou o fuzil e o colete compra a AWP; o fuzil do AWP fica para quem ia comprar um
+      let x=null;const a=P.filter(q=>q!==aw&&free(q)&&pr(q.primary)>2000&&!plan[q.slot].pri).sort((m,n)=>n.money-m.money).find(q=>(x=lean(q,4750)));
+      if(a){plan[a.slot]=x;const old=aw.primary;take(a,aw,'awp',false);
+        if(pr(old)>=2700){plan[aw.slot].gone=1;const b=poor().find(q=>q!==a&&q!==aw&&!plan[q.slot].give.length)||buyer(aw);if(b)take(aw,b,old,true);}}}}
   // granada que a jogada pede e o dono não consegue pagar
   for(const b of P){const n=need[b.slot]||{},q=plan[b.slot];
     for(const k of sty.o||['smoke','flash','molly','he'])while(!(k in lk(b))&&q[k]<Math.min(k==='flash'?2:1,n[k]||0)&&q.smoke+q.flash+q.molly+q.he<4){
@@ -5380,8 +5400,8 @@ function teamPlan(t,key,need,lock){
 /* granadas que os passos de cada jogador usam */
 function stepNeed(lists){return lists.map(L=>{const n={smoke:0,flash:0,he:0,molly:0};for(const s of L||[])if(s.t==='util'&&s.src!=='auto'&&n[s.kind]!==undefined)n[s.kind]++;return n;});}
 function applyTeamPlan(t,plan){
-  const Q=[];
-  for(const p of t.players)for(const g of plan[p.slot].give||[]){Q.push({...g,from:p,to:t.players[g.to],t:.9+Math.min(Q.length*.2,.6),q:0});if(g.hand)p.primary=null;}
+  const Q=[];let nw=0;
+  for(const p of t.players)for(const g of plan[p.slot].give||[]){Q.push({...g,from:p,to:t.players[g.to],t:.9+(g.nade?Math.min(Q.length*.2,.6):.8*nw++),q:0});if(g.hand)p.primary=null;}
   for(const p of t.players)applyPlan(p,plan[p.slot]);
   for(const g of Q){if(t.isHuman){const n=g.nade?UNAME[g.k]:WEAPONS[g.k].n;comm(t,g.from.name,g.hand?g.to.name+', fica com a minha '+n+'.':'Comprei '+n+' pra '+g.to.name+'.','you');}
     if(t.isHuman)G.R.gifts.push(g);else if(!g.nade)g.to.primary=g.k;}
@@ -6378,7 +6398,7 @@ function beginFreeze(){
   for(const t of G.teams)if(t.ai){t.ai.reset();t.ai.chooseStrategy();}
   if(G.human&&G.human.ai&&!G.human.ai.lastKey)G.human.ai.chooseStrategy();
   for(const t of G.teams)if(t.ai)applyTeamPlan(t,teamPlan(t,t.stratKey,stepNeed(t.players.map(p=>p.steps)))); // primeiro a jogada, depois a compra
-  G.phase='freeze';G.phaseT=FREEZE_T;
+  G.phase='freeze';G.phaseT=G.demo?FREEZE_T:G.R.gifts.reduce((m,g)=>Math.max(m,g.t+1.6),FREEZE_T); // dá tempo de ver a última arma ser recolhida
   UI.onFreeze&&UI.onFreeze();
 }
 function beginLive(){for(const g of G.R.gifts)giftEnd(g);G.R.gifts=[];G.phase='live';G.R.live=true;UI.onLive&&UI.onLive();if(typeof SFX!=='undefined'&&SFX.voice&&G.human&&!G.demo){const al=G.human.players.filter(q=>q.alive),sp=al.length?al[Math.floor(Math.random()*al.length)].name:'';SFX.voice(G.human.side,G.R&&G.human.buyMode==='eco'&&Math.random()<.5?'eco':'go',true,sp);}}
@@ -9174,14 +9194,18 @@ function renderBuy(){
   for(const p of me.players){
     const plan=G.plans[p.slot],tr=document.createElement('tr');
     const cost=planCost(p,plan),left=p.money-cost;
-    const fx=G.lockB[p.slot]||{},ok=ch=>planCost(p,fixPlan(p,{...fx,...ch}))<=p.money,nm=i=>me.players[i].name; // cabe no dinheiro junto do que você já escolheu; o resto o bot refaz
-    const set=ch=>{if(ok(ch)){G.lockB[p.slot]={...fx,...ch};humanPlan();}};
+    const fx=G.lockB[p.slot]||{},gw=fx.w&&fx.w.pri&&plan.got?{w:{pri:null}}:null,ok=ch=>planCost(p,fixPlan(p,{...fx,...gw,...ch}))<=p.money,nm=i=>me.players[i].name; // cabe no dinheiro junto do que você já escolheu; o resto o bot refaz
+    // sua escolha vale se couber no dinheiro dele ou de um colega, sem derrubar outra arma que você já escolheu
+    const lockTry=ch=>({...G.lockB,[p.slot]:{...fx,...ch}}),fits=L=>{const q=teamPlan(me,G.humanStrat,stepNeed(G.hLists.l),L);return me.players.every(m=>{const w=L[m.slot]&&L[m.slot].w,z=q[m.slot];return !w||!w.pri||z.pri===w.pri||!!z.got&&z.got.k===w.pri;});};
+    const set=ch=>{const n4=()=>{const q=fixPlan(p,{...fx,...gw,...ch});return q.smoke+q.flash+q.molly+q.he>4?q:null;},q4=n4(); // cabem 4 granadas: a segunda flash cede o lugar
+      if(q4&&q4.flash>p.nades.flash){ch={...ch,flash:'flash' in ch?p.nades.flash:q4.flash-1};if(n4())return;}else if(q4&&!ch.w)return;
+      const L=lockTry(ch);if((ch.w||ok(ch))&&fits(L)){G.lockB=L;humanPlan();}};
     // arma
     const sel=document.createElement('select');sel.id='w'+p.slot;sel.setAttribute('aria-label','Arma de '+p.name);
     const o0=document.createElement('option');o0.value='keep';o0.textContent=plan.got?WEAPONS[plan.got.k].n+' de '+nm(plan.got.from):(plan.gone||!p.primary?'Só pistola':'Manter: '+WEAPONS[p.primary].n);sel.appendChild(o0);
     for(const k of priKeys(side)){
       const w=WEAPONS[k],o=document.createElement('option');o.value=k;o.textContent=w.n+' · $'+w.price;
-      o.disabled=!ok({w:{pri:k}});sel.appendChild(o);
+      o.disabled=!ok({w:{pri:k}})&&!fits(lockTry({w:{pri:k}}));sel.appendChild(o);
     }
     sel.value=plan.pri||'keep';
     sel.onchange=()=>{SFX.click();const v=sel.value;set({w:{pri:v==='keep'?null:v}});renderBuy();};
@@ -9223,7 +9247,8 @@ UI.onFreeze=()=>{
   const me=G.human;
   showBanner('Round '+G.roundNo,'Você é '+(me.side==='T'?'Terrorista':'Contra-terrorista')+' · '+(G.human.stratLabel||''),COLCSS[me.side]);
   SFX.horn();
-  {const g=G.R.gifts.find(g=>!g.nade);if(g)camFocus((g.from.x+g.to.x)/2,(g.from.z+g.to.z)/2,15,2.9);} // alguém dá arma: a câmera chega perto para ver a troca
+  {const W=G.R.gifts.filter(g=>!g.nade).flatMap(g=>[g.from,g.to]),n=W.length; // alguém dá arma: a câmera chega perto e enquadra quem dá e quem recebe
+    if(n){const x=W.reduce((s,p)=>s+p.x,0)/n,z=W.reduce((s,p)=>s+p.z,0)/n;const r=Math.max(...W.map(p=>Math.hypot(p.x-x,p.z-z)));camFocus(x,z+r*.5,Math.max(15,r*(innerWidth<innerHeight?6:4.4)),G.phaseT-.1);}}
   const tm=me.stratKey&&(me.side==='T'?T_STRATS:CT_STRATS)[me.stratKey];
   comm(me,'IGL',(tm?tm.name+'. ':'')+'Vamos nessa.','you');
   if(G.ecoRd&&G.roundNo>1)comm(me,'IGL','Leitura: '+G.ecoRd.txt,'warn');
@@ -9377,7 +9402,7 @@ function goMenu(){
 $('bNext').onclick=()=>{SFX.click();nextRound();};
 $('bGo').onclick=()=>{SFX.click();if(G.phase==='buy')beginFreeze();};
 document.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{
-  SFX.click();G.hMode=b.dataset.auto||null;G.lockB={};humanPlan();
+  SFX.click();G.hMode=b.dataset.auto||null;if(!G.hMode)G.lockB={};humanPlan(); // só 'Time decide' desfaz o que você escolheu à mão
   renderBuy();
 });
 
