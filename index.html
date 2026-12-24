@@ -1884,6 +1884,8 @@ const WEAPONS={
 const AMMO={glock:[20,60,2.27],usp:[12,24,2.2],p250:[13,39,2.2],deagle:[7,21,2.2],mac10:[30,90,2.6],mp9:[30,60,2.1],galil:[35,140,3],famas:[25,100,3.3],ak:[30,90,2.43],m4:[30,120,3.07],awp:[5,10,3.67],scout:[10,20,3.7],nova:[8,32,.55],xm1014:[7,32,.55],g3sg1:[20,90,4.7],scar20:[20,90,3.1]};
 const WK=new Map(Object.keys(WEAPONS).map(k=>[WEAPONS[k],k]));
 const ARMOR_PRICE=[0,650,1000];
+/* v258: valor de combate por arma, usado para decidir se vale pegar a do chão */
+const WVAL={glock:1,usp:1.5,p250:4,deagle:6,nova:9,mac10:11,mp9:12,xm1014:13,scout:16,galil:18,famas:18,m4:26,ak:30,scar20:27,g3sg1:27};
 const UTIL_PRICE={smoke:300,flash:200,he:300,kit:400};
 const HE_R=11.9,HE_DMG=98, /* v200: CS2: 98 de dano, alcance 350 u (≈11,9 aqui), queda gaussiana */HE_W={tag:'HE',kr:300,ar:.5};
 /* C4: a explosão é uma onda que se espalha a partir da bomba e não atravessa parede; perto da bomba mata sempre, longe só fere (sem linha de visão: nada) */
@@ -3391,57 +3393,93 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     }
   }
   /* ---- pegar armas e utilitárias do chão ---- */
+  /* v258: valor de cada arma em combate (não é o preço): serve para julgar se a do chão compensa o risco. Todos podem pegar todas;
+     a AWP vale mais para quem joga de AWP e, para os outros, só quando o time ficou sem nenhuma */
+  wval(k){
+    if(k!=='awp')return WVAL[k]||0;
+    if(this.roleKey==='awp')return 44;
+    if(G.R.over)return this.team.players.some(q=>q!==this&&q.alive&&q.primary==='awp')?20:40; // fim do round: qualquer um leva (na compra ela vai para a mão do AWP)
+    const T=this.team,m=T.players.some(q=>q!==this&&q.alive&&(q.primary==='awp'||(q.roleKey==='awp'&&Math.hypot(q.x-this.x,q.z-this.z)<40)));
+    return (m?27:35)-(this.roleKey==='entry'||(T.side==='T'&&T.execd&&!G.R.planted&&!G.R.over)?5:0);
+  }
   lootGain(d){
     if(d.type==='wpn'){
       const w=WEAPONS[d.key];if(!w)return 0;
-      if(w.slot===1){
-        if(d.key==='awp'&&this.roleKey!=='awp'&&this.primary)return 0;
-        const cur=this.primary?WEAPONS[this.primary].price:0,g=w.price-cur;
-        return g>=400?g:0;
-      }
-      const g=w.price-WEAPONS[this.secondary].price;
-      return g>=250?g*.6:0;
+      const cur=Math.max(this.primary?this.wval(this.primary):0,this.wval(this.secondary));
+      if(w.slot===1){const g=this.wval(d.key)-cur;return g>=2?g:0;}
+      const g=this.wval(d.key)-this.wval(this.secondary);
+      return g>=2?(this.primary?g*.4:g):0;
     }
     if(d.type==='nade'){
       const tot=this.nades.smoke+this.nades.flash+this.nades.molly+this.nades.he;
       if(tot>=4||this.nades[d.key]>=(d.key==='flash'?2:1))return 0;
-      return {he:360,molly:400,smoke:320,flash:260}[d.key]||250;
+      return {he:12,molly:13,smoke:11,flash:9}[d.key]||8;
     }
-    if(d.type==='kit')return this.team.side==='CT'&&!this.kit?520:0;
+    if(d.type==='kit')return this.team.side==='CT'&&!this.kit?17:0;
     return 0;
   }
+  /* risco de ir até o item: inimigo visto há pouco que enxerga aquele chão (ou está colado nele); com pouca vida pesa mais */
+  lootRisk(d){
+    const R=G.R;let k=0;
+    for(const v of this.team.intel.values()){const age=R.clock-v.t;if(age>12)continue;
+      const dd=Math.hypot(v.x-d.x,v.z-d.z);
+      if(dd<60&&gridLOSsolid(v.x,v.z,d.x,d.z))k+=30*(1-age/12)*(dd<30?1:.7);else if(dd<16)k+=14*(1-age/12);}
+    return k*(1+(100-this.hp)/140);
+  }
+  /* quem ganha mais com a arma tem a vez: não passo na frente de colega de pistola que está tão perto quanto eu */
+  lootYield(d,g,dist){return d.type==='wpn'&&!!this.primary&&this.team.players.some(q=>q!==this&&q.alive&&!q.target&&q.lootGain(d)>g+7&&Math.hypot(q.x-d.x,q.z-d.z)<dist+8);}
   scanLoot(){
     const R=G.R;if(!R||!R.live||R.over||!R.drops.length)return;
     if(this.target||this.flashT>0||this.planting||this.defusing||this.pending)return;
-    const st=this.steps[this.si];
+    const st=this.steps[this.si],T=this.team;
     if(st&&(st.t==='grab'||st.t==='defuse'||st.t==='plant'||st.t==='pickup'))return;
-    if(st&&st.t==='go'&&(st.mode==='rush'||st.mode==='save'))return;
-    if(this.team.mode==='save')return;
-    if(R.planted&&R.bomb.defuser&&R.bomb.defuser.alive&&this.team.side==='CT')return;
-    const ctPP=R.planted&&this.team.side==='CT'&&R.bomb.state==='planted';
-    if(ctPP&&(this.kit||R.bomb.t<Math.hypot(R.bomb.x-this.x,R.bomb.z-this.z)/7+16))return;
-    const maxD=this.manual&&st?9:TAC.dv&&(this.hasBomb||this.team.side==='T'&&this.team.execd&&this.primary)?8:20,skip=this.lootSkip||(this.lootSkip={});
-    let best=null,bs=0;
+    if(R.planted&&R.bomb.defuser&&R.bomb.defuser.alive&&T.side==='CT')return;
+    const ctPP=R.planted&&T.side==='CT'&&R.bomb.state==='planted';
+    if(ctPP&&R.bomb.t<Math.hypot(R.bomb.x-this.x,R.bomb.z-this.z)/7+16)return;
+    // quanto pode desviar agora: guardando ou correndo com o time só pega o que está no caminho
+    const save=T.mode==='save'||this.saving||(st&&st.t==='go'&&st.mode==='save'),rush=st&&st.t==='go'&&st.mode==='rush',ex=this.hasBomb||(T.side==='T'&&T.execd&&!R.planted);
+    const maxD=this.manual&&st?9:save?14:rush||ctPP?7:ex?(this.primary?8:14):30,cu=ex||(!R.planted&&R.timeLeft<30&&T.side==='T')?.8:.45,skip=this.lootSkip||(this.lootSkip={});
+    let best=null,bs=0,bg=0;
     for(const d of R.drops){
       if(d.gone||(skip[d.id]||0)>R.clock)continue;
       if(d.claim&&d.claim!==this&&d.claim.alive&&R.clock-d.claimT<7)continue;
       if(d.owner===this&&R.clock-d.t<6)continue;
-      const dist=Math.hypot(d.x-this.x,d.z-this.z);if(dist>maxD)continue;
-      const g=this.lootGain(d);if(g<=0)continue;
-      if(ctPP&&d.type!=='kit')continue;
-      const sc=g-dist*10;if(sc>bs){bs=sc;best=d;}
+      const wp=d.type==='wpn',dist=Math.hypot(d.x-this.x,d.z-this.z);if(dist>(ctPP&&d.type==='kit'?20:wp?maxD:Math.min(maxD,20)))continue;
+      if(!wp&&(save||rush||ctPP&&d.type!=='kit'))continue;
+      const g=this.lootGain(d);if(g<=0||(save||rush||ctPP&&wp)&&g<8)continue;
+      const sc=g-dist*cu;if(sc>bs){bs=sc;best=d;bg=g;}
     }
     if(!best)return;
-    // não vai buscar se tem inimigo conhecido perto ou fogo em cima do item
-    let danger=R.fireAt(best.x,best.z);
-    if(!danger)for(const v of this.team.intel.values())if(R.clock-v.t<4&&Math.hypot(v.x-best.x,v.z-best.z)<22){danger=true;break;}
-    if(danger){skip[best.id]=R.clock+2.5;return;}
-    // o caminho tem que ser curto de verdade (nada de dar a volta no mapa)
+    if(R.fireAt(best.x,best.z)){skip[best.id]=R.clock+2.5;return;}
+    const rk=this.lootRisk(best);
+    if(rk>=bs||save&&rk>2){skip[best.id]=R.clock+1.5;return;}
+    if(this.lootYield(best,bg,Math.hypot(best.x-this.x,best.z-this.z))){skip[best.id]=R.clock+3;return;}
+    // o caminho de verdade (nada de dar a volta no mapa)
     const path=findPath(this.x,this.z,best.x,best.z,this.slot+3,false,this.pathUpper);
     let len=0,px=this.x,pz=this.z;for(const w of path){len+=Math.hypot(w.x-px,w.z-pz);px=w.x;pz=w.z;}
-    if(len>maxD*1.7){skip[best.id]=R.clock+6;return;}
+    if(len>maxD*1.7||bg-len*cu-rk<=0){skip[best.id]=R.clock+5;return;}
     best.claim=this;best.claimT=R.clock;
     this.steps.splice(this.si,0,{t:'grab',id:best.id});this.st=null;this.path=null;
+  }
+  /* v258: round acabou: quem está vivo leva a melhor arma que alcança (a arma vale no próximo round) */
+  endLoot(){
+    const R=G.R;let best=null,bs=0;this.eg=null;if(!this.alive)return;
+    for(const d of R.drops){if(d.gone||d.type!=='wpn'||d.claim&&d.claim.eg===d)continue;
+      const dist=Math.hypot(d.x-this.x,d.z-this.z);if(dist>26||R.fireAt(d.x,d.z))continue;
+      const g=this.lootGain(d),sc=g-dist*.12;if(g>=2&&sc>bs){bs=sc;best=d;}}
+    if(!best)return;
+    this.target=null;this.planting=this.defusing=false;this.setPath(best.x,best.z,true);
+    let len=0,px=this.x,pz=this.z;for(const w of this.path||[]){len+=Math.hypot(w.x-px,w.z-pz);px=w.x;pz=w.z;}
+    if(len>34||!this.path){this.path=null;return;}
+    best.claim=this;best.claimT=R.clock;this.eg=best;G.phaseT=Math.max(G.phaseT,Math.min(5.6,len/6+.7));
+  }
+  endStep(dt){
+    const d=this.eg;if(!d)return;
+    if(d.gone||!this.alive){this.eg=null;this.moving=false;return;}
+    this.say='Pegando '+WEAPONS[d.key].n;
+    const fim=this.followPath(dt,false,'rush'),q=Math.hypot(d.x-this.x,d.z-this.z);
+    if(this.moving)this.face+=clamp(angDiff(this.face,this.moveAng),-9*dt,9*dt);
+    if(q<1.7||fim){if(q<2.6)this.takeDrop(d);this.eg=null;this.moving=false;}
   }
   takeDrop(d){
     const R=G.R;if(!d||d.gone)return;
@@ -3527,7 +3565,7 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1};
+const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;TAC.sp=0;}else TAC.an=0; /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -6927,6 +6965,7 @@ function endRound(side,reason){
     const ai=G.ai&&G.ai.ai;if(ai)ai.lastWon=(G.ai.side===side);
   }
   G.phase='end';G.phaseT=3.2;learnSave();
+  if(TAC.lv&&!G.demo)for(const p of G.teams.flatMap(t=>t.players).sort((a,b)=>(b.roleKey==='awp')-(a.roleKey==='awp')))p.endLoot();
   UI.onEnd&&UI.onEnd();
 }
 
@@ -7142,6 +7181,7 @@ function stepSim(dt){
       break;
     case 'end':
       G.phaseT-=dt;
+      for(const t of G.teams)for(const p of t.players)if(p.eg)p.endStep(dt);
       for(const q of R.tracers)q.t-=dt;
       for(let i=R.tracers.length-1;i>=0;i--)if(R.tracers[i].t<=0)R.tracers.splice(i,1);
       for(const s of R.smokes){s.t+=dt;s.r=Math.min(s.maxR,s.t*9);}
