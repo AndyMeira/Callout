@@ -3595,8 +3595,8 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1,vb:1,ls:0,br:1,zr:1,fi:1,du:0,dr:1,hb:1};
-if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;TAC.sp=0;}else{TAC.an=0;TAC.hb=0;} /* v263: hb (rival lê o seu hábito) só na Mirage: na Dust2 reforçar não ganhou round nenhum em 1.450 rounds. v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
+const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1,vb:1,ls:0,br:1,zr:1,fi:1,du:0,dr:1,hb:1,pg:1};
+if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;TAC.sp=0;}else{TAC.an=0;TAC.hb=0;TAC.pg=0;} /* v264: pg (apoio do CT no contato) só na Mirage: na Dust2 a segunda amostra não confirmou */ /* v263: hb (rival lê o seu hábito) só na Mirage: na Dust2 reforçar não ganhou round nenhum em 1.450 rounds. v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
   try{Object.assign(D,JSON.parse(localStorage.getItem('callout.tune')||'{}'));}catch(e){}
@@ -4093,6 +4093,19 @@ class Team{
     this.ping(by,e);
 
   }
+  /* v264: primeiro ponto da rota até o colega de onde se enxerga o inimigo (uns 3 s de corrida). Não vai se o time sabe que lá tem gente demais */
+  tradeSpot(p,to,cx,cz){
+    const R=G.R,H=Math.hypot;let en=1,fr=0;
+    for(const v of this.intel.values())if(R.clock-v.t<4&&H(v.x-cx,v.z-cz)<16&&H(v.x-cx,v.z-cz)>1.5)en++;
+    for(const q of this.players)if(q.alive&&H(q.x-to.x,q.z-to.z)<30)fr++;
+    if(en>fr+1||this.side==='T'&&p.hasBomb)return null;
+    const P=findPath(p.x,p.z,to.x,to.z,0,false,!!p.upper);let x=p.x,z=p.z,L=0;
+    for(const w of P){if(w.L!==undefined&&w.L!==(p.L||0))return null;const d=H(w.x-x,w.z-z),n=Math.max(1,Math.ceil(d/1.1));
+      for(let i=1;i<=n;i++){const a=x+(w.x-x)*i/n,b=z+(w.z-z)*i/n,D=H(a-cx,b-cz);if(L+d*i/n>24)return null;
+        if(D>4&&D<32&&clearAt(a,b,.7)&&!climbAt(a,b)&&gridLOSsolid(a,b,cx,cz))return {x:a,z:b};}
+      L+=d;x=w.x;z=w.z;}
+    return null;
+  }
   refrag(dead,by){
     // troca ativa: o mais próximo vai na hora para um ângulo com visão de quem matou
     const R=G.R,cx=by.x,cz=by.z;
@@ -4135,6 +4148,7 @@ class Team{
         if(!gridLOSsolid(x,z,cx,cz))continue;
         if(d<bd){bd=d;best=({x,z});}
       }
+      let far=0;if(!best&&TAC.pg&&!tg&&cand[i].d<30){const q=this.tradeSpot(p,by,cx,cz);if(q){this.pgS=1;if(TAC.pg===1){best=q;far=1;}}}
       p.supUntil=R.clock+7;
       const steps=[];
       if(TAC.pe){
@@ -4145,7 +4159,7 @@ class Team{
         else if(p.nades.molly>0&&!this.utilRsv(p,'molly')&&dd>9&&dd<THROW_R-4&&!near&&this.lobOK(p,cx,cz))k='molly';
         if(k){steps.push(Object.assign(util(k,{x:cx,z:cz}),{src:'auto'}));}
       }
-      if(best&&Math.hypot(best.x-p.x,best.z-p.z)>1.5)steps.push(go(best,tg?'run':'walk'));
+      if(best&&Math.hypot(best.x-p.x,best.z-p.z)>1.5)steps.push(go(best,tg||far?'run':'walk'));
       steps.push(hold(null,{x:cx,z:cz},4.5));
       this.give(p,steps,{insert:true,delay:rnd(.25,.6)});
       if(!said&&this.isHuman&&Math.random()<.8){said=1;comm(this,p.name,pick(['Cobrindo você em '+nearestPlace(cx,cz)+'.','Apoio, vou trocar.','Tô na troca, '+by.name+'.']),this.side);}
