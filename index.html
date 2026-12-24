@@ -1532,7 +1532,12 @@ function slabEdge(a,b){const SG=REAL.ctSlabGrid,CB=REAL.ctCeilGrid;
      bloqueio sobre o spawn CT (fundo a ~8 m): pular "através" do piso não vale */
   return !!SG&&SG[a]>0&&!(SG[b]>0)&&!(CB&&CB[b]>0&&CB[b]-HT[b]>2);}
 const ASTAR_MAX=1e9;let HW=1.3; // v200b: heurística levemente inflada: ~25% menos nós, rotas praticamente iguais
+/* v262: vão apertado (portas): a rota livre não olhava folga e passava colada na folha, onde o corpo não cabe; o bot empurrava a madeira,
+   refazia a mesma rota e ficava dançando. BF: 0 = cabe andando, .9 = cabe de lado, 7 = não cabe (só se não houver outro caminho) */
+let BF_=null;
+function bfGrid(){if(BF_)return BF_;const B=new Float32Array(N*N);for(let r=0;r<N;r++)for(let c=0;c<N;c++){const i=r*N+c;if(solid[i])continue;const x=c2x(c),z=r2z(r);B[i]=clearAt(x,z,.7)?0:clearAt(x,z,.38)?.9:7;}return BF_=B;}
 function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
+  const BF=!strict&&!ML&&TAC.dr?bfGrid():null;
   const uk=(win?1:0)+(upper?2:0)+(HOPM?4:0),um=unrFind(uk,sr*N+sc,er*N+ec,-1);if(um&&!best)return null;
   const LT_=seed?laneT(seed):null,BC=baseCost(0),FG=fireGrid(),dMin=um?unrNear(um,ec,er):-1;
   G_.fill(1e9);CLOSED.fill(0);PAR.fill(-1);
@@ -1566,7 +1571,7 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
       }
       if(d[0]&&d[1]&&((solidCell(cc+d[0],cr)&&!(HOPM&&solid[cr*N+cc+d[0]]===2))||(solidCell(cc,cr+d[1])&&!(HOPM&&solid[(cr+d[1])*N+cc]===2))))continue;
       const ni=nr*N+nc;if(CLOSED[ni])continue;
-      const g=G_[cur]+d[2]*(BC[ni]+(LT_?LT_[ni]*.9:0)+(PF_EX?PF_EX[ni]*EXPO_W:0)+(FG?FG[ni]:0))+(hopC?(solid[cur]===2?.5:HOPC[ni]?2.5:8):0)+(edgeJ?6:0);
+      const g=G_[cur]+d[2]*(BC[ni]+(LT_?LT_[ni]*.9:0)+(PF_EX?PF_EX[ni]*EXPO_W:0)+(FG?FG[ni]:0)+(BF?BF[ni]:0))+(hopC?(solid[cur]===2?.5:HOPC[ni]?2.5:8):0)+(edgeJ?6:0);
       if(g<G_[ni]){G_[ni]=g;PAR[ni]=cur;h.push(g+hyp(nc-ec,nr-er)*HW,ni);}
     }
   }
@@ -3010,7 +3015,10 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       if(e>0&&e<1.7&&this.stuckT<.45&&Math.abs(hAtPlayer(this,this.x,this.z)-hAtPlayer(q,q.x,q.z))<2.2){nx+=ex/e*(1.7-e)*.3;nz+=ez/e*(1.7-e)*.3;} // v197: andar diferente não empurra
     }
     // sem progresso (preso entre quina de parede e caixa, vão menor que o corpo): usa folga menor para passar
-    const rr=(this.stuckT>.45&&Math.hypot(this.x-this.lastX,this.z-this.lastZ)<.35)?.36:.7;
+    if(TAC.dr){ // v262: o passo direto só cabe de lado -> fica de lado até sair do vão (alternava com o corpo cheio e era empurrado de volta)
+      if(this.nwT>0)this.nwT-=dt;
+      if(!clearAt(nx,nz,.7)&&clearAt(nx,nz,.36)){this.nwB=(this.nwB||0)+dt;if(this.nwB>.12)this.nwT=.5;}else this.nwB=0;}
+    const rr=(TAC.dr&&this.nwT>0||this.stuckT>.45&&Math.hypot(this.x-this.lastX,this.z-this.lastZ)<.35)?.36:.7;
 
     let blocked=false;
     if((!this.manual)&&!clearAt(nx,nz,rr)&&clearH(nx,nz,rr)){this.x=nx;this.z=nz;if(!(this.airT>0)){this.airT=.55;this.hopA=1;}}
@@ -3587,7 +3595,7 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1,vb:1,ls:0,br:1,zr:1,fi:1,du:0};
+const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1,vb:1,ls:0,br:1,zr:1,fi:1,du:0,dr:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;TAC.sp=0;}else TAC.an=0; /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
