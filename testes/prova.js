@@ -1,4 +1,3 @@
-// uso: node testes/prova.js mirage|dust2 T|CT tat|real
 // PROVA FIXA. tat: todas as táticas do lado, compra cheia, com um toque sem querer no mapa aos 8 s (evento de toque de verdade).
 // real: dinheiro de verdade, uma ordem de botão por round; compra, AWP, travados, ordens, tempo de cálculo e aprendizado gravado
 const {open}=require('./abrir.js');const [,,map,side,modo,ms='50000']=process.argv;(async()=>{const {b,p,errs}=await open(map);
@@ -9,7 +8,7 @@ const r=await p.evaluate(([ms,side,modo])=>{window.requestAnimationFrame=()=>0;c
  const near=(g,L)=>L.some(u=>u[0]===g.kind&&Math.hypot(u[1]-g.x1,u[2]-g.z1)<3.5);const tap=(x,z)=>{camera.updateMatrixWorld();const v=new THREE.Vector3(x,0,z).project(camera),q=canvas.getBoundingClientRect(),o={pointerId:9,pointerType:'touch',button:0,bubbles:true,clientX:q.left+(v.x+1)/2*q.width,clientY:q.top+(1-v.y)/2*q.height};canvas.dispatchEvent(new PointerEvent('pointerdown',o));canvas.dispatchEvent(new PointerEvent('pointerup',o));};
  let n=0,last=null,W=null;const QK=(side==='T'?['execA','execB']:['rotA','rotB','mid']);
  while(performance.now()-t0<ms&&!G.matchOver){if(G.phase==='summary')nextRound();
-  if(G.phase==='buy'){if(G.human.side!==side)break;G.autoplay=false;G.humanStrat=KS[n++%KS.length];if(modo==='tat'){for(const q of G.human.players)q.money=6000;}G.lockB={};G.hMode=null;humanPlan();beginFreeze();for(const q of G.human.players)if(q.money<0)O.neg++;}
+  if(G.phase==='buy'){if(G.human.side!==side)break;G.autoplay=false;G.humanStrat=KS[n++%KS.length];if(modo==='tat'){for(const q of G.human.players)q.money=6000;}G.lockB={};G.hMode=modo==='tat'&&G.human.buyMode!=='pistol'?'full':null;humanPlan();beginFreeze();for(const q of G.human.players)if(q.money<0)O.neg++;}
   const a=performance.now();stepSim(STEP);const d=performance.now()-a;if(G.phase==='live')O.ms.push(d);const R=G.R;if(G.phase!=='live')continue;
   if(R!==last){last=R;O.rnds++;const H=G.human.players;W={k:G.humanStrat,z:new Set(),l:0,c:0,e:R.clock};const ks=O.tat[W.k]=O.tat[W.k]||{n:0,t:0,l:0,c:0};ks.n++;ks.t+=H.reduce((s,q)=>s+q.nades.smoke+q.nades.flash+q.nades.molly+q.nades.he,0);
    if(G.human.buyMode==='full'){O.arm++;if(H.some(q=>q.primary==='awp'))O.awp++;O.rifle.push(H.filter(q=>q.primary&&WEAPONS[q.primary].price>=1800).length);}for(const q of H)q._t=0;}

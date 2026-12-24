@@ -39,6 +39,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-s
 .tag .hpb i{display:block;height:100%;background:var(--ok)}
 .tag .prog{display:block;height:2px;margin:1px auto 0;width:20px;background:#222b37}
 .tag .prog i{display:block;height:100%;background:var(--bomb)}
+.tag.gone{opacity:.75}.tag.gone .nm{font-size:15px;color:var(--foe)}
 .tag .sx{display:block;margin:1px auto 0;font:600 7px var(--ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 .tag .sx.mode{color:var(--ok)}.tag .sx.warn{color:var(--bomb)}.tag .sx.bad{color:#ff6b5b}
 .tag.own.sel .nm{background:rgba(255,255,255,.2)}
@@ -2279,6 +2280,12 @@ class Player{
     if((s.t==='until')&&!(this.moving&&!this.walking))return true;
     return (!this.moving||(this.walking&&this.st&&this.st.jg))&&s.t==='hold'&&(!s.at||(this.st&&this.st.arrived));}
   curMode(){const s=this.steps[this.si];if(s&&s.t==='go'&&this.team.push&&this.team.side==='T'&&!this.manual&&s.mode!=='save'&&!G.R.planted)return 'rush';return s&&(s.t==='go'||s.t==='hold')?(s.mode||'run'):'run';}
+  holdSee(e){ // linha limpa até a cabeça ou o peito, para qualquer lado que ele esteja virado (só a tela usa; ver seenByMe)
+    if(this.flashT>0||Math.hypot(e.x-this.x,e.z-this.z)>VIS_RANGE||doorBlocks(this.x,this.z,e.x,e.z))return false;
+    const f=this.face;this.face=Math.atan2(e.x-this.x,e.z-this.z);const v=this.canSee(e);this.face=f;if(v)return true;
+    const eye=hAtPlayer(this,this.x,this.z)+(this.jy||0)+(this.eyU||0)+1.62-.52*(this.cr||0),d=Math.hypot(e.x-this.x,e.z-this.z);
+    return !G.R.smokes.some(s=>s.r>1.2&&segCircle(this.x,this.z,e.x,e.z,s.x,s.z,s.r*.88))&&rayBlock(this.x,this.z,eye,e.x,e.z,hAtPlayer(e,e.x,e.z)+(e.jy||0)+1.15)>=d;
+  }
   canSee(e){
     if(this.flashT>0)return false;
     const dx=e.x-this.x,dz=e.z-this.z,d=Math.hypot(dx,dz);
@@ -2688,6 +2695,8 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         }
         /* v209: segundo homem da troca, quando está perto, vai junto (troca em dupla) */
 
+        /* v253: CT antes do plant não vai sozinho vingar contra dois ou mais: segura o ângulo dele até o apoio chegar */
+        if(TAC.tr&&tb&&this.team.side==='CT'&&!R.planted&&!this.team.alive().some(q=>q!==tb&&Math.hypot(q.x-tb.x,q.z-tb.z)<16)&&by.team.players.some(q=>q!==by&&q.alive&&(v=>v&&R.clock-v.t<4&&Math.hypot(v.x-by.x,v.z-by.z)<22)(this.team.intel.get(q.id))))tb=null;
         if(tb&&clearAt(by.x,by.z,.8)){
           this.team.tradeT=G.now;
           tb.say='Trocando o tiro!';
@@ -3187,7 +3196,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           for(const c of PSP)if(c.k===s.kind&&c.s===sd){const dd=Math.hypot(c.x-t0.x,c.z-t0.z);if(dd<bd&&this.team.lobOK(this,c.x,c.z,s.kind)){bd=dd;bc=c;}}
 
           if(bc){s.at={x:bc.x,z:bc.z};}
-          else if(s.src==='auto'&&!why){this.say='Guardo a '+UNAME[s.kind];this.next();break;}}
+          else if(s.src==='auto'&&!why&&!s.dly){this.say='Guardo a '+UNAME[s.kind];this.next();break;}}
         const tg=resolve(s.at);
         const d=Math.hypot(tg.x-this.x,tg.z-this.z);
         this.say=UNAME[s.kind]+' '+(typeof s.at==='string'?s.at:(s.pbl||''));
@@ -3490,8 +3499,8 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1};
-if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;} /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
+const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1};
+if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;TAC.sp=0;}else TAC.an=0; /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
   try{Object.assign(D,JSON.parse(localStorage.getItem('callout.tune')||'{}'));}catch(e){}
@@ -4356,11 +4365,11 @@ class Team{
         this.give(p,this.trimBehind(p,[...(far?[go(MC.stage[site],'run')]:[]),hold(sp[0],sp[1])]),{manual:true,delay:rnd(.1,.35)+i*.05,ack:o.ack&&i===0?'rotacionando '+site:''});});
       return al.length;
     }
-    const cand=this.alive().filter(p=>Math.hypot(p.x-c.x,p.z-c.z)>24).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z)).slice(0,count);
+    const cand=o.who||this.alive().filter(p=>Math.hypot(p.x-c.x,p.z-c.z)>24&&!(TAC.ro&&(p.manual||p.rot&&p.rot.R===G.R&&p.rot.s===site&&G.R.clock-p.rot.t<12))).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z)).slice(0,count);
     const spots=MC.rotSpots[site];
     const stage=MC.stage[site];
     if(G.R&&!G.R.planted&&!G.R.ctRot&&cand.length)G.R.ctRot={site,t:G.R.clock};
-    cand.forEach((p,i)=>{const sp=spots[i%spots.length];
+    const tk_=[];cand.forEach((p,i)=>{let sp=spots[i%spots.length];if(TAC.sp){const q=this.ctSpot(p,site,tk_);if(q){tk_.push(q);sp=[q,q.look];}}p.rot={R:G.R,s:site,t:G.R.clock};
       const pre=((i===0)&&site==='B'&&p.nades.smoke>0&&PLACES[MC.rotMid]&&Math.hypot(p.x-PLACES[MC.rotMid].x,p.z-PLACES[MC.rotMid].z)<46)?[util('smoke',MC.rotMid)]:((i===0)&&p.nades.flash>0&&Math.random()<.5?[util('flash',stage)]:[]);
       const dv=TAC.dv?dvLen(p,sp[0],p):0,via=dv&&dvLen(p,stage,p)+dvLen(stage,sp[0]); // só passa pelo ponto de apoio se ele fica no caminho
       this.give(p,[...pre,...(dv&&via>dv*1.3&&via>dv+8?[]:[go(stage,'run')]),hold(sp[0],sp[1])],{});});
@@ -4753,6 +4762,31 @@ class Team{
     for(const [k,n] of L){const t=PLACES[k];if(!t)continue;const d=Math.hypot(t.x-x,t.z-z);if(d<bd){bd=d;best={x:t.x,z:t.z,n};}}
     return best;
   }
+  /* v253: CT ATRASA A ENTRADA. Com dois ou mais TRs chegando num bomb, o time gastava a granada de atraso em só metade das entradas e o resto
+     morria no bolso. Agora: molotov (ou smoke) no caminho logo à frente do grupo; com TR já no bomb, molotov no ponto do plant. Uma de cada vez */
+  stallUtil(alive,used,throwIt,mates,ready,cd){
+    const R=G.R;if(!TAC.st||this.side!=='CT'||R.planted||R.clock<14||R.timeLeft<4||!ready('stall'))return false;
+    const K=[];for(const [id,v] of this.intel)if(R.clock-v.t<4){const e=this.enemy.players.find(q=>q.id===id);if(e&&e.alive)K.push(v);}
+    if(K.length<2)return false;
+    for(const s of ['A','B']){const b=PLANT_SPOT[s],near=K.filter(v=>Math.hypot(v.x-b.x,v.z-b.z)<46);if(near.length<2)continue;
+      const tg=[],fire=(x,z,r)=>R.fires.some(f=>f.life-f.t>1&&Math.hypot(f.x-x,f.z-z)<r)||R.projs.some(q=>q.kind==='molly'&&Math.hypot(q.x1-x,q.z1-z)<r);
+      const lead=near.reduce((a,v)=>Math.hypot(v.x-b.x,v.z-b.z)<Math.hypot(a.x-b.x,a.z-b.z)?v:a),dl=Math.hypot(lead.x-b.x,lead.z-b.z);
+      if(dl<20&&!fire(b.x,b.z,5.5))tg.push([b.x,b.z,['molly']]);
+      if(dl>11){let P=null;try{P=findPath(lead.x,lead.z,b.x,b.z,0);}catch(e){}
+        let L=0,x=lead.x,z=lead.z,nx=9;for(const w of P||[]){const d=Math.hypot(w.x-x,w.z-z);
+          while(d>0&&nx<=L+d&&nx<=21){const t=(nx-L)/d,qx=x+(w.x-x)*t,qz=z+(w.z-z)*t;nx+=4;
+            if(!fire(qx,qz,7)&&!R.smokes.some(m=>m.side===this.side&&m.life-m.t>4&&Math.hypot(m.x-qx,m.z-qz)<8))tg.push([qx,qz,['molly','smoke']]);}
+          L+=d;x=w.x;z=w.z;if(nx>21||L>21)break;}}
+      for(const [x,z,ks] of tg){if(used(x,z))continue;
+        for(const k of ks){if(k==='molly'&&mates(x,z,7))continue;let th=null,bs=1e9;
+          for(const p of alive){if(p.manual||!(p.nades[k]>0)||this.utilRsv(p,k)||p.flashT>0||p.pending||p.saving||p.planting||p.defusing||(p.utilCool||0)>R.clock||p.steps[p.si]&&/^(util|cover)$/.test(p.steps[p.si].t))continue;
+            if(p.target&&Math.hypot(p.target.x-p.x,p.target.z-p.z)<22)continue;const d=Math.hypot(p.x-x,p.z-z);if(d<(k==='molly'?10:7)||d>62||!this.lobOK(p,x,z,k))continue;
+            const sc=d+(p.target?12:0);if(sc<bs){bs=sc;th=p;}}
+          if(!th)continue;
+          cd.stall=R.clock+3.5;throwIt(th,k,x,z,2,{dly:1});if(this.isHuman)comm(this,th.name,k==='smoke'?'Smoke em '+nearestPlace(x,z)+', segura o avanço!':'Molotov em '+nearestPlace(x,z)+'!','you');return true;}}
+    }
+    cd.stall=R.clock+.8;return false;
+  }
   tacticalUtil(alive,free,used,throwIt,pickThrower,mates,ready,cd){
     const R=G.R;
     /* HE para QUEBRAR smoke inimiga que está travando nosso avanço */
@@ -5033,6 +5067,7 @@ class Team{
       return best;
     };
     if(this.bombUtil(alive,free,used,throwIt,pickThrower,mates,ready,cd))return;
+    if(this.stallUtil(alive,used,throwIt,mates,ready,cd))return;
 
       /* exposto a um ângulo conhecido: smoke cortando a linha entre o atirador e o jogador */
       if(ready('expo'))for(const p of alive){
@@ -6229,8 +6264,75 @@ Object.assign(Team.prototype,{
       this.give(p,[go(b[0],'run'),hold(b[0],b[1])]);return;
     }
   },
+  /* v253: ROTAÇÃO PELO CALL. A ordem só saía quando o TR já estava dentro do bomb, e a segunda chamada reenviava os mesmos dois que já vinham.
+     Agora: 3 TRs avistados/ouvidos chegando, ou 2 quando o âncora caiu ou não há ninguém ali, já trazem quem falta para igualar o número,
+     do mais perto para o mais longe; o mais próximo do outro bomb fica. Quem já está vindo conta e não recebe a ordem de novo */
+  rotCall(){
+    const R=G.R;if(!TAC.ro||!R||!R.live||R.planted||R.clock<10||this.mode==='save'||R.clock-(this.rcT_&&this.rcR_===R?this.rcT_:-9)<1)return;
+    const al=this.alive();if(al.length<2)return;
+    const near=(s,p,r)=>Math.hypot(p.x-SITE_CENTER[s].x,p.z-SITE_CENTER[s].z)<r,coming=(p,s)=>p.rot&&p.rot.R===R&&p.rot.s===s&&R.clock-p.rot.t<12;
+    const n={A:0,B:0};for(const [id,v] of this.intel)if(R.clock-v.t<5){const e=this.enemy.players.find(q=>q.id===id);if(!e||!e.alive)continue;for(const s of ['A','B'])if(near(s,v,42)){n[s]++;break;}}
+    // smokes e fogo do TR caindo juntos num bomb, e nada no outro, valem como dois avistados (nas medidas acerta o lado em 85% das vezes)
+    if(TAC.ut&&R.clock>18){const u={A:0,B:0};for(const q of R.smokes)if(q.side==='T'&&q.t<6)for(const s of ['A','B'])if(near(s,q,44)){u[s]++;break;}
+      for(const q of R.fires)if(q.by&&q.by.team!==this&&q.t<6)for(const s of ['A','B'])if(near(s,q,44)){u[s]++;break;}
+      if(u.A>1&&!u.B)n.A+=2;else if(u.B>1&&!u.A)n.B+=2;}
+    const s=n.A>=n.B?'A':'B',o=s==='A'?'B':'A';if(n[s]<2||n[s]-n[o]<2)return;
+    const def=al.filter(p=>near(s,p,30)||coming(p,s)).length,dead=this.players.some(p=>!p.alive&&p.diedAt!=null&&R.clock-p.diedAt<8&&Math.hypot(p.diedX-SITE_CENTER[s].x,p.diedZ-SITE_CENTER[s].z)<34);
+    if(n[s]<3&&!dead&&def)return;
+    const out=al.filter(p=>!near(s,p,30)&&!coming(p,s)).sort((a,b)=>Math.hypot(a.x-SITE_CENTER[s].x,a.z-SITE_CENTER[s].z)-Math.hypot(b.x-SITE_CENTER[s].x,b.z-SITE_CENTER[s].z));
+    const stay=al.length>=3&&n[s]<this.enemy.alive().length?1:0,k=Math.min(Math.max(n[s],3)-def,out.length-stay);if(k<=0)return;
+    const go_=out.slice(0,k).filter(p=>!p.manual&&!p.target&&!p.pending&&!p.saving&&!p.hunting&&!p.planting&&!p.defusing);if(!go_.length)return;
+    this.rcR_=R;this.rcT_=R.clock;
+    this.rotateTo(s,go_.length,{who:go_});if(this.ai)this.ai.rotCool=Math.max(this.ai.rotCool,R.clock+5);
+    if(this.isHuman)comm(this,'IGL','Estão vindo no '+s+'! '+go_.map(p=>p.name).join(', ')+', roda pro '+s+'!','you');
+  },
+  /* pontos onde os CTs dos pros param para defender cada bomb (trilhas das demos), mais os postos com nome; n = quantas vezes */
+  ctPool(site){
+    const C=CT_POOL[site];if(C)return C;const S=SITE_CENTER[site],o=[];
+    const add=(x,z,n,up)=>{if(Math.hypot(x-S.x,z-S.z)>30||inCTBase(x,z))return;const e=o.find(q=>Math.hypot(q.x-x,q.z-z)<3);if(e){e.n+=n;return;}o.push({x,z,n,up});};
+    for(const w of MC.rotSpots[site].concat(MC.rotMore[site])){const q=PLACES[w[0]];if(q)add(q.x,q.z,1,q.up);}
+    for(const r of PRC())for(const t of r)for(let j=1;j<t.length;j++){if(t[j][0]<10||(t[j+1]?t[j+1][0]:t[j][0]+9)-t[j][0]<4)continue;const q=snapPt(t[j][1],t[j][2]);if(q&&!(!IS_MIR&&q.x>LG_BOX[0]&&q.x<LG_BOX[1]&&q.z>LG_BOX[2]&&q.z<LG_BOX[3]))add(q.x,q.z,1);}
+    const b=PLANT_SPOT[site],L=[];for(const k in LANES[site])L.push(...LANES[site][k].slice(-3));if(IS_MIR&&site==='A')L.push('Palácio','Escada Palácio');
+    for(const q of o){q.see=gridLOSsolid(q.x,q.z,b.x,b.z);q.L=L.map(n=>PLACES[n]).filter(e=>{const d=e?Math.hypot(e.x-q.x,e.z-q.z):0;return d>7&&d<50&&gridLOSsolid(q.x,q.z,e.x,e.z);});q.a=Math.atan2(q.x-b.x,q.z-b.z);}
+    return CT_POOL[site]=o;
+  },
+  /* posto para quem chega: perto, fora da linha de quem já entrou, longe do colega e em outro ângulo sobre a bomba (fogo cruzado) */
+  ctSpot(p,site,taken){
+    const R=G.R,b=PLANT_SPOT[site],E=[];for(const [id,v] of this.intel)if(R.clock-v.t<5&&Math.hypot(v.x-b.x,v.z-b.z)<45&&this.enemy.players.some(q=>q.id===id&&q.alive))E.push(v);
+    const M=this.alive().filter(q=>q!==p&&Math.hypot(q.x-b.x,q.z-b.z)<38).map(q=>({x:q.x,z:q.z})).concat(taken||[]);
+    let c=null,cs=-1e9;for(const q of this.ctPool(site)){
+      if(M.some(m=>Math.hypot(m.x-q.x,m.z-q.z)<4.5))continue;
+      let sc=Math.min(q.n,6)*.7+(q.see?6:0)+(q.L.length?4:0)+(q.L.some(e=>Math.hypot(e.x-q.x,e.z-q.z)>14)?2:0)-Math.hypot(q.x-p.x,q.z-p.z)*.22+Math.random()*3;
+      for(const e of E){const d=Math.hypot(e.x-q.x,e.z-q.z);if(d<12)sc-=14;else if(d<40&&gridLOSsolid(q.x,q.z,e.x,e.z))sc-=6;}
+      if(q.see)for(const m of M)if(Math.abs(angDiff(q.a,Math.atan2(m.x-b.x,m.z-b.z)))>.8){sc+=3;break;}
+      if(sc>cs){cs=sc;c=q;}}
+    if(c)c={x:c.x,z:c.z,up:c.up,look:c.L.length?pick(c.L):{x:b.x,z:b.z}};
+    return c;
+  },
+  /* v253: o âncora sozinho não briga até morrer. Depois do abate, ou de levar o primeiro tiro, com mais TRs chegando do que CTs ali, cede um
+     passo para um posto mais fundo do mesmo bomb, fora da linha deles, e espera o reforço ali */
+  anchorBack(){
+    const R=G.R;if(!TAC.an||!R||!R.live||R.planted||R.clock<8||this.mode==='save')return;
+    const al=this.alive();if(al.length<2)return;
+    for(const p of al){
+      if(p.abR!==R){p.abR=R;p.abK=0;p.abT=-99;p.abG=-99;p.abN=0;}
+      if(p.roundK>p.abK){p.abK=p.roundK;p.abT=R.clock;}
+      if(R.clock-p.abG<(p.abN?12:1)||!(R.clock-p.abT<2.5||p.shotFrom&&R.clock-p.shotFrom.t<3.5))continue;
+      if(p.manual||p.target||p.pending||p.saving||p.hunting||p.flashT>0||p.planting||p.defusing||p.airT>0||p.climbT>0)continue;
+      const s0=p.steps[p.si],cv=s0&&s0.t==='cover'&&p.st&&p.st.done;if(s0&&(s0.fb||!cv&&/^(util|cover|defuse|pickup)$/.test(s0.t)))continue; // já na cobertura colada: não fica ali esperando ser caçado
+      const site=['A','B'].find(s=>Math.hypot(p.x-SITE_CENTER[s].x,p.z-SITE_CENTER[s].z)<(IS_MIR||s==='B'?34:44));if(!site)continue;
+      const E=[];for(const [id,v] of this.intel)if(R.clock-v.t<4&&Math.hypot(v.x-p.x,v.z-p.z)<34){const e=this.enemy.players.find(q=>q.id===id);if(e&&e.alive)E.push(v);}
+      if(!E.length||E.length<2&&p.hp>50||E.length<=al.filter(q=>Math.hypot(q.x-p.x,q.z-p.z)<18).length)continue;
+      const mn=(x,z)=>Math.min(...E.map(e=>Math.hypot(e.x-x,e.z-z))),d0=mn(p.x,p.z);let c=null,cs=-1e9;
+      for(const q of this.ctPool(site)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<4||d>24||q.up&&!p.upper)continue;const m=mn(q.x,q.z);if(m<d0+2||m<12||E.some(e=>gridLOSsolid(q.x,q.z,e.x,e.z)))continue;
+        const sc=-d*.5+Math.min(q.n,6)*.4+(q.see?4:0)+Math.random()*3;if(sc>cs){cs=sc;c=q;}}
+      p.abG=R.clock;p.abN=c?1:0;
+      if(!c)continue;
+      const e=E[0];this.give(p,[{t:'cover',x:c.x,z:c.z,look:{x:e.x,z:e.z},dur:.1,at0:{x:p.x,z:p.z}},Object.assign(hold({x:c.x,z:c.z},c.see?{x:PLANT_SPOT[site].x,z:PLANT_SPOT[site].z}:{x:e.x,z:e.z},rnd(9,14)),{fb:1,mem:1})],{insert:true,delay:.05});
+    }
+  },
   ctFallback(){
-    this.leaveBase();this.aRetreat();
+    this.rotCall();this.anchorBack();this.leaveBase();this.aRetreat();
     const R=G.R;if(!R||!R.live||R.planted||R.clock>75)return;
     const pts=[];for(const [id,v] of this.intel)if(R.clock-v.t<5){const e=this.enemy.players.find(q=>q.id===id);if(e&&e.alive)pts.push({x:v.x,z:v.z});}
     if(pts.length<2)return;
@@ -6851,7 +6953,7 @@ function startDemo(){
      atravessar o piso ou entrar no prédio sobre o spawn é desfeito;
    - no chão, subida de mais de 1,35 m entre células é desfeita (parede não
      é escada), exceto caixotes/janela/pulo já tratados pelo jogo. */
-const LG_BOX=[4,36,-64,-30]; // região da Varanda (x0,x1,z0,z1)
+const LG_BOX=[4,36,-64,-30],CT_POOL={}; // região da Varanda (x0,x1,z0,z1)
 const lgIn=(x,z)=>!IS_MIR&&x>LG_BOX[0]&&x<LG_BOX[1]&&z>LG_BOX[2]&&z<LG_BOX[3];
 const lgNear=(ax,az,bx,bz)=>lgIn(ax,az)||lgIn(bx,bz);
 /* a granada cai num andar diferente do alvo (ex.: telhado do prédio ou piso
@@ -8676,10 +8778,18 @@ function seenByMe(p){
   if(!p.alive)return !!p.deathSeen;
   /* v200: quem joga só vê o inimigo enquanto alguém do time o vê (spot); som,
      plant/defuse ouvido e informação antiga não revelam posição */
-  const s=!!(p.seenBy&&p.seenBy[G.human.id]>G.now-.45);
-  if(s)p._ls={x:p.x,z:p.z,t:G.now,r:G.R};
+  /* v254: um padrão só. VISTO: depois que alguém do time viu, ele continua na tela enquanto houver linha limpa de um colega, mesmo que o colega
+     gire o corpo (antes piscava). PERDIDO: fica um '?' onde foi visto por último, no mapa e no radar (LS_T segundos). Depois some.
+     É só o que a tela mostra: os bots continuam usando o que cada um vê */
+  const k=p._sp&&p._sp.R===G.R?p._sp:(p._sp={R:G.R,t:-99,c:-99}),sb=p.seenBy?p.seenBy[G.human.id]:undefined;
+  if(sb>k.t)k.t=sb;
+  if(G.now-k.t>.12&&G.now-k.t<LS_T&&G.now-k.c>=.1){k.c=G.now;if(G.human.players.some(q=>q.alive&&q.holdSee(p)))k.t=G.now;}
+  const s=G.now-k.t<.8;
+  if(s)p._ls={x:p.x,y:hAtPlayer(p,p.x,p.z),z:p.z,t:G.now,r:G.R};
   return s;
 }
+const LS_T=3;
+function lostAt(p){const it=p._ls;return !G.demo&&p.alive&&it&&it.r===G.R&&G.now-it.t<LS_T?it:null;}
 
 const _v=new THREE.Vector3();
 const duelGeo=new THREE.BufferGeometry();duelGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
@@ -8901,15 +9011,17 @@ function renderWorld(dt){
     }
     m.line.visible=showLine;m.dest.visible=showLine;
     // tag
-    if(NOGL||!seen){m.tag.style.display='none';continue;}
-    _v.set(p.x,gy+3.7,p.z).project(camera);
+    const gone=!seen&&lostAt(p);
+    if(NOGL||!seen&&!gone){m.tag.style.display='none';continue;}
+    if(gone){m.tring.visible=true;m.tring.position.set(gone.x,gone.y+.06,gone.z);_v.set(gone.x,gone.y+2.2,gone.z).project(camera);}
+    else _v.set(p.x,gy+3.7,p.z).project(camera);
     if(_v.z>1||Math.abs(_v.x)>1.2||Math.abs(_v.y)>1.2){m.tag.style.display='none';continue;}
     m.tag.style.display='block';
     {const tx=Math.round((_v.x+1)/2*window.innerWidth),ty=Math.round((1-_v.y)/2*window.innerHeight);if(m._tx!==tx||m._ty!==ty){m._tx=tx;m._ty=ty;m.tag.style.left=tx+'px';m.tag.style.top=ty+'px';}}
     const own2=p.team===G.human&&!G.demo;
-    {const cn_='tag '+(own2?'own':'foe')+(own2&&G.sel.has(p.slot)?' sel':'')+(p.alive?'':' dead');if(m._cn!==cn_){m._cn=cn_;m.tag.className=cn_;}}
+    {const cn_='tag '+(own2?'own':'foe')+(own2&&G.sel.has(p.slot)?' sel':'')+(p.alive?'':' dead')+(gone?' gone':'');if(m._cn!==cn_){m._cn=cn_;m.tag.className=cn_;}}
     if(!m._tc){m._tc=1;m.tag.style.setProperty('--me',COLCSS[p.team.side]);m.tag.style.setProperty('--foe',COLCSS[p.team.side]);}
-    const label=(own2?(p.slot+1)+' ':'')+p.name+(p.flashT>0?' ✱':'')+(p.hasBomb&&own2?' ●':'');
+    const label=gone?'?':(own2?(p.slot+1)+' ':'')+p.name+(p.flashT>0?' ✱':'')+(p.hasBomb&&own2?' ●':'');
     if(m.lastLabel!==label){m.nm.textContent=label;m.lastLabel=label;}
     {const hw=Math.max(0,Math.round(p.hp))+'%';if(m._hw!==hw){m._hw=hw;m.hp.style.width=hw;}}
     {const hc=p.hp>60?'':p.hp>30?'#e8b923':'#e5392b';if(m.hpc!==hc){m.hpc=hc;m.hp.style.background=hc;}}
@@ -8923,8 +9035,8 @@ function renderWorld(dt){
         else if(G.sel.has(p.slot)||G.tool==='save'||G.tool==='hunt'){sx=p.wpn.tag;}
       }
       if(m.sxt!==sx+sk){m.sxt=sx+sk;m.sx.hidden=!sx;m.sx.textContent=sx;m.sx.className='sx'+(sk?' '+sk:'');}}
-    m.hp.parentNode.style.display=p.alive?'block':'none';
-    const prog=p.planting?p.plantP/PLANT_T:p.defusing?p.defP/(p.kit?5:10):0;
+    m.hp.parentNode.style.display=p.alive&&!gone?'block':'none';
+    const prog=gone?0:p.planting?p.plantP/PLANT_T:p.defusing?p.defP/(p.kit?5:10):0;
     m.prog.hidden=!(prog>0);m.progI.style.width=(prog*100)+'%';
   }
   // duelo
@@ -9365,13 +9477,10 @@ function drawRadar(){
     g.fillStyle=`rgba(255,84,66,${.35+.5*pulse})`;g.beginPath();g.arc(rx(b.x),rz(b.z),15,0,7);g.fill();
     g.strokeStyle='#ff5442';g.lineWidth=3;g.stroke();}
   }
-  // onde o inimigo foi visto por último: só de contato visual, some em 2,5 s (fugiu = perdeu a informação)
+  // onde o inimigo foi visto por último: só de contato visual, some em LS_T s (fugiu = perdeu a informação)
   if(!G.demo)for(const e of foe.players){
-    const it=e._ls;
-    if(!e.alive||!it||it.r!==R||seenByMe(e))continue;
-    const age=G.now-it.t;
-    if(age>2.5)continue;
-    g.globalAlpha=clamp(.8*(1-age/2.5),0,.8);g.strokeStyle=COLCSS[foe.side];g.lineWidth=3;g.setLineDash([5,4]);
+    if(seenByMe(e))continue;const it=lostAt(e);if(!it)continue;
+    g.globalAlpha=clamp(1.1*(1-(G.now-it.t)/LS_T),0,.8);g.strokeStyle=COLCSS[foe.side];g.lineWidth=3;g.setLineDash([5,4]);
     g.beginPath();g.arc(rx(it.x),rz(it.z),11,0,7);g.stroke();g.setLineDash([]);
     g.fillStyle=COLCSS[foe.side];g.font='700 15px "Barlow Semi Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',rx(it.x),rz(it.z)+1);
     g.globalAlpha=1;
