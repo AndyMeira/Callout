@@ -5407,12 +5407,12 @@ function makePlan(p,mode,o){
   if(mode==='full'){
     const vc=ARMOR_PRICE[2]-ARMOR_PRICE[armorLevel(p)],awpOk=p.roleKey==='awp'&&!sty.fast;
     if(noW){}else if(!own){
-      if(awpOk&&left>=4750+(o.aw?650:1000))gun('awp');
+      if(awpOk&&left>=4750+(o.aw?(armorLevel(p)>0?0:650):1000))gun('awp');
       else if(left>=WEAPONS[rifle].price+(TAC.ec?650:1000))gun(rifle);
       else if(left>=WEAPONS[mid].price+650)gun(mid);
       else if(left>=WEAPONS[smg].price+650)gun(smg);
     }else if(!o.got&&own!=='awp'){ // já tem arma: troca por uma melhor e a antiga fica para quem precisar
-      if(awpOk&&left>=4750+vc+(o.handOk||o.aw?300:2000))gun('awp');
+      if(awpOk&&left>=4750+(o.aw?(armorLevel(p)>0?0:650):vc+(o.handOk?300:2000)))gun('awp');
       else if(WEAPONS[own].price<=2000&&left>=WEAPONS[rifle].price+vc+300)gun(rifle);
     }
     vest(true);
@@ -5452,6 +5452,7 @@ function makePlan(p,mode,o){
 /* v230: a compra é do time, depois de escolhida a jogada (o seu time e o rival usam esta mesma conta).
    Além de cada um comprar o seu: AWP vai para a mão do AWP; quem compra arma melhor deixa a antiga para quem está sem;
    quem está rico compra rifle (ou a granada que a jogada pede) para quem está curto. lock: itens que você escolheu à mão */
+const TAWP=28500;
 function teamPlan(t,key,need,lock){
   const R=G.R,P=t.players,side=t.side,PBK=t.isHuman&&!t.ai&&side==='T'&&G.hLists&&G.hLists.pb||null,sty=PBK?{...BUY_STYLE[key],...(R.pistol?{fast:0}:{}),o:PB_ORD}:BUY_STYLE[key]||{},rifle=side==='T'?'ak':'m4',plan=[],lk=p=>LK[p.slot];
   // arma escolhida à mão que não cabe no dinheiro do próprio jogador: um colega compra e larga para ele
@@ -5459,7 +5460,7 @@ function teamPlan(t,key,need,lock){
   let mode=(t.isHuman&&G.hMode)||t.buyMode;if(R.pistol&&mode!=='eco')mode='pistol';if(mode==='half'&&sty.fast&&!(t.isHuman&&G.hMode))mode='force';
   // v233: três ou mais já têm fuzil: o time joga o round e quem tem dinheiro arma os outros
   if(mode==='half'&&!(t.isHuman&&G.hMode)&&P.filter(p=>p.primary&&WEAPONS[p.primary].price>2000).length>=3)mode='force';
-  const awW=TAC.aw&&mode==='full'&&(side==='CT'||!IS_MIR);
+  const awW=TAC.aw&&mode==='full'&&(side==='CT'||!IS_MIR||P.reduce((s,q)=>s+q.money+(q.primary?WEAPONS[q.primary].price:0),0)>=TAWP); // v251: na Mirage o TR dos pros só leva AWP com o time folgado (metade dos rounds armados)
   const mk=(p,x)=>Object.assign(makePlan(p,mode,{sty,aw:awW,need:need[p.slot],fix:lk(p),...x}),{give:[]});
   for(const p of P)plan[p.slot]=mk(p);
   const free=p=>!lk(p).w,left=p=>p.money-planCost(p,plan[p.slot]),pr=k=>k?WEAPONS[k].price:0;
@@ -5496,6 +5497,19 @@ function teamPlan(t,key,need,lock){
   const take=(a,b,k,hand)=>{plan[b.slot]=mk(b,{got:k});give(a,b,k,hand);};
   // fuzil que sobra e ninguém está sem: fica para o mais curto dos que iam comprar um (ele guarda o dinheiro)
   const buyer=a=>P.filter(q=>q!==a&&free(q)&&!q.primary&&!plan[q.slot].got&&!plan[q.slot].give.length&&plan[q.slot].pri===rifle).sort((x,y)=>x.money-y.money)[0];
+  /* v236/v251: AWP é do time: se quem joga de AWP não tem como comprar, um colega com dinheiro compra para ele (dos pros: CT armado tem AWP em 8 de cada
+     10 rounds). O colega não fica sem arma: usa a que guardou, a do AWP, uma que o AWP compra, ou paga as duas. Vem antes dos outros presentes:
+     no fim da fila, quem podia pagar a AWP já tinha gastado com fuzil para outro */
+  if(awW&&!sty.fast&&free(aw)&&!P.some(q=>has(q)==='awp')&&!plan[aw.slot].give.length&&!plan[aw.slot].got){
+    const vest=q=>armorLevel(q)>0?0:650,gun=q=>pr(q.primary)>=1800,old=aw.primary,mid_=side==='T'?'galil':'famas';let b=null;
+    for(const c of P){if(c===aw||!free(c)||plan[c.slot].got||plan[c.slot].give.length||c.money<4750+vest(c))continue;
+      const m=gun(c)?1:gun(aw)?2:aw.money>=pr(rifle)+vest(aw)?3:c.money>=4750+pr(rifle)+vest(c)?4:aw.money>=pr(mid_)+vest(aw)?5:0;if(!m)continue;
+      const v=c.money-(m===4?pr(rifle):0)-(m===3?800:m===5?4000:0);if(!b||v>b.v)b={c,m,v};}
+    if(b){const c=b.c;
+      plan[aw.slot]=mk(aw,b.m===3||b.m===5?{got:'awp',res:pr(b.m===3?rifle:mid_)}:{got:'awp'});if(b.m===2)plan[aw.slot].gone=1;
+      plan[c.slot]=mk(c,b.m===2?{got:old,res:4750}:b.m===3||b.m===5?{got:b.m===3?rifle:mid_,res:4750}:{res:4750});
+      give(c,aw,'awp',false);if(b.m===2)give(aw,c,old,true);if(b.m===3||b.m===5)give(aw,c,b.m===3?rifle:mid_,false);
+      if(b.m!==2&&old){plan[aw.slot].gone=1;const h=pr(old)>=1800&&(poor().find(q=>q!==c&&q!==aw&&!plan[q.slot].give.length)||(pr(old)>=2700&&buyer(aw)));if(h)take(aw,h,old,true);}}}
   // comprou arma melhor: a antiga fica para quem está pior
   for(const a of P.filter(p=>p.primary&&!plan[p.slot].gone&&plan[p.slot].pri&&plan[p.slot].pri!==p.primary).sort((x,y)=>pr(y.primary)-pr(x.primary))){
     const b=poor().find(q=>q!==a&&!plan[q.slot].give.length&&pr(a.primary)>pr(plan[q.slot].pri))||(pr(a.primary)>=2700&&buyer(a));if(b){plan[a.slot].gone=1;take(a,b,a.primary,true);}}
@@ -5505,20 +5519,9 @@ function teamPlan(t,key,need,lock){
   for(let n=0;n<4;n++){const b=poor().find(q=>!plan[q.slot].give.length);if(!b)break;let a=rich(pr(rifle),b),k=rifle;
     // ninguém com sobra e ele ia de pistola ou SMG: quem tem mais dinheiro abre mão do supérfluo e compra
     if(!a&&pr(plan[b.slot].pri||(plan[b.slot].gone?null:b.primary))<1800)for(const w of [rifle,side==='T'?'galil':'famas']){
-      for(const q of P.filter(q=>q!==b&&free(q)).sort((x,y)=>left(y)-left(x))){const x=lean(q,pr(w)+keep);if(x){plan[q.slot]=x;a=q;k=w;break;}}if(a)break;}
+      for(const q of P.filter(q=>q!==b&&free(q)&&!plan[q.slot].got&&!plan[q.slot].give.length).sort((x,y)=>left(y)-left(x))){const x=lean(q,pr(w)+keep);if(x){plan[q.slot]=x;a=q;k=w;break;}}if(a)break;}
     if(!a)break;take(a,b,k,false);}
   if(!sty.fast&&mode==='full'&&free(aw)&&!P.some(q=>has(q)==='awp')&&!aw.primary&&!plan[aw.slot].got&&!plan[aw.slot].give.length&&aw.money>=1000){const a=rich(4750,aw);if(a)take(a,aw,'awp',false);}
-  /* v236: AWP é do time: se quem joga de AWP não tem como comprar, um colega com dinheiro compra a AWP e fica com o rifle (dos pros: CT armado tem AWP em 8 de cada 10 rounds) */
-  if(awW&&!sty.fast&&free(aw)&&!P.some(q=>has(q)==='awp')&&!plan[aw.slot].give.length&&!plan[aw.slot].got){
-    const c=P.filter(q=>q!==aw&&free(q)&&!q.primary&&!plan[q.slot].got&&!plan[q.slot].give.length&&q.money>=4750+650).sort((x,y)=>y.money-x.money)[0];
-    if(c&&(aw.primary===rifle||(!aw.primary&&aw.money>=pr(rifle)+650))){
-      const hand=!!aw.primary;
-      plan[aw.slot]=mk(aw,hand?{got:'awp'}:{got:'awp',res:pr(rifle)});plan[c.slot]=mk(c,{got:rifle,res:4750});if(hand)plan[aw.slot].gone=1;
-      give(c,aw,'awp',false);give(aw,c,rifle,hand);}
-    else{ // colega que guardou o fuzil e o colete compra a AWP; o fuzil do AWP fica para quem ia comprar um
-      let x=null;const a=P.filter(q=>q!==aw&&free(q)&&pr(q.primary)>2000&&!plan[q.slot].pri).sort((m,n)=>n.money-m.money).find(q=>(x=lean(q,4750)));
-      if(a){plan[a.slot]=x;const old=aw.primary;take(a,aw,'awp',false);
-        if(pr(old)>=2700){plan[aw.slot].gone=1;const b=poor().find(q=>q!==a&&q!==aw&&!plan[q.slot].give.length)||buyer(aw);if(b)take(aw,b,old,true);}}}}
   // granada que a jogada pede e o dono não consegue pagar
   if(!PBK)for(const b of P){const n=need[b.slot]||{},q=plan[b.slot];
     for(const k of sty.o||['smoke','flash','molly','he'])while(!(k in lk(b))&&q[k]<Math.min(k==='flash'?2:1,n[k]||0)&&q.smoke+q.flash+q.molly+q.he<4){
@@ -7552,9 +7555,9 @@ function scopeShot(f){if(f.by&&f.by===SCP.p)SCP.sh={t:0,hit:!!f.hit,v:f.by.targe
 function scopeTick(dt){
   const R=G.R,live=!NOGL&&!G.demo&&R&&G.phase==='live'&&(cam.kb||0)<.05&&!$('hud').hidden,S=SCP;
   const want=q=>q.alive&&q.wpn===WEAPONS.awp&&q.zT>.12&&(q.target||near(q)||wait(q));
-  /* v243: posicionado no ângulo, esperando o tiro: a visão fica aberta o tempo todo (só com linha livre à frente) */
+  /* v243: posicionado no ângulo, esperando o tiro: a visão fica aberta o tempo todo (v251: em qualquer passo com a luneta aberta; só não com parede colada na frente) */
   const post=q=>{const s=q.steps[q.si];return !!s&&(s.t==='until'||s.t==='hold'&&(!s.at||q.st&&q.st.arrived))&&!q.flashT&&!q.saving;};
-  const wait=q=>{if(S.cd>0||!post(q)||q.zT<(S.p===q?.12:.6))return false;for(let r=3;r<=14;r+=1)if(solidTall(q.x+Math.sin(q.face)*r,q.z+Math.cos(q.face)*r))return false;return true;};
+  const wait=q=>{if(S.cd>0||q.flashT||q.saving&&!post(q)||q.zT<(S.p===q?.12:post(q)?.5:.8))return false;for(let r=1.5;r<=4;r+=.5)if(solidTall(q.x+Math.sin(q.face)*r,q.z+Math.cos(q.face)*r))return false;return true;};
   const near=q=>{for(const [id,v] of q.team.intel){if(R.clock-v.t>3)continue;const e=q.team.enemy.players.find(o=>o.id===id);if(!e||!e.alive)continue;
     const d=Math.hypot(v.x-q.x,v.z-q.z);if(d>8&&d<70&&Math.abs(angDiff(q.face,Math.atan2(v.x-q.x,v.z-q.z)))<.24&&gridLOSsolid(q.x,q.z,v.x,v.z))return true;}return false;};
   S.ft=(S.ft||.016)+(Math.min(dt,.1)-(S.ft||.016))*.04;S.nf=S.ft>.045?4:S.ft>.026?3:S.ft>.0205?2:1; // aparelho lento: a janela fica, mas só é redesenhada a cada 2 a 4 quadros
@@ -9088,7 +9091,7 @@ const SFX=(()=>{
       await Promise.all(Array.from({length:8},run));
     }).catch(()=>{});
     /* efeitos primeiro; o rádio (3 vozes por lado, várias frases por fala) vem depois, em arquivo próprio */
-    packP=get('sfx.json?v=230').then(()=>get('radio.json?v=203'));
+    packP=get('sfx.json?v=251').then(()=>get('radio.json?v=203'));
   }
   function pk(key,x,z,v,o){
     const arr=pack[key];if(!arr||!arr.length||!ctx)return null;o=o||{};
@@ -9266,10 +9269,10 @@ const SFX=(()=>{
     molly(x,z){if(!ctx||muted)return;if(playSample('molly',x,z,.7))return;if(pk('molly_glass',x,z,.6)){pk('fire_loop',x,z,.4,{loop:7,jit:0,wet:.5});return;}const t=ctx.currentTime,o=out(x,z,.5,.8);tn(o,t,.18,600,180,'triangle',.4);nz(o,t,.9,1200,.7,'bandpass',.7,.05);for(let i=0;i<6;i++)nz(o,t+.1+i*.11,.05,3500,2,'highpass',.4);},
     flash(x,z){if(!ctx||muted)return;if(playSample('flash',x,z,.8))return;const t=ctx.currentTime,o=out(x,z,.7,1);nz(o,t,.14,4200,.9,'highpass',1,.001);tn(o,t,.9,3600,3200,'sine',.12);tn(o,t,.2,200,60,'sine',.6);},
     he(x,z){if(!ctx||muted)return;if(playSample('he',x,z,.9))return;if(pk('boom_he',x,z,1.1,{wet:.55})){if(near(x,z)>30)pk('boom_far',x,z,.45,{wet:1.1});return;}const t=ctx.currentTime,o=out(x,z,.95,1);tn(o,t,.55,150,34,'sine',1);nz(o,t,.55,900,.7,'lowpass',1,.002);nz(o,t+.02,.12,5200,.9,'highpass',.7,.001);nz(o,t+.1,.9,480,.6,'lowpass',.45,.05);tn(o,t,.12,420,90,'square',.25);},
-    draw(x,z,v){if(!ctx||muted)return;pk('gun_draw',x,z,v||.2,{wet:.3});},
+    draw(x,z,v){if(!ctx||muted)return;pk('gun_draw',x,z,v||.2,{wet:.1});},
     /* w: 0 granada/kit, 1 pistola, 2 arma longa, 3 C4 */
     drop(x,z,w,d,v=1){if(!ctx||muted)return;if(!w)pk('nade_bounce',x,z,.25*v,{delay:d,rate:.9});else pk('gun_drop',x,z,(w===1?.3:.45)*v,{delay:d,wet:.5,rate:w===1?1.25:w===3?.7:1});},
-    pick(x,z,v=1){if(!ctx||muted)return;if(pk('gun_draw',x,z,.4*v,{rate:.85})){pk('gun_draw',x,z,.25*v,{delay:.11,rate:1.1});return;}const t=ctx.currentTime,o=out(x,z,.25,.2);tn(o,t,.07,700,1100,'square',.22);tn(o,t+.07,.09,1500,1900,'square',.18);nz(o,t,.05,3000,1,'highpass',.3,.002);},
+    pick(x,z,v=1){if(!ctx||muted)return;if(pk('gun_draw',x,z,.4*v,{rate:.9,wet:.1}))return;const t=ctx.currentTime,o=out(x,z,.25,.2);tn(o,t,.07,700,1100,'square',.22);tn(o,t+.07,.09,1500,1900,'square',.18);nz(o,t,.05,3000,1,'highpass',.3,.002);},
     throw(x,z){if(!ctx||muted)return;const t=ctx.currentTime,o=out(x,z,.25,.3);nz(o,t,.14,1600,1.2,'bandpass',.7,.03);},
     plant(){if(!ctx||muted)return;if(playSample('plant',0,0,.8))return;const t=ctx.currentTime;for(let i=0;i<3;i++)tn(master,t+i*.17,.1,i<2?900:1300,null,'square',.14);},
     boom(){if(!ctx||muted)return;if(playSample('boom',0,0,1))return;if(pk('boom_c4',null,null,1)){pk('boom_far',null,null,.55,{delay:.05});return;}const t=ctx.currentTime;tn(master,t,1.6,90,24,'sine',1);nz(master,t,1.8,420,.6,'lowpass',1,.004);nz(rev,t,2,900,.6,'lowpass',.8,.01);},
