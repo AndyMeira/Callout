@@ -39,7 +39,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-s
 .tag .hpb i{display:block;height:100%;background:var(--ok)}
 .tag .prog{display:block;height:2px;margin:1px auto 0;width:20px;background:#222b37}
 .tag .prog i{display:block;height:100%;background:var(--bomb)}
-.tag.gone{opacity:.75}.tag.gone .nm{font-size:15px;color:var(--foe)}
+.tag.foe.gone .nm{font-size:10px;font-weight:500;color:var(--foe);background:none;border:0}
 .tag .sx{display:block;margin:1px auto 0;font:600 7px var(--ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 .tag .sx.mode{color:var(--ok)}.tag .sx.warn{color:var(--bomb)}.tag .sx.bad{color:#ff6b5b}
 .tag.own.sel .nm{background:rgba(255,255,255,.2)}
@@ -2630,7 +2630,7 @@ class Player{
   }
   /* v237: dano por parte do corpo, como no CS2: cabeça x4, peito e braço x1, barriga x1,25, perna x0,75 (o colete não cobre a perna) */
   hurt(dmg,head,by,w,part,sd){
-    if(!this.alive)return;
+    if(!this.alive)return;this.hitZ=part;this.hitS=sd||0;
     /* como no CS2: o tiro segura quem corre por um instante (mais com rifle e AWP) e atrapalha a mira de quem está sem proteção na parte atingida */
     if(TAC.im&&w.slot&&w.slot<3){this.tagV=Math.min(this.tagV,w===WEAPONS.awp?.5:w.slot===2||w.dmg<30?.78:.65);if(!(this.armor>0&&(!head||this.helmet)))this.punT=.35;}
     const raw=dmg*(head?(part?4:3.5):part==='barriga'?1.25:part==='perna'?.75:1),h0=this.hp;
@@ -2660,7 +2660,7 @@ class Player{
       if(dd<(sup?34:24)){m.tradeT=sup?2.6:1.8;if(!m.target&&!m.alert)m.alert={x:by.x,z:by.z,t:1.8};}}
       this.team.refrag(this,by);}
     this.alive=false;this.hp=0;this.d++;
-    this.killBy=by&&by!==this?{x:by.x,z:by.z,head:!!head,w}:null;this.diedMv=this.moving?this.speed(this.curMode())/(TAC.im?this.tagV:1):0; // para a queda do corpo
+    this.killBy=by&&by!==this?{x:w===HE_W&&this.hx?this.hx.x:by.x,z:w===HE_W&&this.hx?this.hx.z:by.z,head:!!head,w,part:this.hitZ,sd:this.hitS}:null;if(w===HE_W&&this.hx&&!this.killBy)this.killBy={x:this.hx.x,z:this.hx.z,w};this.diedMv=this.moving?this.speed(this.curMode())/(TAC.im?this.tagV:1):0; // para a queda do corpo
 if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=null;this.planting=false;this.defusing=false;
     if(this.hasBomb){this.hasBomb=false;R.bomb.state='dropped';R.bomb.x=this.x;R.bomb.z=this.z;G.fx.push({k:'drop',x:this.x,z:this.z,w:3,d:.4});
       comm(this.team,'','Bomba caída em '+nearestPlace(this.x,this.z)+'!','warn');}
@@ -6735,7 +6735,7 @@ function newRound(){
         const h0=q.hp;
         const mate=by&&q.team===by.team;
         // fogo amigo: dano reduzido e nunca letal
-        q.hurt(mate?Math.min(dmg*.4,Math.max(0,q.hp-1)/(q.armor>0?HE_W.ar:1)):dmg,false,by||q,HE_W);
+        q.hx={x,z};q.hurt(mate?Math.min(dmg*.4,Math.max(0,q.hp-1)/(q.armor>0?HE_W.ar:1)):dmg,false,by||q,HE_W);
         if(by&&q.team===by.team){const lost=h0-Math.max(0,q.hp);by.dmg-=lost;by.roundDmg-=lost;}
         q.target=null;q.stuckT=0;
       }
@@ -8292,14 +8292,28 @@ function ragStart(p,m){
   const Cc=m.uaR.parent;
   at('hd',m.Hd,0,.16,0);at('sL',Cc,-.31,1.745,.02);at('sR',Cc,.31,1.745,.02);at('hL',m.legL);at('hR',m.legR);at('eL',m.elL);at('eR',m.elR);at('aL',m.handL);at('aR',m.handR);
   at('kL',m.kneeL);at('kR',m.kneeR);at('fL',m.anL);at('fR',m.anR);
-  // embalo de quem corria + empurrão da bala (na cabeça se foi headshot) + joelhos cedendo
-  const by=p.killBy,H=1/90;let ix=0,iz=0;if(by){const d=Math.hypot(p.x-by.x,p.z-by.z)||1;ix=(p.x-by.x)/d;iz=(p.z-by.z)/d;}
-  const run=p.diedMv||0,hs=!!(by&&by.head),pw=by&&by.w&&by.w.dmg?clamp(4.6*impForce(by.w),3.3,8.2):4.2; // empurrão conforme a arma
-  for(const k in q){const top=k==='hd'?(hs?1.9:.9):k==='sL'||k==='sR'?1:k[0]==='h'?.45:k[0]==='k'||k[0]==='f'?0:.5;
-    const vx=ix*pw*top+Math.sin(p.moveAng)*run*.55+rnd(-.5,.5),vz=iz*pw*top+Math.cos(p.moveAng)*run*.55+rnd(-.5,.5),vy=k[0]==='k'?-1:0;
+  /* v255: cada morte cai de um jeito, conforme a arma, a parte atingida e o que ele fazia, com sorteio entre as quedas possíveis de cada caso.
+     tn = por quanto tempo cada parte ainda resiste: L/R perna esticada, S tronco reto sobre a coxa, c mãos no ferimento */
+  const by=p.killBy,H=1/90,w=by&&by.w;let ix=0,iz=0;if(by){const d=Math.hypot(p.x-by.x,p.z-by.z)||1;ix=(p.x-by.x)/d;iz=(p.z-by.z)/d;}
+  const run=p.diedMv||0,z=by?(by.head?'cabeça':by.part||'peito'):'',tn={L:0,R:0,S:0,c:0},rr=Math.random(),sd=(by&&by.sd)||(Math.random()<.5?-1:1),one=Math.random()<.5?'L':'R',fx=Math.sin(p.face),fz=Math.cos(p.face);
+  let pw=w&&w.dmg?clamp(4.6*impForce(w),3.3,8.2):4.2,tw=rnd(-1.4,1.4),up=0,em=.55,leg=0,hip=.45,hd=.9,fw=0; // empurrão, giro, subida, embalo, pernas, quadril, cabeça, tombo para a frente
+  if(w===HE_W){const n=clamp(1.5-Math.hypot(p.x-by.x,p.z-by.z)/14,.5,1.3);pw=7*n;up=5.5*n;tw=rnd(-5,5);leg=.7;hip=1;}
+  else if(w===MOLLY_W||!by){pw=0;tn.S=rnd(.35,.7);fw=rnd(1,2.2);}
+  else if(w===WEAPONS.awp){up=rnd(.8,2);hip=.75;tw=sd*rnd(1,4);if(z==='cabeça')hd=1.8;}
+  else if(run>4){em=.95;pw*=.5;tw=rnd(-2.5,2.5);if(rr<.4)tn[one]=.3;else if(rr<.6)tn.S=.35;} // corria: o corpo continua e tropeça
+  else if(z==='cabeça'){hd=1.9;if(rr<.4){pw*=.3;hd=2.6;}else if(rr<.7){pw*=.85;tn.L=tn.R=rnd(.55,.85);tn.S=1;}else{tw=sd*rnd(3,5.5);tn[one]=.4;pw*=.7;}} // apaga no lugar, tomba reto ou gira
+  else if(z==='perna'){pw*=.45;tn[sd<0?'R':'L']=.4;tn.S=.4;fw=rnd(.8,1.8);}
+  else if(z==='barriga'){tn.L=tn.R=.22;tn.c=rnd(.6,1);hip=1.15;hd=-.35;fw=.6;} // dobra sobre a barriga
+  else if(rr<.35){tn[one]=rnd(.4,.6);tn.S=.4;pw*=1.1;}                       // recua numa perna só
+  else if(rr<.6){tw=sd*rnd(3,5);pw*=.9;}                                      // gira pelo ombro
+  else if(rr<.85){tn.S=rnd(.45,.75);tn.c=.7;pw*=.4;fw=rnd(-.6,1.4);}          // cai de joelhos e depois tomba
+  else tn.c=.5;
+  for(const k in q){const top=k==='hd'?hd:k==='sL'||k==='sR'?1:k[0]==='h'?hip:k[0]==='k'||k[0]==='f'?leg:.5,hi=k==='hd'||k[0]==='s'?1:0;
+    const vx=ix*pw*top+fx*fw*hi+Math.sin(p.moveAng)*run*em*(em>.6&&k[0]==='f'?.25:1)+rnd(-.5,.5),vz=iz*pw*top+fz*fw*hi+Math.cos(p.moveAng)*run*em*(em>.6&&k[0]==='f'?.25:1)+rnd(-.5,.5),vy=up?up*(hi?1.1:.8):k[0]==='k'?-1:0;
     q[k].o.x-=vx*H;q[k].o.z-=vz*H;q[k].o.y-=vy*H;}
-  const tw=rnd(-1.6,1.6);q.sL.o.z-=tw*H;q.sR.o.z+=tw*H;
-  return {q,t:0,acc:0,still:0};
+  // giro em volta do próprio eixo, para o lado em que o corpo está virado
+  const rx=q.sR.p.x-q.sL.p.x,rz=q.sR.p.z-q.sL.p.z,rl=Math.hypot(rx,rz)||1;for(const [k,g_] of [['sL',-1],['sR',1],['eL',-1.3],['eR',1.3],['hL',-.3],['hR',.3]]){q[k].o.x-=-rz/rl*tw*g_*H;q[k].o.z-=rx/rl*tw*g_*H;}
+  return {q,t:0,acc:0,still:0,tn,fly:up>0};
 }
 function ragGround(p,x,z,y){ // chão embaixo do ponto: quem cai da laje passa para o andar de baixo
   if(!ML&&REAL.ctSlabGrid){const u=hAtPlayer(RAG.UP,x,z);return y>u-1.1?u:hAtPlayer(null,x,z);}
@@ -8310,10 +8324,12 @@ function ragStep(p,g,dt){
   const H=1/90,Q=g.q,K=RAG.K;g.acc+=dt;let mv=0;
   while(g.acc>=H){
     g.acc-=H;g.t+=H;mv=0;
-    for(const k in Q){const b=Q[k],P=b.p,O=b.o,vx=(P.x-O.x)*.994,vy=(P.y-O.y)*(g.t<.3&&P.y>O.y?.1:.998),vz=(P.z-O.z)*.994;O.copy(P);P.x+=vx;P.y+=vy-25*H*H;P.z+=vz;mv=Math.max(mv,Math.abs(vx)+Math.abs(vy)+Math.abs(vz));}
+    for(const k in Q){const b=Q[k],P=b.p,O=b.o,dm=g.t>1.7?.95:.994,vx=(P.x-O.x)*dm,vy=(P.y-O.y)*(!g.fly&&g.t<.3&&P.y>O.y?.1:.998),vz=(P.z-O.z)*dm;O.copy(P);P.x+=vx;P.y+=vy-25*H*H;P.z+=vz;mv=Math.max(mv,Math.abs(vx)+Math.abs(vy)+Math.abs(vz));}
+    if(g.t<g.tn.c){const c=_rv[1].copy(Q.sL.p).add(Q.sR.p).add(Q.hL.p).add(Q.hR.p).multiplyScalar(.25),n=_rv[2].subVectors(Q.sR.p,Q.sL.p).cross(_rv[3].subVectors(Q.sL.p,Q.hL.p)).normalize();c.addScaledVector(n,.32);Q.aL.p.lerp(c,.05);Q.aR.p.lerp(c,.05);}
     for(let it=0;it<9;it++){
       for(const [a,b,L] of RAG.S){const A=Q[a].p,B=Q[b].p,d=_rv[0].subVectors(B,A),l=d.length()||1e-4;d.multiplyScalar((l-L*K)/l*.5);A.add(d);B.sub(d);}
       for(const [a,b,L] of RAG.MIN){const A=Q[a].p,B=Q[b].p,d=_rv[0].subVectors(B,A),l=d.length()||1e-4;if(l<L*K){d.multiplyScalar((l-L*K)/l*.5);A.add(d);B.sub(d);}}
+      const T=g.tn;for(const s of ['L','R']){for(const [a,b,L,t] of [['h'+s,'f'+s,1.12,T[s]],['s'+s,'k'+s,1.33,T.S]])if(g.t<t){const A=Q[a].p,B=Q[b].p,d=_rv[0].subVectors(B,A),l=d.length()||1e-4;if(l<L*K){d.multiplyScalar((l-L*K)/l*.3);A.add(d);B.sub(d);}}}
       // joelho só dobra para a frente do corpo
       const f=_rv[1].subVectors(Q.sR.p,Q.sL.p).cross(_rv[2].copy(Q.sL.p).add(Q.sR.p).sub(Q.hL.p).sub(Q.hR.p)).normalize();
       for(const s of ['L','R']){const k=Q['k'+s].p,h=Q['h'+s].p,ft=Q['f'+s].p,c=(k.x-(h.x+ft.x)/2)*f.x+(k.y-(h.y+ft.y)/2)*f.y+(k.z-(h.z+ft.z)/2)*f.z;if(c<.03){const w=(.03-c)*.4;k.addScaledVector(f,w);h.addScaledVector(f,-w*.5);ft.addScaledVector(f,-w*.5);}}
@@ -8531,7 +8547,7 @@ const bombBeacon=(function(){
 const sparks=[];
 /* v232: sangue no estilo do CS2, discreto: névoa curta, gotas com gravidade que saem para longe do tiro e respingos que ficam no chão e
    na parede atrás de quem levou. Nada de poça grande: só uma mancha pequena embaixo do ferimento. Tudo em 2 desenhos por quadro. */
-const BLD={N:160,D:90,n:0,list:[],drops:[],R:null,mesh:null,dm:null,o:new THREE.Object3D()};
+const BLD={N:240,D:120,n:0,list:[],drops:[],R:null,mesh:null,dm:null,o:new THREE.Object3D()};
 function bldInit(){
   if(BLD.mesh)return;const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');let sd=41;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
   const dot=(X,Y,r,a)=>{const g=x.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,'rgba(255,255,255,'+a+')');g.addColorStop(.72,'rgba(255,255,255,'+a+')');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(X,Y,r,0,7);x.fill();};
@@ -8572,8 +8588,9 @@ function bloodAt(x,z,dx,dz,n,head,dead,leg){
   const L=Math.hypot(dx,dz)||1,g=hAtPlayer(null,x,z),y=g+(head?2.15:leg?.75:1.6);dx/=L;dz/=L;if(QUAL==='low')n=Math.ceil(n/2);
   spawnPuff(x+dx*.2,y,z+dz*.2,0x5a0c0c,.08,.34,.28,0,.42,dx*1.2,dz*1.2);
   for(let i=0;i<n&&BLD.drops.length<BLD.D;i++){const sp=rnd(2,7);
-    BLD.drops.push({x:x+dx*.2,y:y+rnd(-.12,.12),z:z+dz*.2,vx:dx*sp+rnd(-1.1,1.1),vy:rnd(-.3,2.4),vz:dz*sp+rnd(-1.1,1.1),r:rnd(.01,.024),t:0});}
-  if(dead||Math.random()<.35)bldWall(x,y-rnd(0,.25),z,dx,dz,4.5,dead?rnd(.26,.38):rnd(.14,.24));
+    BLD.drops.push({x:x+dx*.2,y:y+rnd(-.12,.12),z:z+dz*.2,vx:dx*sp+rnd(-1.1,1.1),vy:rnd(-.3,2.4),vz:dz*sp+rnd(-1.1,1.1),r:rnd(.012,.031),t:0});}
+  if(dead||Math.random()<.5)bldWall(x,y-rnd(0,.25),z,dx,dz,4.5,dead?rnd(.32,.48):rnd(.17,.28));
+  if(dead&&head)bldWall(x-dz*.3,y-rnd(.1,.4),z+dx*.3,dx,dz,4.5,rnd(.16,.26));
 }
 function bldStep(dt){
   if(!BLD.mesh)return;
@@ -8582,7 +8599,7 @@ function bldStep(dt){
   BLD.drops=BLD.drops.filter(d=>{
     const nx=d.x+d.vx*dt,ny=d.y+d.vy*dt,nz=d.z+d.vz*dt,sp=Math.hypot(d.vx,d.vz);d.vy-=27*dt;const f=1-.7*dt;d.vx*=f;d.vz*=f;d.t+=dt;if(d.t>3)return false; // 27 = 800 HU/s² do CS2
     if(sp>.5&&dt>0&&rayBlock(d.x,d.z,d.y,nx,nz,ny)<Math.hypot(nx-d.x,nz-d.z)){if(Math.random()<.5)bldWall(d.x,d.y,d.z,d.vx/sp,d.vz/sp,.8,rnd(.05,.1));return false;}
-    const gy=ragGround(null,nx,nz,ny);if(ny<=gy+.02){if(Math.random()<.6)bldMark(nx,gy,nz,0,0,rnd(.05,.12),Math.random()*3|0,Math.atan2(d.vz,d.vx),1+Math.min(1.1,sp*.18));return false;}
+    const gy=ragGround(null,nx,nz,ny);if(ny<=gy+.02){if(Math.random()<.6)bldMark(nx,gy,nz,0,0,rnd(.06,.155),Math.random()*3|0,Math.atan2(d.vz,d.vx),1+Math.min(1.1,sp*.18));return false;}
     d.x=nx;d.y=ny;d.z=nz;O.position.set(nx,ny,nz);O.lookAt(nx+d.vx,ny+d.vy,nz+d.vz);O.scale.set(d.r,d.r,d.r*(1+Math.hypot(sp,d.vy)*.22));O.updateMatrix();BLD.dm.setMatrixAt(k++,O.matrix);return true;});
   BLD.dm.count=k;if(k)BLD.dm.instanceMatrix.needsUpdate=true;
   if(BLD.list.length)BLD.list=BLD.list.filter(s=>{s.r=Math.min(s.gr,s.r+dt*(s.gr-s.r+.02)*.45);bldQuad(s);return s.r<s.gr;}); // mancha embaixo do ferimento
@@ -8921,7 +8938,7 @@ function renderWorld(dt){
     }else{
       m.im=null;m.wgrp.visible=false;m.bodyMat.color.setHex(p.team.side==='CT'?0x596880:0x766848);
       if(!NOGL){if(!m.rag)m.rag=ragStart(p,m);ragStep(p,m.rag,G.paused?0:Math.min(dt,.05)*G.speed*(G.slowT>0?.35:1));ragPose(m);
-        if(m.rag.t>.9&&!m.rag.st&&seen){m.rag.st=1;bldInit();const q=m.rag.q,h=p.killBy&&p.killBy.head,a=h?q.hd.p:q.sL.p,b=h?q.hd.p:q.hR.p,x=(a.x+b.x)/2,z=(a.z+b.z)/2;bldMark(x,ragGround(p,x,z,a.y),z,0,0,.12,3,Math.random()*6.28,1,rnd(.36,.46));}}
+        if(m.rag.t>.9&&!m.rag.st&&seen){m.rag.st=1;bldInit();const q=m.rag.q,h=p.killBy&&p.killBy.head,a=h?q.hd.p:q.sL.p,b=h?q.hd.p:q.hR.p,x=(a.x+b.x)/2,z=(a.z+b.z)/2;bldMark(x,ragGround(p,x,z,a.y),z,0,0,.12,3,Math.random()*6.28,1,rnd(.5,.66));}}
     }
     m.flash.intensity=p.muzzleT>0&&p.alive?2.6:0;if(m.flash.intensity>0&&_mzN<2){m.flash.getWorldPosition(_mzV);mzPool[_mzN].position.copy(_mzV);mzPool[_mzN].color.setHex(0xffd080);mzPool[_mzN].distance=16;mzPool[_mzN].intensity=2.6;_mzN++;}
     if(!p.alive){const u_=m.flash.userData;if(u_.mz)u_.mz.visible=false;if(u_.mag)u_.mag.visible=false;m.mzT=0;}
@@ -9013,6 +9030,7 @@ function renderWorld(dt){
     // tag
     const gone=!seen&&lostAt(p);
     if(NOGL||!seen&&!gone){m.tag.style.display='none';continue;}
+    if(m.tring){const f=gone?1-(G.now-gone.t)/LS_T:1,o=gone?.32*Math.min(1,f*2):.8;m.tring.material.opacity=o;m.tring.scale.setScalar(gone?.7:1);const q=gone?(o*1.7).toFixed(2):'';if(m._go!==q){m._go=q;m.tag.style.opacity=q;}}
     if(gone){m.tring.visible=true;m.tring.position.set(gone.x,gone.y+.06,gone.z);_v.set(gone.x,gone.y+2.2,gone.z).project(camera);}
     else _v.set(p.x,gy+3.7,p.z).project(camera);
     if(_v.z>1||Math.abs(_v.x)>1.2||Math.abs(_v.y)>1.2){m.tag.style.display='none';continue;}
@@ -9118,9 +9136,9 @@ function renderWorld(dt){
 
           if(!f.hit){spawnPuff(f.bx,.5,f.bz,0xcfb78e,.25,1.2,.5,1.3,.5);if(Math.random()<.5)spawnSparks(f.bx,f.bz,2,0xffd9a0,5,.6);}
         }break;
-      case 'hit':if(f.armor)spawnSparks(f.x,f.z,2,0xffc07a,5);bloodAt(f.x,f.z,f.x-(f.bx!==undefined?f.bx:f.x-1),f.z-(f.bz!==undefined?f.bz:f.z),f.armor?3:f.head?6:4,f.head,false,f.part==='perna');SFX.hit(f.x,f.z,f.armor);break;
+      case 'hit':if(f.armor)spawnSparks(f.x,f.z,2,0xffc07a,5);bloodAt(f.x,f.z,f.x-(f.bx!==undefined?f.bx:f.x-1),f.z-(f.bz!==undefined?f.bz:f.z),f.armor?4:f.head?9:6,f.head,false,f.part==='perna');SFX.hit(f.x,f.z,f.armor);break;
       case 'contact':if(!G.demo){SFX.contact(f.x,f.z);if(cam.mode==='auto'&&!FIGHT.c&&fightOwns(f.x,f.z,[f.a,f.b]))camFocus(f.x,f.z,clamp(78+(f.sep||0)*1.3,88,150),1.4);if(G.teams&&G.teams.flatMap(t=>t.players).some(q=>(q.id===f.a||q.id===f.b)&&q.team!==G.human&&seenByMe(q)))ringFx.push({x:f.x,z:f.z,t:0});}break;
-      case 'die':if(!G.demo&&(f.head||f.awp))G.slowT=.55;if(!G.demo&&cam.mode==='auto'&&FIGHT.c&&fightOwns(f.x,f.z))camFocus(f.x,f.z,78,1.1);bloodAt(f.x,f.z,f.x-(f.bx!==undefined?f.bx:f.x-1),f.z-(f.bz!==undefined?f.bz:f.z),f.head?9:7,f.head,true);SFX.die(f.x,f.z);if(f.head)SFX.headshot(f.x,f.z);break;
+      case 'die':if(!G.demo&&(f.head||f.awp))G.slowT=.55;if(!G.demo&&cam.mode==='auto'&&FIGHT.c&&fightOwns(f.x,f.z))camFocus(f.x,f.z,78,1.1);bloodAt(f.x,f.z,f.x-(f.bx!==undefined?f.bx:f.x-1),f.z-(f.bz!==undefined?f.bz:f.z),f.head?15:11,f.head,true);SFX.die(f.x,f.z);if(f.head)SFX.headshot(f.x,f.z);break;
       case 'nbounce':SFX.clink(f.x,f.z,f.w);if(!f.w){if((f.s||0)>10)spawnPuff(f.x,.3,f.z,0xc9b48c,.3,1.1,.45,.8,.45);SFX.thud(f.x,f.z,Math.min(1,(f.s||8)/22));spawnSparks(f.x,f.z,4+Math.round((f.s||8)/4),0xb9a889,2.2+(f.s||8)*.08,.25);if(!G.demo&&(f.s||0)>16)cam.shake=Math.max(cam.shake,.25);}break;
       case 'smoke':for(let i=0;i<4;i++)spawnPuff(f.x+rnd(-1,1),.6,f.z+rnd(-1,1),0xcfc6b4,.8,3,1,.6,.5,rnd(-2,2),rnd(-2,2));SFX.smoke(f.x,f.z);spawnPop(f.x,f.z,0x7fe39a,2.4,.5);break;
       case 'pickup':SFX.pick(f.x,f.z,f.v);break;
@@ -9480,9 +9498,9 @@ function drawRadar(){
   // onde o inimigo foi visto por último: só de contato visual, some em LS_T s (fugiu = perdeu a informação)
   if(!G.demo)for(const e of foe.players){
     if(seenByMe(e))continue;const it=lostAt(e);if(!it)continue;
-    g.globalAlpha=clamp(1.1*(1-(G.now-it.t)/LS_T),0,.8);g.strokeStyle=COLCSS[foe.side];g.lineWidth=3;g.setLineDash([5,4]);
-    g.beginPath();g.arc(rx(it.x),rz(it.z),11,0,7);g.stroke();g.setLineDash([]);
-    g.fillStyle=COLCSS[foe.side];g.font='700 15px "Barlow Semi Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',rx(it.x),rz(it.z)+1);
+    g.globalAlpha=clamp(.9*(1-(G.now-it.t)/LS_T),0,.5);g.strokeStyle=COLCSS[foe.side];g.lineWidth=2;g.setLineDash([5,4]);
+    g.beginPath();g.arc(rx(it.x),rz(it.z),9,0,7);g.stroke();g.setLineDash([]);
+    g.fillStyle=COLCSS[foe.side];g.font='600 12px "Barlow Semi Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',rx(it.x),rz(it.z)+1);
     g.globalAlpha=1;
   }
   // ordens
