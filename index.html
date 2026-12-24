@@ -3595,8 +3595,8 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1,vb:1,ls:0,br:1,zr:1,fi:1,du:0,dr:1};
-if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;TAC.sp=0;}else TAC.an=0; /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
+const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1,vb:1,ls:0,br:1,zr:1,fi:1,du:0,dr:1,hb:1};
+if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;TAC.sp=0;}else{TAC.an=0;TAC.hb=0;} /* v263: hb (rival lê o seu hábito) só na Mirage: na Dust2 reforçar não ganhou round nenhum em 1.450 rounds. v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
   try{Object.assign(D,JSON.parse(localStorage.getItem('callout.tune')||'{}'));}catch(e){}
@@ -5795,7 +5795,11 @@ class IGL{
       w={standard:2.2,stack_a:1,stack_b:1,aggro:.9,passive:.6,mid_ctl:.9,b_aggr:.8};
       if(team.buyMode==='eco')w={passive:1.5,standard:1.2,aggro:.4,stack_a:.6,stack_b:.6};
       const s=H.tSites.slice(-5);
-      if(learn&&s.length>=2){
+      if(TAC.hb){ // v263: hábito do TR. Round recente pesa mais; 2 seguidos já chamam atenção, 4 seguidos fazem do reforço a defesa mais provável (nunca certeza: ele pode trocar)
+        const q=H.tSites.slice(-6);let a=.8,b=.8,k=1;for(let i=q.length-1;i>=0;i--){if(q[i]==='A')a+=k;else b+=k;k*=.8;}
+        const v=Math.max(Math.abs((a-b)/(a+b))-.2,0)/.45,f=Math.min(1,v)*({easy:.35,normal:.85,hard:1}[this.diff]||.85);
+        if(f>0&&q.length>=2){const kk=a>b?'stack_a':'stack_b',ot=a>b?'stack_b':'stack_a';w[kk]=(w[kk]||1)+f*9;w[ot]*=1-.8*f;}
+      }else if(learn&&s.length>=2){
         const a=s.filter(x=>x==='A').length,b=s.filter(x=>x==='B').length;
         if(a>b)w.stack_a*=1+(a-b)*1.4;else if(b>a)w.stack_b*=1+(b-a)*1.4;
         if(a>=3&&b===0){w.aggro*=1.5;}
@@ -7032,7 +7036,14 @@ function beginFreeze(){
   G.phase='freeze';G.phaseT=G.demo?FREEZE_T:G.R.gifts.reduce((m,g)=>Math.max(m,g.t+1.6),FREEZE_T); // dá tempo de ver a última arma ser recolhida
   UI.onFreeze&&UI.onFreeze();
 }
-function beginLive(){for(const g of G.R.gifts)giftEnd(g);G.R.gifts=[];G.phase='live';G.R.live=true;UI.onLive&&UI.onLive();if(typeof SFX!=='undefined'&&SFX.voice&&G.human&&!G.demo){const al=G.human.players.filter(q=>q.alive),sp=al.length?al[Math.floor(Math.random()*al.length)].name:'';SFX.voice(G.human.side,G.R&&G.human.buyMode==='eco'&&Math.random()<.5?'eco':'go',true,sp);}}
+/* v263: seu time de CT comenta quando o rival repete o bomb (a defesa continua sendo a sua call) */
+function foeHabit(){
+  const f=(G.history||{}).foe||[],t=G.human;if(!t||t.side!=='CT'||G.demo||f.length<2)return;
+  const s=f[f.length-1];let n=0;for(let i=f.length-1;i>=0&&f[i]===s;i--)n++;if(n!==2&&n!==3&&n!==5||G.history.foeN===f.length)return;G.history.foeN=f.length;
+  const al=t.alive();if(!al.length)return;
+  comm(t,al[Math.floor(Math.random()*al.length)].name,n===2?'Eles foram duas seguidas no '+s+', fica de olho.':n+' seguidas no '+s+'. Vale reforçar lá.','you');
+}
+function beginLive(){for(const g of G.R.gifts)giftEnd(g);G.R.gifts=[];G.phase='live';G.R.live=true;UI.onLive&&UI.onLive();if(typeof SFX!=='undefined'&&SFX.voice&&G.human&&!G.demo){const al=G.human.players.filter(q=>q.alive),sp=al.length?al[Math.floor(Math.random()*al.length)].name:'';SFX.voice(G.human.side,G.R&&G.human.buyMode==='eco'&&Math.random()<.5?'eco':'go',true,sp);}foeHabit();}
 
 function endRound(side,reason){
   const R=G.R;if(R.over)return;
@@ -7061,6 +7072,7 @@ function endRound(side,reason){
     if(G.human.side==='CT'){
       const z={A:0,B:0,M:0};for(const p of G.human.players)z[zoneOf(p.sx||p.x,p.sz||p.z)]++;
       G.history.ctZones.push(R.snapZ||z);
+      {const s=R.planted?R.bomb.site:(R.foeSite||null);if(s)(G.history.foe=G.history.foe||[]).push(s);}
     }else{
       const s=R.planted?R.bomb.site:(R.execSeen||null);
       if(s)G.history.tSites.push(s);
@@ -7277,6 +7289,7 @@ function stepSim(dt){
       if(ML)for(const t of G.teams)for(const p of t.players)if(p.alive)mirLayer(p);
       // fotografia para o aprendizado do rival
       if(!R.snapZ&&R.clock>=26&&G.human&&G.human.side==='CT'){R.snapZ={A:0,B:0,M:0};for(const p of G.human.alive())R.snapZ[zoneOf(p.x,p.z)]++;}
+      if(!R.foeSite&&G.human&&G.human.side==='CT'){const n={A:0,B:0};for(const p of G.human.enemy.alive()){const s=siteAt(p.x,p.z);if(s)n[s]++;}if(n.A>1)R.foeSite='A';else if(n.B>1)R.foeSite='B';}
       if(!R.execSeen&&G.human&&G.human.side==='T'){
         const cnt={A:0,B:0};for(const p of G.human.alive()){const s=siteAt(p.x,p.z);if(s)cnt[s]++;}
         if(cnt.A>=2)R.execSeen='A';else if(cnt.B>=2)R.execSeen='B';
