@@ -2438,7 +2438,9 @@ class Player{
       }
     }
     else if(this.alert)goal=Math.atan2(this.alert.x-this.x,this.alert.z-this.z);
-    else goal=this.lookBase+(this.st&&this.st.gq?0:this.zT>0?.05:.5)*Math.sin(R.clock*.8+this.slot*1.9+(this.team.side==='T'?0:1));
+    else{
+      const sl=TAC.fz&&this.wpn===WEAPONS.awp&&!this.manual&&!this.moving&&!(this.st&&this.st.gq)?this.slit():null;
+      goal=(sl!==null?sl:this.lookBase)+(this.st&&this.st.gq?0:sl!==null?.006:this.zT>0?.05:.5)*Math.sin(R.clock*.8+this.slot*1.9+(this.team.side==='T'?0:1));}
     if(!fighting&&this.cnLook==null&&this.apz>0&&this.wpn===WEAPONS.awp&&this.cnAng!=null)goal=this.cnAng;
     if(!fighting&&this.cnLook!=null)goal=this.cnLook;
     const turn=(fighting?16:9)*dt,df=angDiff(this.face,goal);
@@ -2515,6 +2517,27 @@ class Player{
       if(Math.abs(angDiff(this.face,a))<.22&&!this.waitLand(t)&&!(TAC.zm&&this.wpn===WEAPONS.awp&&this.zT<.2&&Math.hypot(t.x-this.x,t.z-this.z)>9&&(this.zW=(this.zW||0)+dt)<1.2)){this.zW=0;this.shoot(t);}
     }
     return true;
+  }
+  /* v256: AWP parado procura a FRESTA: perto da direção que a call mandou, a linha que enxerga mais fundo (o vão da porta, a quina aberta),
+     em vez de ficar cravado na folha ou numa parede colada. Poucos raios por passo; só recalcula se mudou de lugar ou de ângulo */
+  slitDep(a){
+    const ey=hAtPlayer(this,this.x,this.z)+(this.eyU||0)+1.62-.52*(this.cr||0),ux=Math.sin(a),uz=Math.cos(a);
+    for(let L=76;L>=4;L-=L>40?6:4){const X=this.x+ux*L,Z=this.z+uz*L;if(Math.abs(X)>75||Math.abs(Z)>75||solidTall(X,Z))continue;
+      if(rayBlock(this.x,this.z,ey,X,Z,hAtGround(X,Z)+1.4)>=L-.3)return L;}
+    return 0;
+  }
+  slit(){
+    let g=this.slG;const a0=this.lookBase;
+    if(!g||Math.hypot(g.x-this.x,g.z-this.z)>.45||Math.abs(angDiff(g.a0,a0))>.03||g.cr!==(this.cr>.5))g=this.slG={x:this.x,z:this.z,a0,cr:this.cr>.5,i:0,n:18,st:.011,d:[],a:null};
+    if(g.i<0)return g.a;
+    for(let k=0;k<3&&g.i<=2*g.n;k++,g.i++)g.d[g.i]=this.slitDep(a0+(g.i-g.n)*g.st);
+    if(g.i<=2*g.n)return g.a;
+    const n=g.n,D=g.d;let b=-1,bs=-1;for(let i=0;i<=2*n;i++){const v=D[i]-Math.abs(i-n)*g.st*30;if(D[i]&&v>bs){bs=v;b=i;}}
+    if((b<0||D[b]<16)&&g.st<.05){g.i=0;g.n=15;g.st=.08;g.d=[];return g.a;}  // só parede por perto: abre a busca
+    g.i=-1;if(b<0||D[n]>=D[b]*.8)return g.a;
+    let l=b,h=b;while(l>0&&D[l-1]>=D[b]*.75)l--;while(h<2*n&&D[h+1]>=D[b]*.75)h++;
+    const w=(h-l)*g.st,k=w<=.12?(l+h)/2:n<l?l+.04/g.st:n>h?h-.04/g.st:n; // vão estreito: no meio dele; vão largo: na beirada mais perto do ângulo da call
+    return g.a=a0+(k-n)*g.st;
   }
   /* v237/v243: palpite do AWP, de scope aberto: ninguém apareceu, então vara a folha da porta que está na mira, ou atira pela smoke que
      fechou a visão, supondo que tem alguém ali. Ele não sabe se tem (não consulta o inimigo). Nas demos da Dust2, 40% dos tiros de AWP
@@ -3499,7 +3522,7 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1};
+const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1};
 if(IS_MIR){TAC.ctm=1.06;TAC.pf2=0;TAC.sp=0;}else TAC.an=0; /* v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -7458,7 +7481,10 @@ const REAL={ground};
         for(let i=0;i<=n;i++){const u=i/n;for(let j=0;j<=n-i;j++){const v=j/n;
           const x=ax+bx*u+cx*v,y=ay+by*u+cy*v,z=az+bz*u+cz*v;
           const c=Math.floor((x+76.8)/VC),r=Math.floor((z+76.8)/VC),l=Math.floor((y-VY0)/VD);
-          if(c<0||r<0||c>=VN||r>=VN||l<0||l>=VL)continue;V[(r*VN+c)*VXW+(l>>5)]|=1<<(l&31);
+          if(c<0||r<0||c>=VN||r>=VN||l<0||l>=VL)continue;
+          /* v256: fresta das Portas do Meio (Dust2). O vão real entre as folhas tem 0,6 m; os voxels engordavam cada ponta e fechavam a linha do AWP */
+          if(!IS_MIR&&x>-6.92&&x<-6.3&&z>-23.4&&z<-20.1&&y>2.05&&y<6.2)continue;
+          V[(r*VN+c)*VXW+(l>>5)]|=1<<(l&31);
           if(up){const k=r*VN+c,g=HT[Math.min(N-1,Math.floor(r*VC/CELL))*N+Math.min(N-1,Math.floor(c*VC/CELL))],o=FL[k];if(Math.abs(y-g)<1.6&&(o!==o||Math.abs(y-g)<Math.abs(o-g)))FL[k]=y;}}}}
       REAL.vox=V;REAL.fl=FL;}
     const K_SHELL=4;
