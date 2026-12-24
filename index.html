@@ -675,7 +675,7 @@ function tOpen_M_hand(dur){
 function tDefault_M(){return tOpen_M();}
 
 const MT_STRATS={
-  default:{name:'Padrão com info',desc:'Espalha o time, coleta informação e executa quando você mandar.',build:()=>tDefault_M(),auto:true},
+  default:{name:'Padrão com info',desc:'Espalha o time, coleta informação e executa quando você mandar ou faltando um minuto.',build:()=>tDefault_M(),auto:true},
   rush_b:{name:'Rush B (Apartamentos)',desc:'Todo mundo pelos Apartamentos, com flash e smoke. Rápido e barulhento.',build:()=>execB_M('tunnel'),site:'B'},
   long_a:{name:'Rampa A',desc:'Controle da Rampa com flash e smoke, carrega o bomb atrás.',build:()=>execA_M('long'),site:'A'},
   split_a:{name:'Split A',desc:'Rampa, Palácio e Selva ao mesmo tempo.',build:()=>execA_M('split'),site:'A'},
@@ -1318,6 +1318,18 @@ const CT_OPT=IS_MIR?{standard:[0,1,4,2],stack_a:[0,2,5,1],stack_b:[1,0,3,4],aggr
 const CT_OSP=IS_MIR?[[[-2.1,35.1],[-1.1,28.4],[-9.9,20.4],[18,30.9],[-5.7,44],[-2.1,40.5],[15.8,23.4],[3,32.1],[-11.7,46.7],[10.4,24.5],[1.9,47.9],[9.5,34.2],[5.2,42.7]],[[-45,-49.7],[-39.2,-39.3],[-45,-43.5]],[[17.7,23.1],[5.1,21.9],[-9.8,19.3],[-1,33.7],[-23.1,-37.9],[-14.7,17.4],[2.7,40.2],[5.5,44.7],[-3.3,41.9],[-0.1,49],[-10.5,-12.3],[23.7,23.3],[3.1,-3.2],[12.4,27.5],[-3.7,16.2],[-0.1,22.4],[7.8,37.6],[-13.5,-32.3],[-19.1,-33.2],[-30.7,-7.7],[-10.6,-5.6],[6.3,26.9],[0.1,28.1],[14.6,40.8],[9.4,31.5],[-28.7,6],[-7.5,-30.8],[-28.6,-1.8],[-5.4,-3.6]],[[-2.1,38.7],[-28.1,25.9],[-10.1,-26.2],[3.9,17.7],[5.9,22.9],[5.8,34.7],[-2.5,43.7],[1.9,47.9],[17.2,26.1],[25.1,21.6],[-13.8,49.4],[-3.7,16.2],[-9,-2.5],[11.4,25.6],[-26,8.9],[-1,33.7],[8.3,41.1],[-12,44.2],[14.6,40.8],[3.7,27.9],[9.4,30.5],[-28.8,31.5],[-18.4,45.3],[-2.2,22.9],[9.3,-1.4],[-16,4.5],[-3.4,-25.8],[3.1,4],[-9.9,16.5],[-2,-2.2],[-9.4,-32.1],[3.1,-3.2],[-14.6,-1.8],[-28.6,0.2],[-17.4,16.6]],[[-11.8,-5.8],[-45.5,-49.3],[-1,31.6],[-53.7,-35.6],[-47.5,-22.3],[-41.5,-26.4],[-5.8,-33.2],[-10.5,-12.3],[-40.1,-43.8],[5.8,34.7],[-41.5,-20.8],[-2.1,36.9],[-1.4,12.7],[3.9,10.3],[-17.8,-34.5],[0.6,26.4]],[[5.3,21.3],[-1,31.6],[-2.1,36.9],[-8.9,49.4],[7,36.7],[14.3,26.6],[-5.4,42],[19.3,23.9],[0.9,41.2],[5.5,44.7],[9.5,28.1],[3.7,27.9],[-2.2,49.6],[-2.2,22.9]]]
  :[[[-59.7,-60.3],[-63.2,-70.5],[-55.2,-50.6],[-59.3,-54.4],[-60.6,-65.7],[-60.7,-37.3],[-55.2,-32.5],[-40.8,-37.4],[-55.9,-39.5],[-62.8,-32.3],[-51.2,-37.4],[-65,-42],[-56.5,-44.7],[-46.1,-38.7],[-44.3,-45.2],[-61.7,-47.2],[-51,-43.5]],[[58.8,-35.8],[61.8,-42.4],[20.6,-15.1],[4.1,-16.6],[21,-24.6],[19.4,-29.8],[56.4,-30.7],[56.5,-42],[50.7,-41.5],[18.1,-19.9],[12.9,-15.7],[60.6,-27],[52.9,-9.5],[59.4,-12.6],[54.4,-14.4],[56.9,-18.8],[58.8,-7.1],[54.2,-24.3]],[[-11.4,-31.6],[30,-52.4],[15.2,-18.1],[36.7,-45],[20.8,-25.1],[42.9,-43.7],[56.5,-42],[61.8,-42.4],[51.5,-51.2],[24.6,-56.4],[46.1,-54.1],[-13.2,-39.1],[29.2,-43.3],[62.7,-29.1],[9.7,-17.3],[45.9,-48.3],[35.6,-51],[19.7,-31.7],[60,-49.9],[4.1,-16.6],[48.8,-41.3],[-11.1,-44.1],[56.4,-30.7],[67.2,-36.8],[58.8,-35.8],[40.5,-48.9],[20.9,-19.6],[60.2,-24],[40.9,-38.2],[-5.3,-17.5],[-5.1,-44.9],[51.8,-7.7],[19.5,-53.8],[-8,-35.7],[25.3,-50.2],[54.4,-14.4],[59.5,-14.8],[60.6,-8],[-10.3,-24.8],[54.2,-24.3]],[[50.7,-49.5],[60.2,-41.1],[54.6,-41.8],[41.6,-46.5],[50.3,-7.6],[41.4,-3.3],[55.3,-11.1],[55,-3.8],[53.8,-18.2],[61.2,-20],[54.2,-24.3]],[[-41.9,-59.6],[-50,-60.9],[-61.8,-45],[-54.7,-44.3],[-66,-42.2],[-44.5,-37.6],[-31.1,-46.6],[-54.5,-35.2],[-59.7,-39.3],[-59.3,-54.4],[-53.2,-52.1],[-52,-39.8],[-37,-42.2],[-47.3,-47.5],[-59.3,-32],[-66,-33.1],[-59.7,-60.3],[-60.6,-65.7]]];
 const CT_OSR=i=>IS_MIR&&i===1?20:14; // desvio máximo até o ponto; nos Apartamentos só dá do meio do bomb B
+/* v252: a abertura do TR no 'Padrão com info', das mesmas demos (metade das smokes do TR sai até os 20 s): controle de mapa agora, o resto fica para a execução.
+   Mesmo formato da abertura do CT; os pontos ficam nas rotas de abertura e o arco de cada um foi conferido */
+const T_OPEN=IS_MIR?[['smoke',-14.6,-6.5,1,1],['flash',-13.1,-5.5,1,9],['flash',32.6,22.5,1,14],['smoke',1.2,-.9,1,3]]
+ :[['smoke',-8.1,-21,1,8.6],['flash',45.7,14.6,1,7],['flash',-60.3,-17.1,1,16],['flash',42.3,15.8,1,12]];
+const T_OSP=IS_MIR?[[[59,-24.5],[60.3,-23.9],[54.5,-29],[58,-25.3],[57.6,-11.1],[58.5,-19.4],[58.8,-4.2],[53.1,6.9],[40.9,12.5],[59.1,7.9]],
+  [[31.8,-11.2],[31.5,-18.2],[24.3,-15.8],[33,-5],[26,-11],[29,0],[7,-14],[13.5,-14.1],[.5,-14.8],[23,-7],[20,-13]],
+  [[42.6,9.3],[48.3,7.5],[60.4,2.9],[58.8,-4.2],[28,-19],[41.9,14.3],[31.8,-11.2],[37,36.5],[34,-17],[41.9,38.3]],
+  [[30.9,-34.5],[31.4,-20.5],[38.1,-42.9],[30.2,-41.7],[58.5,-19.4],[57.6,-11.1],[59.7,-24.1]]]
+ :[[[-3.3,52.5],[19.4,43.9],[-8.1,45.9],[-9.1,40.6],[-46.3,18.7],[20,51.5],[-35.9,-6.1],[13.2,24],[9,54.6]],
+  [[14.8,50.7],[15.6,42],[15,31],[18.1,36],[29.1,23.1],[23.2,45.8],[13.2,24],[24.1,36.1]],
+  [[-47.7,-.3],[-35.9,-6.1],[-44.1,28],[-47.3,20.3],[-52.6,-4.7],[-30,-5],[-50.7,-10.5],[-63.8,-3]],
+  [[29.1,23.1],[23.2,45.8],[14.8,50.7],[13.2,24],[18.1,36],[32.7,44.1],[27.9,12.3],[24.1,36.1]]];
 const LU=(LINEUPS[IS_MIR?'mirage':'dust2']||[]).map(a=>({k:['smoke','flash','molly','he'][a[0]],s:a[1]?'CT':'T',fx:a[2],fz:a[3],x:a[4],z:a[5],t0:a[6],t1:a[7],p:a[8]}));
 function zoneOf(x,z){
   const A=SITE_CENTER.A,B=SITE_CENTER.B,M=PLACES[MC.mid];
@@ -2039,7 +2051,7 @@ function tOpen_hand(dur){
 }
 function tDefault(){return tOpen();}
 const T_STRATS=IS_MIR?MT_STRATS:{
-  default:{name:'Padrão com info',desc:'Espalha o time, coleta informação e executa quando você mandar.',build:tDefault,auto:true},
+  default:{name:'Padrão com info',desc:'Espalha o time, coleta informação e executa quando você mandar ou faltando um minuto.',build:tDefault,auto:true},
   rush_b:{name:'Rush B',desc:'Todo mundo pelos túneis, com flash e smoke. Rápido e barulhento.',build:()=>execB('tunnel'),site:'B'},
   long_a:{name:'Long A',desc:'Controle do Long com flash e smoke, carrega o bomb atrás.',build:()=>execA('long'),site:'A'},
   split_a:{name:'Split A',desc:'Dois pelo Long, dois pelo Short ao mesmo tempo.',build:()=>execA('split'),site:'A'},
@@ -4612,6 +4624,7 @@ class Team{
     const R=G.R;
     const sel=this.players.filter(p=>p.alive&&ids.has(p.slot));
     if(!sel.length)return false;
+    this.ordR=R;
     if(tool==='smoke'||tool==='flash'||tool==='molly'||tool==='he'){
       const pool=sel.filter(p=>p.nades[tool]>0);
       let src=pool.length?pool:this.alive().filter(p=>p.nades[tool]>0);
@@ -4643,7 +4656,7 @@ class Team{
     return true;
   }
   quick(key){
-    const R=G.R;
+    const R=G.R;this.ordR=R;
     const ack=true;
     if(R.planted&&this.side==='T'&&R.bomb.site&&({execA:1,execB:1,fake:1})[key])key=({execA:'pdef',execB:'phold',fake:'pflee'})[key];
     if(this.pbk&&!/^exec/.test(key)){if(key==='fake'||key==='save')this.pbk=null;else this.pbk.sus=1;} // outra ordem: a jogada fica guardada para quando você mandar executar
@@ -4917,20 +4930,20 @@ class Team{
   /* v249: ABERTURA DA TÁTICA (time que você comanda). opnPlan escolhe quem joga cada uma; opnTick manda jogar na hora; autoUtil
      não enxerga a granada reservada até ela sair */
   opnPlan(key,lists){
-    const W=[],pos=(L,s0)=>{ // por onde ele passa e a que horas: trechos de ~2 u
-      const P=[];let t=0,x=0,z=0;for(const s of CT_SPAWNS){x+=s.x/CT_SPAWNS.length;z+=s.z/CT_SPAWNS.length;}
+    const T_=this.side==='T',SP=T_?T_SPAWNS:CT_SPAWNS,OP=T_?T_OPEN:CT_OPEN,OS=T_?T_OSP:CT_OSP,W=[],pos=(L,s0)=>{ // por onde ele passa e a que horas: trechos de ~2 u
+      const P=[];let t=0,x=0,z=0;for(const s of SP){x+=s.x/SP.length;z+=s.z/SP.length;}
       P.push({x,z,t});
-      for(const s of L||[]){const q=s.t==='go'?resolve(s.to):s.t==='hold'&&s.at?resolve(s.at):null;if(!q)continue;
+      for(const s of L||[]){if(s.t==='until'){t=Math.max(t,s.T);continue;}const q=s.t==='go'?resolve(s.to):s.t==='hold'&&s.at?resolve(s.at):null;if(!q)continue;
         for(const w of findPath(x,z,q.x,q.z,0,false)||[q]){const d=Math.hypot(w.x-x,w.z-z),n=Math.ceil(d/2);for(let i=1;i<=n;i++)P.push({x:x+(w.x-x)*i/n,z:z+(w.z-z)*i/n,t:t+d*i/n/7.8});t+=d/7.8;x=w.x;z=w.z;}
         if(s.t==='hold'){W.push({x,z,t,e:t+s.dur,s:s0});t+=s.dur;P.push({x,z,t:Math.min(t,99)});}
         if(t>32)break;}
       return P;};
     const PP=lists.map(pos),out=[],has={};
-    for(const i of CT_OPT[key]||[]){const [k,x,z,,t0]=CT_OPEN[i];
+    for(const i of T_?T_OPEN.map((_,i)=>i):CT_OPT[key]||[]){const [k,x,z,,t0]=OP[i];
       const at=r=>W.filter(w=>w.t<t0+7&&w.e>t0&&Math.hypot(w.x-x,w.z-z)<r),N=[...new Set(at(k==='molly'?7:4).map(w=>w.s))];if(N.length>1||at(5.4).length)continue; // um dos nossos fica dentro do fogo; do lado, só ele mesmo joga
       const m=k==='smoke'&&out.find(o=>o.k==='molly'&&Math.hypot(o.x-x,o.z-z)<7.5),t=Math.max(t0,m?m.t+9:0); // molotov e depois smoke na mesma porta: a smoke espera o fogo
-      const c=PP.map((P,s)=>{let b=1e9;if(has[s+k]||N.length&&N[0]!==s)return b;let j=0;
-        for(let u=t-1;u<t+6;u+=.5){while(j<P.length-1&&P[j+1].t<=u)j++;const q=P[j];for(const a of CT_OSP[i]){const d=Math.hypot(a[0]-q.x,a[1]-q.z);if(d<CT_OSR(i))b=Math.min(b,d+Math.max(0,u-t)*2);}}
+      const c=PP.map((P,s)=>{let b=1e9;if(k!=='flash'&&has[s+k]||N.length&&N[0]!==s)return b;let j=0;
+        for(let u=t-1;u<t+6;u+=.5){while(j<P.length-1&&P[j+1].t<=u)j++;const q=P[j];for(const a of OS[i]){const d=Math.hypot(a[0]-q.x,a[1]-q.z);if(d<(T_?16:CT_OSR(i)))b=Math.min(b,d+Math.max(0,u-t)*2);}}
         return b+(out.some(o=>o.s===s)?4:0);});
       let s=c.indexOf(Math.min(...c));if(c[s]>25)continue;
       has[s+k]=1;out.push({i,k,x,z,t,s,c});}
@@ -4940,12 +4953,12 @@ class Team{
     const l=L.map(o=>({...o,t:o.t+rnd(-.5,.7),f:0}));
     for(const o of l){const ok=s=>this.players[s].nades[o.k]>l.filter(q=>q!==o&&q.k===o.k&&q.s===s).length;
       if(ok(o.s))continue;const c=o.c.map((v,s)=>ok(s)?v:1e9),s=c.indexOf(Math.min(...c));if(c[s]<40)o.s=s;}
-    this.opn=l.length?{R:G.R,l}:null;
+    this.opn=l.length?{R:G.R,l,sd:this.side}:null;
   }
   opnMine(p,k){const O=this.opn;return O&&O.R===G.R?O.l.filter(o=>!o.d&&o.k===k&&(o.b||this.players[o.s])===p).length:0;}
   opnTick(){
     const O=this.opn,R=G.R;if(!O)return;
-    if(O.R!==R||R.planted||R.over||G.autoplay||this.side!=='CT'){this.opn=null;return;}
+    if(O.R!==R||R.planted||R.over||G.autoplay||this.side!==O.sd||O.sd==='T'&&this.execd){this.opn=null;return;}
     if(G.autoUtil===false||R.clock<(O.nt||0))return;O.nt=R.clock+.2;
     let left=0;const alive=this.alive();
     for(const o of O.l){if(o.d)continue;
@@ -4958,14 +4971,14 @@ class Team{
         o.b=null;if(++o.f>2){o.d=1;o.why='sem jogar: '+b.say;continue;}}
       if(R.clock>o.t+9&&!hot){o.d=1;o.why=o.w||'tempo';continue;}
       left++;
-      if(o.k==='smoke'?R.smokes.some(m=>Math.hypot(m.x-o.x,m.z-o.z)<5):R.fires.some(f=>Math.hypot(f.x-o.x,f.z-o.z)<4)){o.d=1;o.why='já tem ali';continue;}
+      if(o.k==='smoke'?R.smokes.some(m=>Math.hypot(m.x-o.x,m.z-o.z)<5):o.k==='molly'&&R.fires.some(f=>Math.hypot(f.x-o.x,f.z-o.z)<4)){o.d=1;o.why='já tem ali';continue;}
       if(R.clock<o.t-2.6&&!hot)continue;
       const cl=this.utilClash(null,o.k,o);if(cl>8){o.d=1;o.why='smoke ali';continue;}if(cl>0){o.t=Math.max(o.t,R.clock+Math.min(cl,2));continue;}
       const near=q=>q&&Math.hypot(q.x-o.x,q.z-o.z)<(o.k==='molly'?7:3);if(alive.filter(near).length>1){o.w='colega ali';continue;}
       if(this.sitBlocks(o.k,o)){o.w='situação';continue;}
       const own=this.players[o.s],dead=!own.alive||!own.nades[o.k],can=p=>p.nades[o.k]>(p===own?0:this.opnMine(p,o.k))&&!p.manual&&!p.pending&&!p.target&&!(p.flashT>0)&&!p.saving&&!p.planting&&!p.defusing&&(p.utilCool||0)<=R.clock&&!(p.steps[p.si]&&['util','cover','pickup','defuse'].includes(p.steps[p.si].t));
       const C=[];for(const p of alive){if(alive.some(q=>q!==p&&near(q)))continue;if(p!==own&&!dead&&R.clock<o.t+1.5)continue;if(!can(p))continue;
-        let b=null,bd=CT_OSR(o.i)-(p===own?0:2);for(const a of CT_OSP[o.i]){const d=Math.hypot(a[0]-p.x,a[1]-p.z);if(d<bd&&Math.abs(hAt(a[0],a[1])-hAt(p.x,p.z))<4){bd=d;b=a;}}
+        let b=null,bd=(O.sd==='T'?16:CT_OSR(o.i))-(p===own?0:2);for(const a of (O.sd==='T'?T_OSP:CT_OSP)[o.i]){const d=Math.hypot(a[0]-p.x,a[1]-p.z);if(d<bd&&Math.abs(hAt(a[0],a[1])-hAt(p.x,p.z))<4){bd=d;b=a;}}
         if(b)C.push({p,b,d:bd});}
       C.sort((a,b)=>a.d-b.d);let c=null;for(const q of C.slice(0,2))if(q.d<1.5||dvLen(q.p,{x:q.b[0],z:q.b[1]},q.p)<q.d*1.6+2){c=q;break;}
       if(!c){o.w=!alive.some(p=>p.nades[o.k]>0)?'ninguém tem':dead?'sem dono e sem ângulo':C.length?'desvio longo':can(own)?'longe do ponto':'ocupado';continue;}
@@ -4974,7 +4987,7 @@ class Team{
       o.u=Object.assign(util(o.k,{x:o.x,z:o.z}),{src:'auto',lu:1,opn:1}); // lu: vai no ponto da abertura, sem trocar por outro ponto de queda perto
       if(this.utilRec)this.utilRec.push({x:o.x,z:o.z,t:R.clock});
       this.give(p,o.go?[o.go,o.u]:[o.u],{insert:true,delay:.03});p.utilCool=R.clock+1.3;
-      comm(this,p.name,(o.k==='smoke'?'Smoke':'Molotov')+' de abertura em '+nearestPlace(o.x,o.z)+'.','you');
+      comm(this,p.name,UNAME[o.k]+' de abertura em '+nearestPlace(o.x,o.z)+'.','you');
     }
     if(!left)this.opn=null;
   }
@@ -5354,10 +5367,12 @@ class Team{
   autopilot(dt){
     const R=G.R;
     if(this.side!=='T'||R.planted||this.execd)return;
-    if(R.timeLeft<=36){
+    /* v252: no 'Padrão com info', sem ordem sua, o time entra faltando um minuto (pros plantam aos 70 a 87 s); com ordem sua no round, só no fim do tempo */
+    const df=T_STRATS[this.stratKey],own=!this.isHuman||!df||!df.auto||this.ordR===R;
+    if(R.timeLeft<=(own?36:60)){
       const al=this.alive();if(!al.length)return;
       let a=0,b=0;for(const p of al){if(zoneOf(p.x,p.z)==='B')b++;else a++;}
-      comm(this,'','Tempo acabando. O time vai executar '+(b>a?'B':'A')+' sozinho.','warn');
+      comm(this,'',(own?'Tempo acabando. O time vai executar ':'Mapa controlado. Vamos entrar no ')+(b>a?'B':'A')+(own?' sozinho.':'!'),own?'warn':'you');
       this.execSite(b>a?'B':'A',b>a?'mid':'split',{manual:false});
     }
   }
@@ -6695,7 +6710,7 @@ function humanPlan(){
     if(AW_B&&t.side==='CT')l[2]=awpFirst('CT',l[2]);
     else if(AW_B&&!IS_MIR&&df.site&&!(BUY_STYLE[key]||{}).fast)l[2]=awpFirst('T',l[2],5,3); // Dust2: disputa rápida da Porta do Meio antes da execução
     const pb=t.side==='T'&&!t.ai?t.pbCall(key,l):null; // v248: as granadas padrão da tática entram antes da compra
-    G.hLists={key,rd:G.roundNo,l:pb?pb.l:l,pb,op:t.side==='CT'&&G.autoUtil!==false?t.opnPlan(key,l):[]};}LAST_PU=null;}
+    G.hLists={key,rd:G.roundNo,l:pb?pb.l:l,pb,op:(t.side==='CT'||(T_STRATS[key]||{}).auto)&&G.autoUtil!==false?t.opnPlan(key,pb?pb.l:l):[]};}LAST_PU=null;}
   G.plans=teamPlan(t,key,humanNeed(),G.lockB);
 }
 function beginBuy(){
@@ -9421,15 +9436,15 @@ function buildHud(){
   G.human.players.forEach((p,i)=>{
     const d=document.createElement('div');d.className='pc';sideCss(d,G.human.side);
     d.innerHTML='<div class="n">'+(i+1)+'</div><div><div class="nm">'+p.name+' <small></small></div><div class="st"></div></div><div><div class="wp"></div><div class="ut"></div></div><div class="pv"></div><div class="hp"><i></i><b></b></div>';
-    d.onclick=e=>{SFX.click();if(e.shiftKey||e.ctrlKey){toggleSel(i);}else{G.sel=new Set([i]);}refreshSel();};
+    d.onclick=e=>{SFX.click();G.armR=G.R;if(e.shiftKey||e.ctrlKey){toggleSel(i);}else{G.sel=new Set([i]);}refreshSel();};
     cd.appendChild(d);
     cardEls.push({d,role:d.querySelector('small'),st:d.querySelector('.st'),wp:d.querySelector('.wp'),ut:d.querySelector('.ut'),hp:d.querySelector('.hp i'),ar:d.querySelector('.hp b'),pv:d.querySelector('.pv')});
   });
   refreshSel();
 }
 function toggleSel(i){if(G.sel.has(i))G.sel.delete(i);else G.sel.add(i);}
-function selectAll(){G.sel=new Set([0,1,2,3,4]);SFX.click();refreshSel();}
-function setTool(k){G.tool=k;refreshSel();}
+function selectAll(){G.armR=G.R;G.sel=new Set([0,1,2,3,4]);SFX.click();refreshSel();}
+function setTool(k){G.armR=G.R;G.tool=k;refreshSel();}
 function refreshSel(){
   cardEls.forEach((c,i)=>c.d.classList.toggle('sel',G.sel.has(i)));
   document.querySelectorAll('#tools [data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===G.tool));
@@ -9777,9 +9792,9 @@ $('bSnd').onclick=()=>{SFX.init();SFX.setMuted(!SFX.muted);$('bSnd').textContent
 $('bSnd').textContent='Som: '+(SFX.muted?'off':'on');
 $('bGun').textContent='Tiros: '+(SFX.gunSet==='real'?'real':'clássico');
 $('bGun').onclick=()=>{SFX.init();SFX.setGunSet(SFX.gunSet==='real'?'classic':'real');$('bGun').textContent='Tiros: '+(SFX.gunSet==='real'?'real':'clássico');SFX.shot(cam.tx+3,cam.tz,false,'ak');};
-try{if(localStorage.getItem('callout.autoUtil')==='0')G.autoUtil=false;}catch(e){}
+// v252: 'só manual' vale até fechar o jogo; gravado no aparelho, ficava desligando as granadas da tática sem ninguém lembrar
 const aLab=()=>{$('bAuto').textContent='Utilitárias do time: '+(G.autoUtil===false?'só manual':'auto');};aLab();
-$('bAuto').onclick=()=>{SFX.click();G.autoUtil=G.autoUtil===false;try{localStorage.setItem('callout.autoUtil',G.autoUtil===false?'0':'1');}catch(e){}aLab();};
+$('bAuto').onclick=()=>{SFX.click();G.autoUtil=G.autoUtil===false;aLab();};
 const qLab=()=>{$('bQual').textContent='Qualidade: '+(QUAL==='low'?'baixa':'alta');};qLab();
 $('bQual').onclick=()=>{SFX.click();setQuality(QUAL==='low'?'high':'low',true);qLab();};
 if(NOGL)$('bQual').style.display='none';
@@ -9796,15 +9811,18 @@ function groundPoint(ev){
   rc.setFromCamera(ndc,camera);
   return rc.ray.intersectPlane(plane,hitPt)?{x:hitPt.x,z:hitPt.z}:null;
 }
-function clickWorld(pt,shift){
+function clickWorld(pt,shift,touch){
   if(!pt||!G.human||G.demo)return;
   // clique perto de um colega seleciona
   let best=null,bd=3;
   for(const p of G.human.players){if(!p.alive)continue;const d=Math.hypot(p.x-pt.x,p.z-pt.z);if(d<bd){bd=d;best=p;}}
-  if(best&&!UTOOLS.includes(G.tool)){if(shift)toggleSel(best.slot);else G.sel=new Set([best.slot]);SFX.click();refreshSel();return;}
+  if(best&&!UTOOLS.includes(G.tool)){if(shift)toggleSel(best.slot);else G.sel=new Set([best.slot]);G.armR=G.R;SFX.click();refreshSel();return;}
   pt={x:clamp(pt.x,-HALF+2,HALF-2),z:clamp(pt.z,-HALF+2,HALF-2)};
+  if(touch&&!armed())return;
   issueTool(pt);
 }
+/* v252: no toque, o mapa só vira ordem depois de você escolher jogador ou ferramenta neste round; encostar o dedo sem querer mandava o time todo e desfazia a jogada */
+function armed(){if(G.armR===G.R)return true;if(G.armH!==G.cfg){G.armH=G.cfg;comm(G.human,'IGL','Para mandar pelo mapa, toque antes num jogador, em Todos ou numa ferramenta.','you');}return false;}
 let drag=null;
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 const tps=new Map();let pinchD=0;
@@ -9829,7 +9847,7 @@ function endPtr(e){tps.delete(e.pointerId);if(tps.size<2)pinchD=0;}
 canvas.addEventListener('pointercancel',e=>{endPtr(e);drag=null;});
 canvas.addEventListener('pointerup',e=>{
   endPtr(e);
-  if(drag&&drag.btn===0&&drag.moved<(drag.touch?12:6)&&!e.altKey)clickWorld(groundPoint(e),e.shiftKey);
+  if(drag&&drag.btn===0&&drag.moved<(drag.touch?12:6)&&!e.altKey)clickWorld(groundPoint(e),e.shiftKey,drag.touch);
   if(!tps.size)drag=null;
 });
 canvas.addEventListener('wheel',e=>{
@@ -9844,8 +9862,9 @@ radar.addEventListener('pointerdown',e=>{
   // clique em jogador seleciona
   if(G.human){
     let best=null,bd=4.5;for(const p of G.human.players){if(!p.alive)continue;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p;}}
-    if(best&&!UTOOLS.includes(G.tool)){if(e.shiftKey)toggleSel(best.slot);else G.sel=new Set([best.slot]);SFX.click();refreshSel();return;}
+    if(best&&!UTOOLS.includes(G.tool)){if(e.shiftKey)toggleSel(best.slot);else G.sel=new Set([best.slot]);G.armR=G.R;SFX.click();refreshSel();return;}
   }
+  if(e.pointerType==='touch'&&!armed())return;
   issueTool({x:clamp(x,-HALF+2,HALF-2),z:clamp(z,-HALF+2,HALF-2)});
 });
 window.addEventListener('keydown',e=>{
