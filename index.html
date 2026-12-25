@@ -521,7 +521,7 @@ MIRAGE.MC={
   tHe:{A:['Escadas','Escada Palácio','Tripla','Tetris'],B:['Cozinha','Banco','Van','Fundo B']},
   cntLong:['Telhado T','Rampa','Tetris','Tripla','Palácio Fundo','Palácio','Escada Palácio'],cntTun:['Apartamentos T','Apartamentos','Cozinha','Banco','Van','Canto B'],
   hide:{T:['Fundo T','Beco T','Apartamentos T','Beco Palácio','Telhado T','Topo do Meio'],CT:['Spawn CT','Fundo CT','Saída CT','Mercado','Van','Canto B','Fundo B','Conector','Escadas']},
-  smPP:{A:['Escadas','Escada Palácio','Conector'],B:['Cozinha','Short','Banco']},ppRot:{A:['Escadas','Spawn CT'],B:['Cozinha','Short']},
+  smPP:{A:['Escadas','Escada Palácio','Conector'],B:['Cozinha','Short','Banco']},
   /* v213: recuo dos postos expostos do meio quando o T toma o meio (como nas demos: Conector -> Selva, Janela -> Sala da Escada) */
   fallMid:{'Conector':['Selva','Conector'],'Janela':['Sala da Escada','Topo do Meio']},
   ctOpen:[['molly','Rampa',9],['molly','Apartamentos',9],['molly','Topo do Meio',13],['smoke','Palácio',18],['smoke','Rampa',22]]
@@ -1453,7 +1453,7 @@ const MC=IS_MIR?MIRAGE.MC:{
 
   cntLong:['Pit','Long','Canto Pit','Esquina Long','Portas Long','Long Baixo','Long Direita','Goose'],cntTun:['Túneis','Saída Túneis','Fundo B','Canto B'],
   hide:{T:['Túneis Baixos','Túneis Fundo','Túneis Fundo Oeste','Pátio T','Fundo T','Canto T','Fora do Long','Meio Baixo Oeste','Long Baixo Leste','Túneis Oeste Baixo','Saída T'],CT:['Spawn CT','CT Oeste','Rampa CT','Meio CT','Goose Fundo','Fundo A','Fundo B','Canto B','B Sul','Site A Oeste','Janela Oeste']},
-  smPP:{A:['Rampa CT','Escada Short','A Baixo'],B:['Portas B','Janela','Caixas B']},ppRot:{A:['Rampa CT','Spawn CT'],B:['Portas B','Janela']},
+  smPP:{A:['Rampa CT','Escada Short','A Baixo'],B:['Portas B','Janela','Caixas B']},
   ctOpen:[['smoke','Portas Long',6],['molly','Túneis',9],['molly','Portas Long',13],['smoke','Túneis',20]]
 };
 const laneN=(c,r,seed)=>{const s=Math.sin(((c/(5*GS)|0)*127.1+(r/(5*GS)|0)*311.7+seed*74.7))*43758.5453;return s-Math.floor(s);};
@@ -2159,6 +2159,18 @@ const ROLE_KEY=['entry','support','awp','lurk','anchor'];
 /* v276: TR armado como nas demos: smoke e molotov para quase todos (4,0 molotovs por time), 6 a 7 flashes, 1 a 2 HE */
 const UTIL_WANT_T={entry:[1,2,1,0],support:[1,2,1,0],awp:[1,1,1,0],lurk:[1,1,1,1],anchor:[1,1,1,1]};
 const UTIL_WANT2={entry:[0,2,1,0],support:[1,1,1,1],awp:[1,0,0,0],lurk:[0,1,1,0],anchor:[1,0,1,1]}; // HE só com quem tem função de limpar/negar; o resto da grana fica para o próximo round. v217: o entry do CT também leva incendiária (pros: 2,1–2,8 molotovs do CT por round, metade na abertura)
+/* v280: por onde o inimigo anda: os caminhos mais curtos das bases dele (e dos bombs, para quem é TR) até os lugares disputados, um ponto a cada 1,2 m. Calcula uma vez por mapa */
+const FOE_R={};
+function foeRoutes(side){
+  if(FOE_R[side])return FOE_R[side];
+  const S=[(side==='CT'?T_SPAWNS:CT_SPAWNS)[2]],K=[SITE_CENTER.A,SITE_CENTER.B,...(IS_MIR?['Janela','Conector','Apartamentos','Topo do Meio','Selva']:['Meio','Topo do Meio','Short','Long','Túneis Superiores']).map(n=>PLACES[n]).filter(q=>q)],L=[];
+  if(side==='T')S.push(SITE_CENTER.A,SITE_CENTER.B);
+  for(const s of S)for(const t of K){if(s===t)continue;const P=findPath(s.x,s.z,t.x,t.z,0);if(!P||!P.length)continue;const o=[{x:s.x,z:s.z}];let a=s;
+    for(const q of P){const n=Math.max(1,Math.ceil(Math.hypot(q.x-a.x,q.z-a.z)/1.2));for(let i=1;i<=n;i++)o.push({x:a.x+(q.x-a.x)*i/n,z:a.z+(q.z-a.z)*i/n});a=q;}
+    L.push(o);}
+  return FOE_R[side]=L;
+}
+const BODY=[[1.9,0],[1.25,0],[1.25,.36],[1.25,-.36],[1.85,.22],[1.85,-.22],[.6,0]]; // altura e lado de cada pedaço do corpo (os mesmos limites que a bala acerta)
 const FOV_HALF=1.15,VIS_RANGE=74,THROW_R=52; /* v200: alcance medido nas demos: mediana 35–46, p75 ~60 (antes 40) */
 const DIFF={easy:{react:1.25,learn:.15},normal:{react:1,learn:.5},hard:{react:.85,learn:.9}};
 
@@ -2304,7 +2316,7 @@ class Player{
        quem está em cima enxerga mais corpo de quem está embaixo. */
     const eye=hAtPlayer(this,this.x,this.z)+(this.jy||0)+(this.eyU||0)+1.62-.52*(this.cr||0);
     const hd=hAtPlayer(e,e.x,e.z)+(e.jy||0)+(e.eyU||0)+2.0*(1-.3*(e.cr||0))-.15;
-    if(rayBlock(this.x,this.z,eye,e.x,e.z,hd)<d)return false;
+    if(rayBlock(this.x,this.z,eye,e.x,e.z,hd)<d){if(!this.bodyPt(e,eye,d,1))return false;this.ptE=e;}else if(this.ptE===e)this.ptE=null;
     const R=G.R;
     /* v202: a smoke é um volume (do chão onde caiu até ~4,5 acima): smoke na Varanda não cega quem está no spawn CT embaixo, e vice-versa */
     for(const s of R.smokes)if(s.r>1.2&&segCircle(this.x,this.z,e.x,e.z,s.x,s.z,s.r*.88)){
@@ -2312,6 +2324,12 @@ class Player{
       return false;}
     return true;
   }
+  /* v280: qualquer pedaço do corpo à mostra já é inimigo visto (antes só a cabeça contava, e o AWP via o corpo no vão sem atirar).
+     Devolve o ponto visível: peito, lados do peito e da cabeça, pernas. from=1 pula a cabeça, que quem chama já testou */
+  bodyPt(e,eye,d,from){
+    const g=hAtPlayer(e,e.x,e.z)+(e.jy||0)+(e.eyU||0),s=1-.3*(e.cr||0),ux=(e.z-this.z)/(d||1),uz=-(e.x-this.x)/(d||1);
+    for(let i=from||0;i<BODY.length;i++){const [y,o]=BODY[i],x=e.x+ux*o,z=e.z+uz*o;if(rayBlock(this.x,this.z,eye,x,z,g+y*s)>=d-.05)return {x,z,y:g+y*s};}
+    return null;}
   /* porta de madeira: dá para atirar através dela em quem está colado do outro lado e fez barulho */
   canHearThroughDoor(e){
     if(this.flashT>0)return false;
@@ -2452,7 +2470,7 @@ class Player{
     else{
       /* v257: quem segura um ângulo fica com a mira nele (antes balançava ±28° como um pêndulo e o inimigo surgia longe da mira).
          A cada 6 s confere um lado por meio segundo; com a luneta aberta, não */
-      const cs=this.steps[this.si],awp=this.wpn===WEAPONS.awp,hd=TAC.qn&&!!(cs&&cs.look),sl=TAC.fz&&!this.ord()&&(awp||hd)&&!(this.moving&&!hd)&&!(this.st&&this.st.gq)?this.slit():null;
+      const cs=this.steps[this.si],awp=this.wpn===WEAPONS.awp,hd=TAC.qn&&!!(cs&&cs.look),em=awp&&!this.moving&&!(this.st&&this.st.gq)?this.emerge():null,sl=em!==null?em:TAC.fz&&!this.ord()&&(awp||hd)&&!(this.moving&&!hd)&&!(this.st&&this.st.gq)?this.slit():null;
       let sw=this.st&&this.st.gq?0:awp&&sl!==null?.006:hd?.04:this.zT>0?.05:.5,gl=0;
       if(hd&&!awp&&!this.ord()){const u=R.clock/6+this.slot*.37,k=Math.floor(u);if((u-k)*6<.55)gl=k&1?.8:-.8;}
       goal=(sl!==null?sl:this.lookBase)+gl+sw*Math.sin(R.clock*.8+this.slot*1.9+(this.team.side==='T'?0:1));}
@@ -2509,7 +2527,7 @@ class Player{
       let b=null,bd=1e9;
       for(const e of this.vis){const d=Math.hypot(e.x-this.x,e.z-this.z);if(d<bd){bd=d;b=e;}}
       t=b;this.reactT=this.react*this.team.reactMul*rnd(.85,1.25)*(this.lostT>0?(Math.abs(angDiff(Math.atan2(b.x-this.x,b.z-this.z),this.lostA||0))<.3?.55:.85):1)*(this.holding?(this.team.side==="T"&&G.R.planted?.78:.88):1)/* v265: antes do plant os dois lados reagem igual */*this.paFac(b)*(this.tradeT>0?(this.roleKey==='support'?.6:.78):1)*((G.R.clock-(this.team.flashPop||-99)<2.5)&&(this.roleKey==='entry'||this.roleKey==='support')?.75:1)*(1-.02*this.team.iglK)*(this.cluV>0?1-(this.prof.c-.5)*.3:1);
-      {const of_=Math.abs(angDiff(this.face,Math.atan2(b.x-this.x,b.z-this.z)));this.reactT+=Math.min(of_,1.6)*0.15*(1.15-.3*Math.min(1,this.aim));} // puxar a mira: quem já mira no ângulo atira antes
+      {const of_=Math.abs(angDiff(this.face,Math.atan2(b.x-this.x,b.z-this.z)));this.reactT+=Math.min(of_,1.6)*0.15*(1.15-.3*Math.min(1,this.aim));if(this.ptE===b)this.reactT+=.09*clamp(1.9-.9*this.aim,.7,1.2);} // puxar a mira: quem já mira no ângulo atira antes; v278: só um pedaço do corpo à mostra demora um instante a mais para ser reconhecido (senão quem segura o ângulo ganhava de graça)
     }else if(t&&this.vis.length>1){
       const dt0=Math.hypot(t.x-this.x,t.z-this.z);
       for(const e of this.vis){const d=Math.hypot(e.x-this.x,e.z-this.z);if(d<dt0*.55){t=e;this.reactT=this.react*.5;break;}}
@@ -2534,6 +2552,26 @@ class Player{
       if(Math.abs(angDiff(this.face,a))<.22&&!this.waitLand(t)&&!(TAC.zm&&this.wpn===WEAPONS.awp&&this.zT<.2&&Math.hypot(t.x-this.x,t.z-this.z)>9&&(this.zW=(this.zW||0)+dt)<1.2)){this.zW=0;this.shoot(t);}
     }
     return true;
+  }
+  /* v280: AWP parado crava a mira onde alguém pode APARECER: o ponto em que a rota do inimigo deixa de estar escondida para ele, o mais perto da direção
+     que a call mandou. Medido nas demos: a luneta parada dos prós fica a ~2° de um ponto desses. Poucos raios por passo; refaz só se mudou de lugar ou de ângulo */
+  emerge(){
+    let g=this.emG;const a0=this.lookBase,h=this.cr>.5;
+    if(!g||Math.hypot(g.x-this.x,g.z-this.z)>1.8||Math.abs(angDiff(g.a0,a0))>.03||g.cr!==h||g.sd!==this.team.side)
+      g=this.emG={x:this.x,z:this.z,a0,cr:h,sd:this.team.side,L:foeRoutes(this.team.side),r:0,i:0,v:true,b:null,bs:1e9,ma:this.ord()?.6:1.1,e:rnd(-1,1)*.05*clamp(1.3-this.aim,.05,.6)}; // e: quem tem menos mira crava um pouco fora do ponto
+    if(g.r<g.L.length){
+      const ey=hAtPlayer(this,g.x,g.z)+(this.eyU||0)+1.62-.52*(this.cr||0),see=(x,z,d)=>rayBlock(g.x,g.z,ey,x,z,hAtGround(x,z)+1.5)>=d-.05;
+      for(let k=0,m=0;k<40&&m<700&&g.r<g.L.length;m++){
+        const P=g.L[g.r];if(g.i>=P.length){g.r++;g.i=0;g.v=true;continue;}
+        const q=P[g.i++],d=Math.hypot(q.x-g.x,q.z-g.z),o=d>4&&d<VIS_RANGE?Math.abs(angDiff(a0,Math.atan2(q.x-g.x,q.z-g.z))):9;
+        if(o>g.ma){g.v=true;continue;} // fora do lado que ele guarda
+        k++;const v=see(q.x,q.z,d);
+        if(v&&!g.v){let l=P[g.i-2]||q,c=q;for(let j=0;j<3;j++){const M={x:(l.x+c.x)/2,z:(l.z+c.z)/2};if(see(M.x,M.z,Math.hypot(M.x-g.x,M.z-g.z)))c=M;else l=M;} // a beirada exata
+          const w=Math.abs(angDiff(a0,Math.atan2(c.x-g.x,c.z-g.z)));if(w<g.bs){g.bs=w;g.b=c;}}
+        g.v=v;}
+      if(g.r>=g.L.length&&!g.b&&g.ma<3.2&&!this.ord()){g.ma=3.2;g.r=g.i=0;g.v=true;} // desse lado não vem ninguém: procura em volta
+    }
+    return g.b?Math.atan2(g.b.x-this.x,g.b.z-this.z)+g.e:null;
   }
   /* v256: AWP parado procura a FRESTA: perto da direção que a call mandou, a linha que enxerga mais fundo (o vão da porta, a quina aberta),
      em vez de ficar cravado na folha ou numa parede colada. Poucos raios por passo; só recalcula se mudou de lugar ou de ângulo */
@@ -2610,10 +2648,13 @@ class Player{
       const lead=TAC.ld?rnd(-1,1)*.1*clamp(1.7-this.aim*.7,.7,1.4):rnd(.05,.22)*(.4+this.aim*.9);
       try{const sp=t.speed(t.curMode());ax+=Math.sin(t.moveAng)*sp*lead;az+=Math.cos(t.moveAng)*sp*lead;}catch(e){}
     }
+    /* v278: nas demos o pro acerta ~54% dos tiros de AWP com o inimigo à vista, de perto ou de longe; o bot acertava ~73%. O erro é da mão: quem tem mais mira erra menos */
+    if(w===WEAPONS.awp&&t.gy===undefined){const e=rnd(-1,1)*.58*clamp(2.4-1.4*this.aim,.6,1.3);ax+=(t.z-this.z)/(d||1)*e;az-=(t.x-this.x)/(d||1)*e;}
     const tsT=1-.3*(t.cr||0),gT=hAtPlayer(t,t.x,t.z)+(t.jy||0)+(t.eyU||0);
     const headAim=Math.random()<w.hs*this.aim*TUNE.hs;
     // alvo no ar: a altura muda a cada instante, e a mira erra mais para cima ou para baixo (quem tem mais mira erra menos)
-    const aimY=t.gy!==undefined?t.gy:gT+(headAim?2.0:TAC.hz?1.36:1.15)*tsT+(TAC.aw&&t.airT>0?rnd(-1,1)*(w===WEAPONS.awp?2:1.6)*clamp(1.6-this.aim*.6,.7,1.2):0);
+    let aimY=t.gy!==undefined?t.gy:gT+(headAim?2.0:TAC.hz?1.36:1.15)*tsT+(TAC.aw&&t.airT>0?rnd(-1,1)*(w===WEAPONS.awp?2:1.6)*clamp(1.6-this.aim*.6,.7,1.2):0);
+    if(t.gy===undefined&&t.alive&&rayBlock(this.x,this.z,eS,t.x,t.z,aimY)<Math.hypot(t.x-this.x,t.z-this.z)){const q=this.bodyPt(t,eS,Math.hypot(t.x-this.x,t.z-this.z));if(q){ax+=q.x-t.x;az+=q.z-t.z;aimY=q.y;}} // v280: o ponto de sempre está tapado: atira no pedaço que aparece
     let cone=.006+(1-w.acc)*.052;
     cone*=1.55-.75*this.aim;                                  // habilidade estreita o cone
     if(this.team.side==='CT')cone/=TAC.ctm; // compensação de mapa (só Mirage)
@@ -2739,6 +2780,8 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
 
         /* v253: CT antes do plant não vai sozinho vingar contra dois ou mais: segura o ângulo dele até o apoio chegar */
         if(TAC.tr&&tb&&this.team.side==='CT'&&!R.planted&&!this.team.alive().some(q=>q!==tb&&Math.hypot(q.x-tb.x,q.z-tb.z)<16)&&by.team.players.some(q=>q!==by&&q.alive&&(v=>v&&R.clock-v.t<4&&Math.hypot(v.x-by.x,v.z-by.z)<22)(this.team.intel.get(q.id))))tb=null;
+        /* v278: com a C4 plantada o TR não corre para onde o colega acabou de cair (o CT está mirando ali): vira a mira e segura o cruzado */
+        if(R.planted&&this.team.side==='T')tb=null;
         if(tb&&clearAt(by.x,by.z,.8)){
           this.team.tradeT=G.now;
           tb.say='Trocando o tiro!';
@@ -4176,7 +4219,7 @@ class Team{
         else if(p.nades.molly>0&&!this.utilRsv(p,'molly')&&dd>9&&dd<THROW_R-4&&!near&&this.lobOK(p,cx,cz))k='molly';
         if(k){steps.push(Object.assign(util(k,{x:cx,z:cz}),{src:'auto'}));}
       }
-      if(best&&Math.hypot(best.x-p.x,best.z-p.z)>1.5)steps.push(go(best,tg||far?'run':'walk'));
+      if(best&&!(tg&&R.planted)&&Math.hypot(best.x-p.x,best.z-p.z)>1.5)steps.push(go(best,tg||far?'run':'walk'));
       steps.push(hold(null,{x:cx,z:cz},4.5));
       this.give(p,steps,{insert:true,delay:rnd(.25,.6)});
       if(!said&&this.isHuman&&Math.random()<.8){said=1;comm(this,p.name,pick(['Cobrindo você em '+nearestPlace(cx,cz)+'.','Apoio, vou trocar.','Tô na troca, '+by.name+'.']),this.side);}
@@ -4361,7 +4404,7 @@ class Team{
       }
       if(this.side==='T'){
         steps=steps.filter(s=>s.t!=='plant');
-        if(p.hasBomb){const pl=(lists[4]||[]).find(s=>s.t==='plant');if(pl||o.forcePlant)steps.push({t:'plant',site:pl?pl.site:o.site});}
+        if(p.hasBomb){const pl=(lists[4]||[]).find(s=>s.t==='plant')||(lists[p.slot]||[]).find(s=>s.t==='plant');if(pl||o.forcePlant)steps.push({t:'plant',site:pl?pl.site:o.site});}
       }
       if(o.manual||o.site)steps=this.trimBehind(p,steps);
       this.give(p,steps,{delay:o.delay,manual:!!o.manual,ack:o.ack?label:''});
@@ -4838,8 +4881,8 @@ class Team{
       case 'execA':comm(this,'IGL','Executar A!','you');this.execSite('A','split',{manual:true,ack});break;
       case 'execB':comm(this,'IGL','Executar B!','you');this.execSite('B','tunnel',{manual:true,ack});break;
       case 'fake':{const fd=fakeDir(this);
-        if(fd==='A'){comm(this,'IGL','Fake A, bate B!','you');this.applyLists(fakeA(),'fake A',{manual:true,ack});this.execd='B';}
-        else{comm(this,'IGL','Fake B, bate A!','you');this.applyLists(fakeB(),'fake B',{manual:true,ack});this.execd='A';}
+        if(fd==='A'){comm(this,'IGL','Fake A, bate B!','you');this.applyLists(this.fakeFit(fakeA(),true),'fake A',{manual:true,ack});this.execd='B';}
+        else{comm(this,'IGL','Fake B, bate A!','you');this.applyLists(this.fakeFit(fakeB(),true),'fake B',{manual:true,ack});this.execd='A';}
         this.execT=R.clock;break;}
       case 'plant':comm(this,'IGL','Planta onde estiver!','you');
         for(const p of this.alive())if(p.hasBomb)this.give(p,[{t:'plant'}],{manual:true,ack:'plantando'});break;
@@ -5824,6 +5867,8 @@ class IGL{
     if(team.side==='T'){
       w={default:2.2,rush_b:1,long_a:1,split_a:1.1,mid_b:1,fake_a:.8,cat_a:1,split_b:.9,win_b:.8,combo_a:.8,wall_b:.8};
       if(team.buyMode==='eco'||team.buyMode==='pistol'){w={rush_b:1.5,long_a:1.2,split_a:1,cat_a:.8,default:.4};}
+      /* v278: tempo do round. Nas demos da Dust2 nenhum time corre todo pro B (0 de 61) e o plant sai aos ~79 s: o normal é o Default, tomando espaço; a corrida é surpresa rara */
+      if(!IS_MIR){w.default=team.buyMode==='eco'||team.buyMode==='pistol'?1.6:5;w.rush_b*=.25;}
       const z=H.ctZones.slice(-5);
       if(learn&&z.length>=2){
         const a=z.reduce((s,x)=>s+x.A,0)/z.length,b=z.reduce((s,x)=>s+x.B,0)/z.length;
@@ -6022,7 +6067,7 @@ class IGL{
       const pf=fast>=2?.45:fast===1?.2:.06,toA=rot.filter(x=>x.site==='A').length,toB=fast-toA;
       if(Math.random()<pf){
         const fA=toA>toB||(toA===toB&&Math.random()<.5);
-        if(fA){team.applyLists(fakeA(),'fake',{delay:rnd(.2,.6)});team.execd='B';}else{team.applyLists(fakeB(),'fake B',{delay:rnd(.2,.6)});team.execd='A';}
+        if(fA){team.applyLists(team.fakeFit(fakeA()),'fake',{delay:rnd(.2,.6)});team.execd='B';}else{team.applyLists(team.fakeFit(fakeB()),'fake B',{delay:rnd(.2,.6)});team.execd='A';}
         team.execT=R.clock;team.execAlive=team.alive().length;
         if(team.isHuman)comm(team,'IGL','Eles rodam rápido: fake '+(fA?'A':'B')+', bate '+(fA?'B':'A')+'!','you');return;}}
 
@@ -6047,6 +6092,16 @@ const inCTBase=(x,z)=>CT_SPAWNS.some(c=>Math.hypot(c.x-x,c.z-z)<11)&&(IS_MIR||hA
 const FB_A=[[-3,14.5,1],[4.4,16.3,1],[-10,15.6,1],[2,12.6,1],[-9.2,49.9,2],[-5.3,43,2],[-1.6,38.4,2],[11.3,39.8,2],[4.5,43.9,2]]; // 1 = Selva, 2 = lado CT
 Object.assign(Team.prototype,{
   /* execução no meio do round: cada um pega a função que começa mais perto dele (antes era pelo número do jogador, e o time cruzava o mapa) */
+  /* v278: fake sem trocar o time de lado: quem já está perto do bomb do fake faz o barulho, quem está perto do outro bate; a C4 vai com quem bate */
+  fakeFit(lists,all){
+    const cut=lists.map(L=>{const k=L.findIndex(x=>x.t==='util'||x.t==='sync');let g=null;for(let i=0;i<k;i++)if(L[i].t==='go')g=L[i].to;return typeof g==='string'?{k,g,f:L.find(x=>x.t==='go').to}:null;});
+    if(cut.some(c=>!c))return lists;
+    const cr=this.alive().find(p=>p.hasBomb&&(all||!p.manual)),P=this.alive().filter(p=>p!==cr&&(all||!p.manual)),J=cr?[0,1,2,3]:[0,1,2,3,4],out=lists.slice();
+    const M=P.length?dvMatch(P.map(p=>J.map(j=>dvFrom(p,cut[j].g)+(j<2&&!(p.nades[lists[j][cut[j].k].kind]>0)?12:0)+(j===1?10:0)))):null;
+    const put=(p,j)=>{const c=cut[j],L=lists[j];dvFrom(p,c.g);const far=['A','B'].some(s=>{const o=SITE_CENTER[s];return Math.hypot(p.x-o.x,p.z-o.z)>22&&(dvLen.P||[]).some(w=>Math.hypot(w.x-o.x,w.z-o.z)<22);});
+      out[p.slot]=[...L.slice(0,L.findIndex(x=>x.t==='go')),...(far&&c.f!==c.g?[go(c.f)]:[]),go(c.g),...L.slice(c.k)];};
+    if(M)P.forEach((p,i)=>put(p,J[M.m[i]]));if(cr)put(cr,4);
+    return out;},
   dvExec(lists,site){
     lists=lists.map(dvStraight);const S=lists.map(dvStage);if(S.some(q=>!q))return lists;
     const cr=this.alive().find(p=>p.hasBomb&&!p.manual),P=this.alive().filter(p=>p!==cr&&!p.manual),out=lists.slice(),o=SITE_CENTER[site==='A'?'B':'A'];
@@ -6639,12 +6694,8 @@ Object.assign(Team.prototype,{
           const cat=ta>=ca+2||ca<=1?'adv':ca>ta?'dis':'even';
           if(cat!==this.ppCat){
             this.ppCat=cat;this.ppT=R.clock;
-            const ROTR=MC.ppRot[site];
-            if(cat==='adv'&&ROTR){
-              const ps=alive.filter(p=>!p.manual&&!p.hasBomb).sort((a,b)=>Math.hypot(a.x-PLACES[ROTR[0]].x,a.z-PLACES[ROTR[0]].z)-Math.hypot(b.x-PLACES[ROTR[0]].x,b.z-PLACES[ROTR[0]].z)).slice(0,Math.min(2,Math.max(1,alive.length-2)));
-              ps.forEach((p,i)=>{const n=ROTR[i%ROTR.length];this.give(p,[go(n,'run'),hold(n,{x:bp.x,z:bp.z})],{insert:false,delay:rnd(.1,.5)});});
-              this.ppTime=false;say('IGL','Pós-plant agressivo: seguro a rotação deles!');
-            }else if(cat==='dis'){
+            /* v278: com vantagem ninguém sai da defesa para caçar na entrada do CT: bomb dominado, quem tem que entrar é ele (nas demos, 35 de 35 rounds assim foram do TR) */
+            if(cat==='dis'){
               this.ppTime=true;
               const sp=POST_PLANT[site].slice().sort((a,b)=>Math.hypot(b.x-bp.x,b.z-bp.z)-Math.hypot(a.x-bp.x,a.z-bp.z));
               alive.filter(p=>!p.manual).forEach((p,i)=>{
@@ -6725,11 +6776,11 @@ Object.assign(Team.prototype,{
       if(!(R.bomb.defuser&&R.bomb.defuser.alive)&&!al.some(p=>p.steps.slice(p.si).some(x=>x.t==='defuse')||p.pending&&p.pending.steps.some(x=>x.t==='defuse'))){this.retaken=true;this.retake({force:true});}
     }else if(en-al.length>=2)this.sitFact('salva',al.length+' contra '+en+': vale mais salvar as armas. A decisão é sua.');
   },
-  /* v261: com um ou dois a mais, o TR não dá duelo sozinho: quem ia entrar só perto de um CT visto há pouco espera o colega colar para um trocar o outro */
+  /* v261: com um ou dois a mais (v278: também empatado depois da primeira troca, 4x4 ou menos), o TR não dá duelo sozinho: quem ia entrar só perto de um CT visto há pouco espera o colega colar para um trocar o outro */
   duoTick(dt){
     const R=G.R;if(this.side!=='T'||!R||!R.live||R.over||R.planted||this.push)return;
     this.duT=(this.duT||0)-dt;if(this.duT>0)return;this.duT=.4;
-    const al=this.alive(),df=al.length-this.enemy.alive().length;if(al.length<2||df<1||df>2||R.timeLeft<18)return;
+    const al=this.alive(),df=al.length-this.enemy.alive().length;if(al.length<2||al.length>4&&df<1||df<0||df>2||R.timeLeft<18)return;
     const D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),liv=p=>!p.manual&&!p.target&&!p.vis.length&&!p.pending&&!p.planting&&!p.saving&&!p.hunting&&p.flashT<=0&&!climbAt(p.x,p.z)&&!(p.steps[p.si]&&['util','plant','pickup','grab'].includes(p.steps[p.si].t));
     for(const p of al){
       const s=p.steps[p.si];if(!s||s.t!=='go'||!liv(p)||p.duR===R&&R.clock-p.duAt<10)continue;
@@ -6970,8 +7021,9 @@ function newRound(){
       const R=this;G.fx.push({k:'flash',x,z});if(by&&by.team)by.team.flashPop=R.clock;(R.flog=R.flog||[]).push({t:R.clock,x,z,side:by&&by.team?by.team.side:'?'});
       for(const q of G.teams[0].players.concat(G.teams[1].players)){
         if(!q.alive||(by&&q===by))continue;
-        const d=Math.hypot(q.x-x,q.z-z);if(d>50||!gridLOS(x,z,q.x,q.z))continue;
-        if(y!=null&&lgSep(x,z,y,q))continue; // laje/prédio entre o flash e o olho
+        const d=Math.hypot(q.x-x,q.z-z);if(d>50)continue;
+        /* v278: o clarão é visto do ponto do estouro no ar até o olho, em 3D: passa por cima de caixa e muro baixo, como no CS2 */
+        if(y!=null&&REAL.vox?rayVox(x,z,y,q.x,q.z,hAtPlayer(q,q.x,q.z)+1.8,d)<1e8:!gridLOS(x,z,q.x,q.z)||y!=null&&lgSep(x,z,y,q))continue;
         const df=Math.abs(angDiff(q.face,Math.atan2(x-q.x,z-q.z)));if(df>1.9)continue;
         const dur=.35+Math.pow(1-d/50,.8)*4.5*Math.pow(1-df/2.2,1.3); // v200: CS2: até ~4,9 s de perto e de frente, bem menos de lado
         if(by&&q.team===by.team&&q.flWarn>R.clock){if(d>6)continue;}
