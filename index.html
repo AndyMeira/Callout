@@ -3597,7 +3597,7 @@ function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
-const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1,vb:1,ls:0,br:1,zr:1,fi:1,du:0,dr:1,hb:1,pg:1,ld:1};
+const TAC={ro:1,sp:1,an:1,tr:1,st:1,ut:1,ctm:1,pe:1,fl:1,pk:1,cn:1,pf2:1,ap:1,aw:1,hz:1,mm:1,im:1,dv:1,gd:1,rc:0,zm:1,ec:1,az:1,fz:1,qn:1,lv:1,vb:1,ls:0,br:1,zr:1,fi:1,du:0,dr:1,hb:1,pg:1,ld:1,sv:1,sr:1};
 if(IS_MIR){TAC.ctm=1;/* v265: sem bônus de mira do CT: ele compensava a mira que errava alvo correndo */TAC.pf2=0;TAC.sp=0;}else{TAC.an=0;TAC.hb=0;TAC.pg=0;} /* v264: pg (apoio do CT no contato) só na Mirage: na Dust2 a segunda amostra não confirmou */ /* v263: hb (rival lê o seu hábito) só na Mirage: na Dust2 reforçar não ganhou round nenhum em 1.450 rounds. v207c: popflash/flashSpot só na Dust2 (na Mirage o TR passou a ganhar demais: CT 61%→45%, pro 62%) */
 /* Balanceamento ajustável pelo jogador (painel do menu): multiplicadores aplicados no combate. Valores em localStorage 'callout.tune'. */
 const TUNE=(()=>{const D={fs:1,spray:1,fall:1,move:1,dmg:1,hs:1,react:1,vol:1};
@@ -4382,6 +4382,11 @@ class Team{
       return this.players.some(q=>{if(q===p||!q.alive||!(q.nades.smoke>0))return false;const s=q.steps&&q.steps[q.si];if(!s||s.t!=='util'||s.kind!=='smoke')return false;const t=resolve(s.at);return !!t&&near(t.x,t.z);})?99:0;
     }
     if(kind==='smoke'){let w=0;
+      /* v266: não joga smoke onde o time já tem uma (no chão, no ar ou saindo da mão de um colega que começou antes) */
+      if(TAC.sr){const nr=(x,z)=>Math.hypot(x-tg.x,z-tg.z)<4,me=p?p.st?p.st.t-p.st.wind:0:-1; // p vazio: a abertura da tática pergunta antes de escolher quem joga
+       
+        if(R.smokes.some(m=>m.side===this.side&&m.life-m.t>6&&nr(m.x,m.z))||R.projs.some(q=>q.kind==='smoke'&&q.side===this.side&&nr(q.x1,q.z1)))return 99;
+        if(this.players.some(q=>{if(q===p||!q.alive||!q.st||!q.st.wind||q.st.thrown||!(q.nades.smoke>0))return false;const s=q.steps[q.si];if(!s||s.t!=='util'||s.kind!=='smoke')return false;const a=q.st.t-q.st.wind;if(a<me||a===me&&q.slot>p.slot)return false;const t=resolve(s.at);return !!t&&nr(t.x,t.z);}))return 99;}
       for(const f of R.fires)if(f.by&&f.by.team===this&&near(f.x,f.z))w=Math.max(w,f.life-f.t-1.5);
       for(const q of R.projs)if(q.kind==='molly'&&q.side===this.side&&near(q.x1,q.z1))w=Math.max(w,q.T-q.t+5.5);
       return w;}
@@ -4870,7 +4875,7 @@ class Team{
       if(th){this.mollyAt=G.now;this.give(th,[util('molly',{x:R.bomb.x,z:R.bomb.z})],{insert:true,delay:.15});comm(this,th.name,'Molotov na bomba!','warn');}
     }
     if(R.planted&&this.side==='CT'&&R.bomb.state==='planted')this.rtPrep();
-    if(R.planted&&this.side==='CT'&&!this.retaken&&R.clock>=this.retakeAt){this.retaken=true;if(this.isHuman&&!G.autoplay)comm(this,'','Bomba plantada! O time só vai defusar quando você mandar: use Retake (V) ou clique na bomba.','warn');else this.retake({});}
+    if(R.planted&&this.side==='CT'&&!this.retaken&&R.clock>=this.retakeAt){this.retaken=true;if(this.isHuman&&!G.autoplay)comm(this,'','Bomba plantada! O time só vai defusar quando você mandar: use Retake (V) ou clique na bomba.','warn');else if(!(TAC.sv&&this.rsvSave))this.retake({});}
   }
   /* ---- utilitárias por iniciativa dos jogadores (ligado nos dois times; o seu time pode desligar no botão) ---- */
   lobOK(p,x,z,kind){
@@ -6781,6 +6786,16 @@ Object.assign(Team.prototype,{
     }
     return false;
   },
+  /* v266: retake ou guardar, pela conta do que cada escolha rende neste round e no próximo (medido em 112 partidas):
+     retake com 1 a menos vence 32%, com 2 a menos 13%, com 3 ou mais quase nada; cada arma guardada vale uns 10 pontos no round seguinte,
+     menos se o time tem dinheiro para comprar tudo de novo. O time corrige a chance pelo que aconteceu nesta partida */
+  saveBetter(alive,diff,ut,kit){
+    const e=(this.rkE&&this.rkE[Math.min(3,diff)])||[0,0],base=diff===1?.32:diff===2?.13:.02;
+    let pr=(base*10+e[1])/(10+e[0]);pr=clamp(pr+(diff<3?.015*Math.min(ut,6)-.03+(kit?.03:-.08):0),0,.6);
+    const ps=pr*.4,avg=this.players.reduce((a,p)=>a+(p.money||0),0)/Math.max(1,this.players.length);
+    const guns=alive.filter(p=>loadoutValue(p)>=2500).length,nx=guns*.65*(avg>=5000?.04:.10);
+    return ps*1.6+(1-ps)*(.23+nx)>pr*1.6+(1-pr)*.23+rnd(-.04,.04);
+  },
   /* retake sem chance (tempo/números): guarda as armas em vez de morrer de graça */
   retakeSave(){
     const R=G.R;if(!R.planted||this.side!=='CT')return;
@@ -6790,13 +6805,17 @@ Object.assign(Team.prototype,{
     if(R.bomb.defuser&&R.bomb.defuser.alive&&R.bomb.defuser.defusing&&R.bomb.t>(R.bomb.defuser.kit?5:10)-R.bomb.defuser.defP)return;
     /* v209: o IGL decide retake ou save logo depois do plant (e de novo quando o número muda), pesando a desvantagem,
        as granadas que sobram, o kit, o tempo e o dinheiro do time; em desvantagem o CT profissional quase sempre salva */
+    if(TAC.sv&&this.rsvSave){ // v266: a decisão vale até o placar mudar: igualou com tempo de sobra, volta para o retake; senão quem estava em duelo também guarda
+      if(alive.length>=en&&R.bomb.t>need+4){this.rsvSave=false;this.rsvKey=alive.length+'x'+en;for(const p of alive)if(!p.manual)p.saving=false;
+        comm(this,'IGL',alive.length+' contra '+en+' agora. Dá, volta pro retake!','warn');this.retaken=true;this.retake({});return;}
+      for(const p of alive){if(p.saving||p.manual||p.defusing||p.target||(p.vis&&p.vis.length))continue;if(Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)<6&&p.defP>0)continue;this.saveOne(p,1);}
+      return;}
     if(!this.rsvSave){const key=alive.length+'x'+en;
       if(this.rsvKey!==key&&R.bomb.t>8){this.rsvKey=key;const diff=en-alive.length;
         if(diff>=1){let ut=0;for(const p of alive)ut+=(p.nades.smoke||0)+(p.nades.flash||0)+(p.nades.molly||0);
-          const kit=alive.some(p=>p.kit),avg=this.players.reduce((a,p)=>a+(p.money||0),0)/Math.max(1,this.players.length);
-          const sc=-1.45*diff+.14*Math.min(ut,6)+(kit?.3:0)+(R.bomb.t>30?.2:0)-(avg<3000?.3:0)+(alive.length>=3?.25:0)+rnd(-.3,.3);
-
-          if(sc<=-.05){this.rsvSave=true;
+          const kit=alive.some(p=>p.kit);
+          const sv_=this.saveBetter(alive,diff,ut,kit);if(!sv_)this.rkT={R,d:diff};
+          if(sv_){this.rsvSave=true;
             for(const p of alive){if(p.saving||p.manual||p.defusing||p.target||(p.vis&&p.vis.length))continue;if(Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)<6&&p.defP>0)continue;this.saveOne(p,1);}
             this.sitFact('nores','IGL: '+alive.length+' contra '+en+' sem utilitária, sem retake. Salva as armas.');return;}
           else if(this.isHuman&&R.bomb.t>20)comm(this,'IGL',alive.length+' contra '+en+', dá pra retake: junta e entra com utilitária.','you');}}}
@@ -7064,6 +7083,7 @@ function beginLive(){for(const g of G.R.gifts)giftEnd(g);G.R.gifts=[];G.phase='l
 function endRound(side,reason){
   const R=G.R;if(R.over)return;
   R.over=true;R.winner=side;R.reason=reason;
+  for(const t of G.teams)if(t.rkT&&t.rkT.R===R){const k=Math.min(3,t.rkT.d),E=t.rkE=t.rkE||{},e=E[k]=E[k]||[0,0];e[0]++;if(t.side===side)e[1]++;t.rkT=null;} // v266: aprende se o retake em desvantagem dá certo contra este time
   for(const t_ of G.teams)for(const q of t_.players){q.rnds=(q.rnds||0)+1;if(q.roundK>0||q.alive||q.roundA>0)q.kastN=(q.kastN||0)+1;q.mk[Math.min(5,q.roundK||0)]++;if(q.cluV>0&&q.alive&&q.team.side===side){q.clW++;}}
   const win=G.teams.find(t=>t.side===side),lose=win.enemy;
   win.score++;
