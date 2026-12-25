@@ -2383,9 +2383,9 @@ class Player{
     let fighting=this.fight(dt);
     const mic=this.micro(dt,fighting);
     if(mic==='cover')fighting=false;
-    if((!fighting)&&!this.manual)this.wallbang(dt);
+    if((!fighting)&&!this.ord())this.wallbang(dt);
     const mode=this.curMode();
-    if((!fighting)&&!this.manual&&!this.planting&&!this.defusing&&mode!=='rush'&&mode!=='save')this.reactExposure(dt);
+    if((!fighting)&&!this.ord()&&!this.planting&&!this.defusing&&mode!=='rush'&&mode!=='save')this.reactExposure(dt);
     // só para para atirar quando o inimigo está ao alcance de uma briga; de longe segue andando (e nunca fica congelado por mais de ~4,5 s)
     const tgd=fighting?Math.hypot(this.target.x-this.x,this.target.z-this.z):0;
     let stop=fighting&&(mode!=='rush'||TAC.zm&&this.wpn===WEAPONS.awp&&tgd>9)&&mode!=='save'&&tgd<(this.wpn===WEAPONS.awp?80:40);
@@ -2413,10 +2413,10 @@ class Player{
     // direção do olhar
     let goal;
     if(fighting)goal=Math.atan2(this.target.x-this.x,this.target.z-this.z);
-    else if(TAC.ap&&this.team.side==='CT'&&!this.manual&&!this.knife&&!this.planting&&!this.defusing&&(this.apA=this.expectAng(dt))!==null)goal=this.apA;
+    else if(TAC.ap&&this.team.side==='CT'&&!this.ord()&&!this.knife&&!this.planting&&!this.defusing&&(this.apA=this.expectAng(dt))!==null)goal=this.apA;
     else if(this.moving&&!(TAC.qn&&this.holding)){
       goal=this.moveAng;
-      if((!this.manual)&&!this.planting){
+      if((!this.ord())&&!this.planting){
         let bp=null,bd=1e9;
         for(const v of this.team.intel.values()){
           if(R.clock-v.t>9)continue;const dd=Math.hypot(v.x-this.x,v.z-this.z);
@@ -2449,9 +2449,9 @@ class Player{
     else{
       /* v257: quem segura um ângulo fica com a mira nele (antes balançava ±28° como um pêndulo e o inimigo surgia longe da mira).
          A cada 6 s confere um lado por meio segundo; com a luneta aberta, não */
-      const cs=this.steps[this.si],awp=this.wpn===WEAPONS.awp,hd=TAC.qn&&!!(cs&&cs.look),sl=TAC.fz&&!this.manual&&(awp||hd)&&!(this.moving&&!hd)&&!(this.st&&this.st.gq)?this.slit():null;
+      const cs=this.steps[this.si],awp=this.wpn===WEAPONS.awp,hd=TAC.qn&&!!(cs&&cs.look),sl=TAC.fz&&!this.ord()&&(awp||hd)&&!(this.moving&&!hd)&&!(this.st&&this.st.gq)?this.slit():null;
       let sw=this.st&&this.st.gq?0:awp&&sl!==null?.006:hd?.04:this.zT>0?.05:.5,gl=0;
-      if(hd&&!awp&&!this.manual){const u=R.clock/6+this.slot*.37,k=Math.floor(u);if((u-k)*6<.55)gl=k&1?.8:-.8;}
+      if(hd&&!awp&&!this.ord()){const u=R.clock/6+this.slot*.37,k=Math.floor(u);if((u-k)*6<.55)gl=k&1?.8:-.8;}
       goal=(sl!==null?sl:this.lookBase)+gl+sw*Math.sin(R.clock*.8+this.slot*1.9+(this.team.side==='T'?0:1));}
     if(!fighting&&this.cnLook==null&&this.apz>0&&this.wpn===WEAPONS.awp&&this.cnAng!=null)goal=this.cnAng;
     if(!fighting&&this.cnLook!=null)goal=this.cnLook;
@@ -3137,7 +3137,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         /* v207: espera o trade. Na execução, quem vai na frente segura o passo (até 1,4 s por trecho) até o parceiro
            encostar a ~7 m: entrar sozinho com o colega a 20 m não deixa troca (era 16% das mortes com alguém a <10 m) */
 
-        if(TAC.pe&&!this.manual&&s.mode!=='save'&&!this.hurry)this.preEntry(dt);
+        if(TAC.pe&&!this.ord()&&s.mode!=='save'&&!this.hurry)this.preEntry(dt);
         this.say='Indo: '+(typeof s.to==='string'?s.to:nearestPlace(this.path&&this.path.length?this.path[this.path.length-1].x:this.x,this.path&&this.path.length?this.path[this.path.length-1].z:this.z));
         {const nx_=this.steps[this.si+1],via=!this.manual&&s.mode!=='rush'&&typeof s.to==='string'&&nx_&&(nx_.t==='go'||nx_.t==='hold');
         if(this.followPath(dt,stop,s.mode,via?(TAC.fl?8:5):(TAC.fl&&s.mode==='rush'&&nx_&&nx_.t==='go'&&!this.manual?3:0))){
@@ -3158,7 +3158,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           break;}
         if(!s.at&&s.look)this.lookBase=this.lookAt(s.look);
         this.say='Segurando'+(s.look&&typeof s.look==='string'?' '+s.look:'');
-        if(TAC.aw&&this.wpn===WEAPONS.awp&&!this.manual)this.awpGuess(st);
+        if(TAC.aw&&this.wpn===WEAPONS.awp&&!this.ord())this.awpGuess(st);
         /* v218: segurar "vivo" como os pros (demos: depois dos 15 s o pro fica parado só ~22% do tempo; o bot ficava 70–86%):
            passinhos de lado andando (sem som), volta ao ponto e pausa, sempre vendo o ângulo. Inimigo à vista: para e atira parado */
         if(s.at&&!this.manual&&!this.flashT&&!this.planting&&!this.defusing&&!climbAt(this.x,this.z)){
@@ -3212,7 +3212,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         break;}
       case 'wait':this.say='Aguardando';if(st.t>=s.dur)this.next();break;
       case 'until':{this.say='Segurando';if(s.eu&&!st.eu){st.eu=1;this.euP={x:this.x,z:this.z,h:s.eu,R:G.R};}if(s.look&&!st.lk){st.lk=1;this.lookBase=this.lookAt(s.look);}if(s.aw&&!st.a0){st.a0=G.R.clock;}
-        if(TAC.aw&&this.wpn===WEAPONS.awp&&!this.manual)this.awpGuess(st);
+        if(TAC.aw&&this.wpn===WEAPONS.awp&&!this.ord())this.awpGuess(st);
         if(!(st.gq&&!st.gq.s)&&G.R.clock>=Math.max(s.T,(st.a0||0)+(s.mn||0))||this.target)this.next();break;}
       case 'bwait':{
         const Rb=G.R,bb=Rb.bomb;this.say='Esperando o momento do defuse';
@@ -3791,11 +3791,11 @@ Object.assign(Player.prototype,{
     }
     // AWP: depois do tiro (sem abate) não fica parado no ângulo: recua para a cobertura e reaparece
     if(this.awpShot){this.awpShot=false;if(TAC.zm&&t.alive)this.sT=0; /* v244: errou, sai da linha enquanto puxa o ferrolho (cobertura ou passo de lado) */
-      if(t.alive&&this.coverCd<=0&&!this.manual&&Math.random()<(TAC.zm?.85:.65)&&d>(TAC.zm?10:14)){this.coverCd=3;if(this.goCover()){this.say='AWP trocando de ângulo';return 'cover';}}}
+      if(t.alive&&this.coverCd<=0&&!this.ord()&&Math.random()<(TAC.zm?.85:.65)&&d>(TAC.zm?10:14)){this.coverCd=3;if(this.goCover()){this.say='AWP trocando de ângulo';return 'cover';}}}
     // pente vazio em combate sem pistola pra trocar: recua pra cobertura (de costas) e recarrega
-    if((this.relT>0)&&this.coverCd<=0&&!this.pis&&d>8&&!this.manual&&!this.knife){const am=this.amm();if(am&&am.m<=0&&!(this.team.side==='CT'&&R.planted&&R.bomb.t<18)&&!(this.team.alive().length===1&&this.team.enemy.alive().length<=1)){this.coverCd=3.5;if(this.goCover()){this.say='Recarregando atrás da cobertura';return 'cover';}}}
+    if((this.relT>0)&&this.coverCd<=0&&!this.pis&&d>8&&!this.ord()&&!this.knife){const am=this.amm();if(am&&am.m<=0&&!(this.team.side==='CT'&&R.planted&&R.bomb.t<18)&&!(this.team.alive().length===1&&this.team.enemy.alive().length<=1)){this.coverCd=3.5;if(this.goCover()){this.say='Recarregando atrás da cobertura';return 'cover';}}}
     // v259: vale esta briga? Quem segura o bomb não precisa dela: se está em desvantagem, sai do ângulo e volta com o colega
-    if(TAC.vb&&this.team.side==='CT'&&!R.planted&&!this.manual&&!this.knife&&this.wpn!==WEAPONS.awp&&this.vis.length>1){ // só com dois ou mais em cima: contra um, sair não ajudou
+    if(TAC.vb&&this.team.side==='CT'&&!R.planted&&!this.ord()&&!this.knife&&this.wpn!==WEAPONS.awp&&this.vis.length>1){ // só com dois ou mais em cima: contra um, sair não ajudou
       this.vbT=(this.vbT||0)-dt;
       if(this.vbT<=0){this.vbT=.12;
         if(this.coverCd<=3.5&&d>5&&this.fightVal(t,d)<-.5){const q=this.coverCd;if(this.goCover(null,1)){this.covHold=1;return 'cover';}this.coverCd=q;this.vbT=1.2;}}
@@ -3840,6 +3840,7 @@ Object.assign(Player.prototype,{
   },
   /* antes de passar por uma área que ainda não foi varrida: gasta utilitária (flash/HE/molotov/smoke) à frente, como em uma entrada de verdade */
   /* v236: quem joga de AWP, nos primeiros segundos: vai direto para o ângulo dele; não para no caminho para vasculhar nem jogar granada */
+  ord(){return this.manual&&this.team.side!=='T';}, // v272: no TR, a sua call manda para onde ir; mirar, AWP, cobertura e preparar a entrada continuam com ele. No CT isso atrasava a rotação
   awOpen(){return !!TAC.aw&&this.primary==='awp'&&!this.manual&&G.R.clock<(this.team.side==='CT'?16:12);},
   preEntry(dt){
     const R=G.R,tm=this.team;
