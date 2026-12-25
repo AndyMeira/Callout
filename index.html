@@ -541,7 +541,7 @@ function execA_M(style){
   const slowPlant=[...RP,syncs('a1'),wait(3.5),go('Tetris'),go('Site A'),plant('A')];
   const balcony=[go('Fundo T'),go('Beco Palácio'),go('Palácio Fundo'),go('Palácio'),syncs('a1'),go('Varanda','rush'),hold('Varanda','Site A',6),go('Site A','rush')]; // v188: Varanda do Palácio (andar de cima)
   if(st==='long')return [rampEntry,rampSupp,rampAwp,jungle([util('smoke','Conector')]),slowPlant];
-  if(st==='short')return [jungle([util('smoke','Escadas'),util('flash',F_)]),jungle([util('smoke','Conector'),util('he','Escadas')]),palace([util('flash',F_)]),[...RP,syncs('a1'),util('smoke',CT_),go('Tetris'),hold('Tetris','Site A',10),go('Site A','rush')],slowPlant];
+  if(st==='short')return [jungle([util('smoke','Escadas'),util('flash',F_)]),jungle([util('smoke','Conector'),util('he','Escadas')]),jungle([util('flash',F_)]),[...RP,syncs('a1'),util('smoke',CT_),go('Tetris'),hold('Tetris','Site A',10),go('Site A','rush')],slowPlant];
   if(st==='combo')return [jungle([util('smoke','Escadas'),util('flash','Tripla')]),jungle([util('smoke','Conector'),util('molly','Tetris')]),palace([util('smoke',CT_),util('flash','Tetris')]),balcony,slowPlant];
   return [rampEntry,rampSupp,jungle([util('smoke','Escadas'),util('flash','Tetris')]),palace([util('flash',F_)]),slowPlant];
 }
@@ -685,12 +685,12 @@ const MT_STRATS={
   rush_b:{name:'Rush B (Apartamentos)',desc:'Todo mundo pelos Apartamentos, com flash e smoke. Rápido e barulhento.',build:()=>execB_M('tunnel'),site:'B'},
   long_a:{name:'Rampa A',desc:'Controle da Rampa com flash e smoke, carrega o bomb atrás.',build:()=>execA_M('long'),site:'A'},
   split_a:{name:'Split A',desc:'Rampa, Palácio e Selva ao mesmo tempo.',build:()=>execA_M('split'),site:'A'},
-  mid_b:{name:'Short → B',desc:'Domina o meio e entra no B pelo Short e pelos Arcos.',build:()=>execB_M('mid'),site:'B'},
-  cat_a:{name:'Selva → A',desc:'Três pelo Meio e pela Selva com smoke nas Escadas e no Conector, dois pressionam a Rampa.',build:()=>execA_M('short'),site:'A'},
-  split_b:{name:'Split B',desc:'Dois pelos Apartamentos e dois pelo Short.',build:()=>execB_M('split'),site:'B'},
-  combo_a:{name:'Combo no A',desc:'Smokes nas Escadas, no Conector e na Escada do Palácio, entra no A no meio da fumaça.',build:()=>execA_M('combo'),site:'A'},
+  mid_b:{name:'Short → B',desc:'Três dominam o meio e entram no B pelo Short e pelos Arcos, dois vêm pelos Apartamentos com a C4.',build:()=>execB_M('mid'),site:'B'},
+  cat_a:{name:'Selva → A',desc:'Três pelo Meio e pela Selva com smoke nas Escadas e na Entrada CT, dois pressionam a Rampa.',build:()=>execA_M('short'),site:'A'},
+  split_b:{name:'Split B',desc:'Dois pelos Apartamentos com a C4 atrás e dois pelo Short.',build:()=>execB_M('split'),site:'B'},
+  combo_a:{name:'Combo no A',desc:'Smokes nas Escadas e na Entrada CT, entra no A por Selva, Palácio e Rampa no meio da fumaça.',build:()=>execA_M('combo'),site:'A'},
   win_b:{name:'B Short + Apartamentos',desc:'Dois pelo Short e três pelos Apartamentos ao mesmo tempo, com flash e smoke.',build:()=>execB_M('split'),site:'B'},
-  wall_b:{name:'Parede no B',desc:'Smokes na Cozinha e nos Arcos ao mesmo tempo, mais um pelos Apartamentos.',build:()=>execB_M('wall'),site:'B'},
+  wall_b:{name:'Parede no B',desc:'Smokes na Janela do Mercado, na Porta do Mercado e nos Arcos ao mesmo tempo. Três pelos Apartamentos e dois pelo Short.',build:()=>execB_M('wall'),site:'B'},
   fake_a:{name:'Fake A, bate B',desc:'Dois seguram a Rampa com smoke e barulho, o resto entra no B.',build:fakeA_M,site:'B'}
 };
 const MCT_STRATS={
@@ -707,7 +707,7 @@ const MCT_STRATS={
   aggro:{name:'Agressivo (Selva + Meio)',desc:'Dois avançam para pegar informação e abrir o jogo, depois recuam.',build:()=>[
     [hold('Tetris','Rampa')],
     [go('Escadas'),go('Selva'),hold('Selva','Conector',14),go('Escadas'),hold('Escadas','Selva')],
-    [go('Conector'),hold('Conector','Meio',8),hold('Conector','Selva')],
+    [go('Conector'),hold('Conector','Meio',8),hold('Selva','Conector')],
     [hold('Banco','Cozinha')],[hold('Arcos','Short')]]},
   mid_ctl:{name:'Controle do Meio',desc:'Dois seguram o meio com smoke e molotov, um no A e dois no B. Corta a rotação do T.',build:()=>[
     [hold(pick(['Palácio','Tetris']),'Escada Palácio')],
@@ -715,14 +715,14 @@ const MCT_STRATS={
     [hold(pick(['Conector','Janela']),'Topo do Meio')],
     [hold(pick(['Van','Banco']),'Site B')],
     [hold('Arcos','Short')]]},
-  b_aggr:{name:'B agressivo (2B)',desc:'Dois sobem os Apartamentos para atrasar o rush, um no Short, um no meio e um no A.',build:()=>[
+  b_aggr:{name:'B agressivo (2B)',desc:'Um avança até a Cozinha e outro cobre do Banco para atrasar o rush, um no Short, um no meio e um no A.',build:()=>[
     [hold('Tetris','Rampa')],
     [hold('Arcos','Short')],
     [hold('Conector','Janela')],
     [go('Banco'),go('Cozinha'),hold('Cozinha','Apartamentos',14),go('Banco'),hold('Banco','Cozinha')],
     [go('Van'),go('Banco'),hold('Banco','Cozinha',14),hold(pick(['Van','Canto B']),'Banco')]]}, // v277: o segundo sobe atrás e cobre a volta do primeiro (antes ele ia sozinho)
   passive:{name:'Passivo e retake',desc:'Todos fundos, perto do spawn. Entrega o site e retoma o bomb.',build:()=>[
-    [hold('Escadas','Site A')],[hold('Conector','Meio')],[hold('Spawn CT','Conector')],[hold('Mercado','Site B')],[hold('Saída CT','Mercado')]]}
+    [hold('Escadas','Site A')],[hold('Selva','Conector')],[hold('Spawn CT','Conector')],[hold('Mercado','Site B')],[hold('Saída CT','Mercado')]]}
 };
 'use strict';
 /* ================= CORE: helpers, mapa, pathfinding, armas ================= */
@@ -1294,7 +1294,8 @@ const PLAYBOOK={
   A:[
    {n:'Long com smoke CT e cross',st:'long',u:[['smoke',45.6,-40.2,'saída da rampa CT (CT)*'],['smoke',57.5,-43,'cross do Long'],['molly',53.2,-61.8,'Goose'],['flash',61,-27,'Esquina Long']]},
    {n:'Short com CT e Xbox',st:'short',u:[['smoke',-8.5,-22.3,'Xbox / Portas do Meio*'],['smoke',45.6,-40.2,'saída da rampa CT (CT)*'],['molly',22.7,-35.2,'Varanda (Extended A)*'],['flash',16.9,-19.6,'Escada Short*']]},
-   {n:'Split Long + Short',st:'split',u:[['smoke',45.6,-40.2,'saída da rampa CT (CT)*'],['smoke',57.5,-43,'cross do Long'],['smoke',-8.5,-22.3,'Xbox / Portas do Meio*'],['flash',61,-27,'Esquina Long'],['flash',16.9,-19.6,'Escada Short*']]}],
+   {n:'Split Long + Short',st:'split',u:[['smoke',45.6,-40.2,'saída da rampa CT (CT)*'],['smoke',57.5,-43,'cross do Long'],['smoke',-8.5,-22.3,'Xbox / Portas do Meio*'],['flash',61,-27,'Esquina Long'],['flash',16.9,-19.6,'Escada Short*']]},
+   {n:'Combo no Short',st:'combo',u:[['smoke',-8.5,-22.3,'Xbox / Portas do Meio*'],['smoke',45.6,-40.2,'saída da rampa CT (CT)*'],['smoke',57.5,-43,'cross do Long'],['flash',16.9,-19.6,'Escada Short*']]}],
   B:[
    {n:'Túneis com Portas e Janela',st:'tunnel',u:[['smoke',-36.7,-43.6,'Portas B*'],['smoke',-34,-57,'Janela B'],['molly',-65,-39,'Canto B'],['flash',-66.4,-47.4,'por cima do B*']]},
    {n:'Meio + Túneis (corta o CT)',st:'split',u:[['smoke',2.4,-39.8,'Spawn CT pelo meio*'],['smoke',-36.7,-43.6,'Portas B*'],['flash',-57.1,-28.9,'B (plataforma)*'],['molly',-62,-68,'Fundo B']]},
@@ -1971,10 +1972,11 @@ function execA(style){if(IS_MIR)return execA_M(style);
   if(st==='long')return [longEntry,longSupp,longAwp,longLurk,slowPlant];
   if(st==='short')return [
     shortA,shortB,
-    [go('Meio'),hold('Topo do Meio','Portas do Meio',6),syncs('a1'),go('Short'),go('Escada Short'),hold('Escada Short','Rampa CT',8)],
+    [...PL_,syncs('a1'),go('Long'),hold('Long','Pit',8),go('Esquina Long'),go('Site A'),hold('Site A','Rampa CT',5)],
     [...PL_,syncs('a1'),util('smoke','Esquina Long'),go('Long'),go('Esquina Long'),hold('Long','Pit',10),go('Site A','rush')],
     shortPlant];
-  return [longEntry,longSupp,longAwp,shortA,slowPlant];
+  /* v279: dois no Long com a C4 atrás e dois no Short, como o texto diz (o AWP ia pelo Long e o Short ficava com um só) */
+  return [longEntry,longSupp,[go('Meio'),hold('Topo do Meio','Portas do Meio',4),syncs('a1'),util('smoke','Escada Short'),go('Short'),go('Escada Short'),hold('Escada Short','Rampa CT',5),go('Site A'),hold('Site A','Rampa CT',5)],shortA,slowPlant];
 }
 function execB(style){if(IS_MIR)return execB_M(style);
   const st=style||'tunnel';
@@ -1994,7 +1996,7 @@ function execB(style){if(IS_MIR)return execB_M(style);
     mid([util('flash','Portas B'),util('he','Site B')]),
     [go('Meio Baixo'),go('Meio'),util('smoke','Portas do Meio'),go('Janela'),syncs('b1',13),util('smoke','Meio CT'),util('molly','Fundo B'),go('Portas B','rush'),go('Site B','rush'),hold('Site B','Portas B',6)],
     [go('Meio Baixo'),go('Meio'),hold('Topo do Meio','Portas do Meio',20),go('Janela'),go('Portas B'),go('Site B'),hold('Site B','Portas B',6)],
-    mid([util('smoke','Portas B'),util('he','Fundo B')]),
+    tun([util('smoke','Portas B'),util('he','Fundo B')]),
     plantTun];
   if(st==='split')return [
     tun([util('flash','Site B'),util('he','Fundo B')]),
@@ -2061,12 +2063,12 @@ const T_STRATS=IS_MIR?MT_STRATS:{
   rush_b:{name:'Rush B',desc:'Todo mundo pelos túneis, com flash e smoke. Rápido e barulhento.',build:()=>execB('tunnel'),site:'B'},
   long_a:{name:'Long A',desc:'Controle do Long com flash e smoke, carrega o bomb atrás.',build:()=>execA('long'),site:'A'},
   split_a:{name:'Split A',desc:'Dois pelo Long, dois pelo Short ao mesmo tempo.',build:()=>execA('split'),site:'A'},
-  mid_b:{name:'Meio → B',desc:'Domina o meio e entra no B pela janela e pelos túneis.',build:()=>execB('mid'),site:'B'},
-  cat_a:{name:'Short / Cat A',desc:'Smoke do Xbox e do cat, três pelo Short e dois pressionando o Long. Flash por cima do site.',build:()=>execA('short'),site:'A'},
+  mid_b:{name:'Meio → B',desc:'Domina o meio e entra no B pelas Portas B, com dois pelos túneis (a C4 vai por ali).',build:()=>execB('mid'),site:'B'},
+  cat_a:{name:'Short / Cat A',desc:'Smokes no Xbox e na Rampa CT, três pelo Short e dois pressionando o Long. Flash por cima do site.',build:()=>execA('short'),site:'A'},
   split_b:{name:'Split B',desc:'Dois pelos túneis (smoke na porta B) e dois pelo meio, com um segurando o flanco.',build:()=>execB('split'),site:'B'},
   win_b:{name:'B pela Janela',desc:'Dois sobem nos caixotes e entram pela janela alta do B, com flash e smoke, enquanto o resto aperta pelo túnel e pelo meio.',build:execBwin,site:'B'},
-  combo_a:{name:'Combo no Short',desc:'Duas smokes no Short (Escada e Rampa CT) isolam o CT, mais smoke do Fundo pelo Long. Entra no A no meio da fumaça.',build:()=>execA('combo'),site:'A'},
-  wall_b:{name:'Parede no B',desc:'Smokes em Portas B, Janela e Meio CT ao mesmo tempo, mais um pelo túnel. Fecha as visões do CT no B.',build:()=>execB('wall'),site:'B'},
+  combo_a:{name:'Combo no Short',desc:'Smokes no Xbox, na Rampa CT e no cross do Long isolam o A. Quatro pelo Short e um pelo Long, no meio da fumaça.',build:()=>execA('combo'),site:'A'},
+  wall_b:{name:'Parede no B',desc:'Smokes em Portas B, Janela e Meio CT ao mesmo tempo, com dois pelo túnel. Fecha as visões do CT no B.',build:()=>execB('wall'),site:'B'},
   fake_a:{name:'Fake A, bate B',desc:'Dois seguram o Long com smoke e barulho, o resto entra no B.',build:fakeA,site:'B'}
 };
 const cellH=(c,r,look,dur)=>hold(cell(c,r),look,dur);
@@ -2080,18 +2082,18 @@ const CT_STRATS=IS_MIR?MCT_STRATS:{
   stack_a:{name:'Stack A',desc:'Quatro no A, um sozinho no B. Forte se o rival for A.',build:()=>[
     [hold(pick(['Esquina Long','Canto Pit']),'Portas Long')],[pick([hold('Goose','Pit'),hold('Fundo A','Rampa CT'),hold('Canto Pit','Long'),hold('Goose Fundo','Pit')])],[pick([hold(pick(['Escada Short','Escada Short Baixo']),'Short'),hold(pick(['Varanda','Varanda Norte','Varanda Sul']),'Escada Short')])],[hold(pick(['Rampa CT','A Baixo','Site A Oeste']),'Site A')],[cellH(15,41,'Saída Túneis')]]},
   stack_b:{name:'Stack B',desc:'Quatro no B, um sozinho no A. Forte se o rival for B.',build:()=>[
-    [hold(pick(['Esquina Long','Canto Pit']),'Portas Long')],pick([[hold(pick(['Portas B','Janela Oeste']),'Janela')],[go('Meio CT'),go('Janela'),gow('Caixas Meio'),gow('Janela Alto'),holdw('Janela Alto','Site B',70)]]),[cellH(14,41,'Saída Túneis')],[pick([cellH(11,25,'Saída Túneis'),hold('Canto B','Saída Túneis'),hold('Fundo B','Site B'),hold('B Sul','Saída Túneis')])],[hold(pick(['Portas do Meio','CT Oeste']),'Topo do Meio')]]},
+    [hold(pick(['Esquina Long','Canto Pit']),'Portas Long')],pick([[hold(pick(['Portas B','Janela Oeste']),'Janela')],[go('Meio CT'),go('Janela'),gow('Caixas Meio'),gow('Janela Alto'),holdw('Janela Alto','Site B',70)]]),[cellH(14,41,'Saída Túneis')],[pick([cellH(11,25,'Saída Túneis'),hold('Canto B','Saída Túneis')])],[pick([hold('Fundo B','Site B'),hold('B Sul','Saída Túneis')])]]},
   aggro:{name:'Agressivo (Long + Meio)',desc:'Dois avançam para pegar informação e abrir o jogo, depois recuam.',build:()=>[
     [hold(pick(['Esquina Long','Canto Pit']),'Portas Long')],
     [go('Long'),hold('Long','Portas Long',14),go('Esquina Long'),hold('Esquina Long','Long')],
     [go('Portas do Meio'),hold('Portas do Meio','Meio',5),hold(pick(['Meio CT','CT Oeste']),'Portas do Meio')],
     [cellH(14,41,'Saída Túneis')],[hold('Portas B','Janela')]]},
-  mid_ctl:{name:'Controle do Meio',desc:'Dois seguram o meio com smoke e molotov, um no A e dois no B. Corta a rotação do T.',build:()=>[
+  mid_ctl:{name:'Controle do Meio',desc:'Dois seguram o meio com smoke, um no A e dois no B. Corta a rotação do T.',build:()=>[
     [pick([hold(pick(['Esquina Long','Canto Pit']),'Portas Long'),hold('Fundo A','Rampa CT')])],
-    [util('smoke','Meio'),go('Portas do Meio'),hold('Portas do Meio','Meio',6),hold(pick(['Meio CT','CT Oeste']),'Portas do Meio')],
+    [go('Meio CT'),util('smoke','Meio'),go('Portas do Meio'),hold('Portas do Meio','Meio',6),hold(pick(['Meio CT','CT Oeste']),'Portas do Meio')],
     [hold(pick(['CT Oeste','Meio CT']),'Portas do Meio')],
     [pick([cellH(14,41,'Saída Túneis'),hold('Canto B','Saída Túneis'),hold('B Sul','Saída Túneis')])],
-    [go('Meio CT'),hold(pick(['Meio CT','CT Oeste']),'Portas do Meio')]]},
+    [hold(pick(['Portas B','Janela Oeste']),'Janela')]]},
   b_aggr:{name:'B agressivo (2B)',desc:'Dois sobem o túnel para atrasar o rush, um segura a janela, um no meio e um no A.',build:()=>[
     [pick([hold(pick(['Esquina Long','Canto Pit']),'Portas Long'),hold('Fundo A','Rampa CT')])],
     [go('Canto B'),go('Saída Túneis'),hold('Saída Túneis','Túneis',14),hold('Canto B','Saída Túneis')], // v277: o segundo do túnel sobe atrás e cobre a volta do primeiro (antes ele ia sozinho)
@@ -2099,7 +2101,7 @@ const CT_STRATS=IS_MIR?MCT_STRATS:{
     [go('Saída Túneis'),go('Túneis'),hold('Túneis','Túneis Baixos',14),go('Saída Túneis'),hold('Saída Túneis','Túneis')],
     pick([[hold(pick(['Janela Oeste','Portas B']),'Janela')],[go('Meio CT'),go('Janela'),gow('Caixas Meio'),gow('Janela Alto'),holdw('Janela Alto','Site B',70)]])]},
   passive:{name:'Passivo e retake',desc:'Todos fundos, perto do spawn. Entrega o site e retoma o bomb.',build:()=>[
-    [hold('Rampa CT','Site A')],[hold('Meio CT','Portas do Meio')],[hold('Spawn CT','Meio CT')],[hold('Portas B','Site B')],[hold('Escada Short','Short')]]}
+    [hold('Rampa CT','Site A')],[hold('Meio CT','Portas do Meio')],[hold('Spawn CT','Meio CT')],[hold('Portas B','Site B')],[hold('A Baixo','Escada Short')]]}
 };
 
 /* ---- elencos reais: top 10 do ranking HLTV de 14/12/2026 (lido por sites que reproduzem a HLTV; a HLTV bloqueia acesso direto).
@@ -2569,7 +2571,7 @@ class Player{
         if(v&&!g.v){let l=P[g.i-2]||q,c=q;for(let j=0;j<3;j++){const M={x:(l.x+c.x)/2,z:(l.z+c.z)/2};if(see(M.x,M.z,Math.hypot(M.x-g.x,M.z-g.z)))c=M;else l=M;} // a beirada exata
           const w=Math.abs(angDiff(a0,Math.atan2(c.x-g.x,c.z-g.z)));if(w<g.bs){g.bs=w;g.b=c;}}
         g.v=v;}
-      if(g.r>=g.L.length&&!g.b&&g.ma<3.2&&!this.ord()){g.ma=3.2;g.r=g.i=0;g.v=true;} // desse lado não vem ninguém: procura em volta
+      if(g.r>=g.L.length&&!g.b&&g.ma<3.2){g.ma=g.ma<1?1.1:3.2;g.r=g.i=0;g.v=true;} // desse lado não vem ninguém: procura em volta
     }
     return g.b?Math.atan2(g.b.x-this.x,g.b.z-this.z)+g.e:null;
   }
@@ -6152,7 +6154,7 @@ Object.assign(Team.prototype,{
    então a entrada. Quem morre com uma delas é substituído por um colega. */
 const PB_ORD=['smoke','molly','flash','he'];
 const CALL_PB=IS_MIR?{rush_b:['B',0,2],long_a:['A',1],split_a:['A',0,3],mid_b:['B',1],cat_a:['A',2],split_b:['B',1],win_b:['B',1],combo_a:['A',2],wall_b:['B',0],fake_a:['B',1]}
- :{rush_b:['B',0],long_a:['A',0],split_a:['A',2],mid_b:['B',3],cat_a:['A',1],split_b:['B',1],win_b:['B',1],combo_a:['A',1],wall_b:['B',2],fake_a:['B',3,1]};
+ :{rush_b:['B',0],long_a:['A',0],split_a:['A',2],mid_b:['B',3],cat_a:['A',1],split_b:['B',1],win_b:['B',1],combo_a:['A',3],wall_b:['B',2],fake_a:['B',3,1]};
 const pbItem=u=>({k:u[0],x:u[1],z:u[2],lab:u[3]}),pbStep=u=>Object.assign(util(u.k,{x:u.x,z:u.z}),{src:'pb',pbl:u.lab,pu:u});
 const PB_SPOT=new Map();
 function pbSpot(q,k,x,z){ // perto deste ponto da rota, de onde a granada cai no alvo? (conta feita uma vez por ponto)
@@ -7087,7 +7089,7 @@ function humanPlan(){
   const t=G.human,key=G.humanStrat,L=G.hLists;
   if(!L||L.key!==key||L.rd!==G.roundNo){LAST_PU=null;{
     AW_B=!!TAC.aw&&t.awpLikely();const df=(t.side==='T'?T_STRATS:CT_STRATS)[key],l=df.build();
-    if(AW_B&&t.side==='CT')l[2]=awpFirst('CT',l[2]);
+    if(AW_B&&t.side==='CT'&&!/^stack|^passive/.test(key))l[2]=awpFirst('CT',l[2]);
     else if(AW_B&&!IS_MIR&&df.site&&!(BUY_STYLE[key]||{}).fast)l[2]=awpFirst('T',l[2],5,3); // Dust2: disputa rápida da Porta do Meio antes da execução
     const pb=t.side==='T'&&!t.ai?t.pbCall(key,l):null; // v248: as granadas padrão da tática entram antes da compra
     G.hLists={key,rd:G.roundNo,l:pb?pb.l:l,pb,op:(t.side==='CT'||(T_STRATS[key]||{}).auto)&&G.autoUtil!==false?t.opnPlan(key,pb?pb.l:l):[]};}LAST_PU=null;}
