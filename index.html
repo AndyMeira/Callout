@@ -3279,14 +3279,15 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
             if(dm>18){st.fg=(st.fg||0)+dt;this.say='Esperando a entrada p/ flash';st.wind=st.t-Math.min(.35,st.t-st.wind);break;}
           }
         }
-        if(!st.thrown&&!this.manual){const w=this.team.utilClash(this,s.kind,tg);
+        const man=this.manual&&s.src!=='auto'; // v271: ordem sua é a granada que você pediu; a que o bot decide sozinho durante a sua call passa pelas travas
+        if(!st.thrown&&!man){const w=this.team.utilClash(this,s.kind,tg);
           if(w>8){this.say='Guardo a '+UNAME[s.kind]+' (tem smoke ali)';this.next();break;}
           if(w>0){this.say='Esperando o fogo acabar p/ smoke';st.wind=st.t-Math.min(.35,st.t-st.wind);break;}}
-        if((!st.thrown)&&!this.manual&&this.team.sitBlocks(s.kind,tg)){this.say='Guardo a '+UNAME[s.kind]+' (não é aqui)';this.next();break;}
+        if((!st.thrown)&&!man&&this.team.sitBlocks(s.kind,tg)){this.say='Guardo a '+UNAME[s.kind]+' (não é aqui)';this.next();break;}
         // segurança: colega perto do alvo (ou defusando/plantando ali) cancela HE/molotov; flash em área dominada pelo próprio time é guardada
-        if((!st.thrown)&&!this.manual&&this.team.utilUnsafe(this,s.kind,tg,!!s.pro||(s.src!=='auto'&&this.team.side==='T'&&!!this.team.execd))){this.say='Guardo a '+UNAME[s.kind]+' (colega na área)';this.next();break;}
+        if((!st.thrown)&&!man&&this.team.utilUnsafe(this,s.kind,tg,!!s.pro||(s.src!=='auto'&&this.team.side==='T'&&!!this.team.execd))){this.say='Guardo a '+UNAME[s.kind]+' (colega na área)';this.next();break;}
         // não joga HE/molotov em cima de colega (a menos que a ordem seja sua): espera abrir ou desiste e guarda a granada
-        if(!st.thrown&&(s.kind==='he'||s.kind==='molly')&&!this.manual){
+        if(!st.thrown&&(s.kind==='he'||s.kind==='molly')&&!man){
           const rr=s.kind==='he'?HE_R+2.5:6.5;
           if(this.team.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-tg.x,q.z-tg.z)<rr)){
             this.say='Esperando o colega sair da área';
@@ -5594,6 +5595,7 @@ function makePlan(p,mode,o){
   const rifle=side==='T'?'ak':'m4',smg=side==='T'?'mac10':'mp9',mid=side==='T'?'galil':'famas',own=o.got||(o.lose?null:p.primary),noW=!!fix.w,secOk=!('sec' in fix)&&p.secondary===(side==='T'?'glock':'usp');
   const buy=(c)=>{if(left>=c){left-=c;return true;}return false;},gun=k=>{if(!buy(WEAPONS[k].price))return false;plan.pri=k;return true;};
   const wa=gd?(p.roleKey==='awp'?[1,1,1,0]:[1,1,1,1]):(side==='CT'?UTIL_WANT2:UTIL_WANT_T)[p.roleKey],want={smoke:wa[0],flash:wa[1],molly:wa[2],he:wa[3]};
+  if(side==='T'&&mode==='full'){if(p.roleKey==='entry'){want.molly=1;want.he=0;}else if(p.roleKey==='awp')want.molly=1;} // v271: demos: o TR joga 2 molotovs por round; quem entra primeiro leva um no lugar da HE, e o AWP também
   const tot=()=>plan.smoke+plan.flash+plan.molly+plan.he,nade=k=>{if(k in fix||tot()>=4||plan[k]>=(k==='flash'?2:1)||!buy(nadePrice(k,side)))return false;plan[k]++;return true;};
   const opb=()=>{for(const k of need.op||[])if(plan[k]<1&&(own||noW||plan.pri||left>=nadePrice(k,side)+WEAPONS[smg].price+650))nade(k);}; // abertura da tática: antes de qualquer outra granada, sem custar a arma
   const needs=()=>{for(const k of ord)while(plan[k]<(need[k]||0)&&nade(k));};           // 1º: o que a jogada pede dele
