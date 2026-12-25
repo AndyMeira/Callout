@@ -720,7 +720,7 @@ const MCT_STRATS={
     [hold('Arcos','Short')],
     [hold('Conector','Janela')],
     [go('Banco'),go('Cozinha'),hold('Cozinha','Apartamentos',14),go('Banco'),hold('Banco','Cozinha')],
-    [hold(pick(['Van','Canto B']),'Site B')]]},
+    [go('Van'),go('Banco'),hold('Banco','Cozinha',14),hold(pick(['Van','Canto B']),'Banco')]]}, // v277: o segundo sobe atrás e cobre a volta do primeiro (antes ele ia sozinho)
   passive:{name:'Passivo e retake',desc:'Todos fundos, perto do spawn. Entrega o site e retoma o bomb.',build:()=>[
     [hold('Escadas','Site A')],[hold('Conector','Meio')],[hold('Spawn CT','Conector')],[hold('Mercado','Site B')],[hold('Saída CT','Mercado')]]}
 };
@@ -2094,7 +2094,7 @@ const CT_STRATS=IS_MIR?MCT_STRATS:{
     [go('Meio CT'),hold(pick(['Meio CT','CT Oeste']),'Portas do Meio')]]},
   b_aggr:{name:'B agressivo (2B)',desc:'Dois sobem o túnel para atrasar o rush, um segura a janela, um no meio e um no A.',build:()=>[
     [pick([hold(pick(['Esquina Long','Canto Pit']),'Portas Long'),hold('Fundo A','Rampa CT')])],
-    [hold('Escada Short','Short')],
+    [go('Canto B'),go('Saída Túneis'),hold('Saída Túneis','Túneis',14),hold('Canto B','Saída Túneis')], // v277: o segundo do túnel sobe atrás e cobre a volta do primeiro (antes ele ia sozinho)
     [hold('Portas do Meio','Topo do Meio')],
     [go('Saída Túneis'),go('Túneis'),hold('Túneis','Túneis Baixos',14),go('Saída Túneis'),hold('Saída Túneis','Túneis')],
     pick([[hold(pick(['Janela Oeste','Portas B']),'Janela')],[go('Meio CT'),go('Janela'),gow('Caixas Meio'),gow('Janela Alto'),holdw('Janela Alto','Site B',70)]])]},
