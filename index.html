@@ -72,7 +72,7 @@ body.qlow #vig{display:none}
 #top .side.r{flex-direction:row-reverse;text-align:right}
 #top .sc{font:800 44px/1 var(--display);font-variant-numeric:tabular-nums;min-width:34px;text-align:center}
 #top .tn{font:700 12px var(--ui);letter-spacing:.1em;text-transform:uppercase}
-#top .sd{font:600 10px var(--mono);letter-spacing:.08em}
+#top .sd{font:600 10px var(--mono);letter-spacing:.08em}#top .sd,#top .tn{white-space:nowrap}
 #top .mid{border-left:1px solid var(--line);border-right:1px solid var(--line);text-align:center;padding:4px 8px;background:rgba(0,0,0,.25)}
 #clock{font:600 28px/1 var(--mono);font-variant-numeric:tabular-nums}
 #clock.bomb{color:var(--bomb)}
@@ -7567,17 +7567,30 @@ try{
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 }catch(e){NOGL=true;renderer=makeStub();}
 if(NOGL)document.body.classList.add('nogl');
+const IS_TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 let QUAL='high';try{QUAL=localStorage.getItem('callout.q')||(window.matchMedia&&matchMedia('(pointer:coarse)').matches?'low':'high');}catch(e){}
+/* v274: nitidez do celular. Começa no meio, só sobe depois de 6 s fluidos, desce se o ritmo cair (e aí não tenta subir de novo) e lembra o ponto certo.
+   Se descer não ajudar (economia de bateria limita os quadros), volta ao que era */
+const RESO=[.8,1.15,1.5];let resI=1,resMax=2,resN=0,resT=0,resF=0,resB=0;
+try{const v=localStorage.getItem('callout.res');if(v!==null){resI=Math.max(0,Math.min(2,+v||0));resMax=resI;}}catch(e){}
+const lowPR=()=>IS_TOUCH?Math.min(window.devicePixelRatio||1,RESO[resI]):Math.min(window.devicePixelRatio||1,1)*.8;
+function resSet(i){resI=i;resN=resT=resB=0;renderer.setPixelRatio(lowPR());resize();try{localStorage.setItem('callout.res',i);}catch(e){}}
+function resTick(dt){
+  if(!IS_TOUCH||QUAL!=='low')return;resN++;resT+=dt;if(resT<3)return;const f=resN/resT;resN=resT=0;
+  if(resF){const f0=resF;resF=0;if(f<f0*1.12){resMax=-1;resSet(resI+1);return;}}
+  if(resMax<0)return;
+  if(f<25){if(resI>0){resF=f;resMax=resI-1;resSet(resI-1);}}
+  else if(f>28&&resI<resMax&&++resB>=2)resSet(resI+1);
+}
 function setQuality(q,save){
   QUAL=q;if(save){try{localStorage.setItem('callout.q',q);}catch(e){}}
   if(NOGL)return;
   try{if(motes)motes.visible=q!=='low';if(typeof lightsQ==='function')lightsQ();document.body.classList.toggle('qlow',q==='low');
-    renderer.setPixelRatio(q==='low'?Math.min(window.devicePixelRatio||1,1)*.8:Math.min(window.devicePixelRatio||1,IS_TOUCH?1.5:2));
+    renderer.setPixelRatio(q==='low'?lowPR():Math.min(window.devicePixelRatio||1,IS_TOUCH?1.5:2));
     renderer.shadowMap.enabled=q!=='low';
     scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.needsUpdate=true;});}});
     if(typeof resize==='function')resize();}catch(e){}
 }
-const IS_TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const scene=new THREE.Scene();
 let motes=null;
 /* v172: AMBIENTE de dia claro, como os mapas do CS2 — céu com gradiente,
@@ -7848,14 +7861,33 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
   if(SG)for(let k=0;k<N*N;k++)if(SG[k]>0&&SG[k]-HT[k]>2){const c=k%N,rr=(k/N)|0;
     for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){const c2=c+dc,r2=rr+dr;if(c2<0||r2<0||c2>=N||r2>=N)continue;const k2=r2*N+c2;if(SG[k]>UP[k2])UP[k2]=SG[k];}}
   const TX=new Float32Array(N*N*4);for(let k=0;k<N*N;k++){TX[4*k]=F[k];TX[4*k+1]=UP[k];TX[4*k+3]=1;}
+  /* v274: caixa, carro e mureta não são cortados: acha a tampa de cada célula sólida perto do jogo (até 3,8 acima do chão) e corta logo acima dela */
+  {const I=g.index.array,TP=new Float32Array(N*N),c_=v=>(v+HALF)/CELL-.5;
+    for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=c_(pos[a]),az=c_(pos[a+2]),bx=c_(pos[b]),bz=c_(pos[b+2]),cx=c_(pos[c]),cz=c_(pos[c+2]);
+      const A=(bz-az)*(cx-ax)-(bx-ax)*(cz-az);if(A<=1e-6)continue; // só faces viradas para cima
+      const ya=pos[a+1],yb=pos[b+1],yc=pos[c+1];if(Math.max(ya,yb,yc)-Math.min(ya,yb,yc)>1.2)continue;
+      for(let z=Math.max(0,Math.ceil(Math.min(az,bz,cz)-.3)),z1=Math.min(N-1,Math.floor(Math.max(az,bz,cz)+.3));z<=z1;z++)for(let x=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.3)),x1=Math.min(N-1,Math.floor(Math.max(ax,bx,cx)+.3));x<=x1;x++){
+        const k=z*N+x;if(solid[k]<(IS_MIR?1:2)||D[k]>9)continue;const u=((bz-z)*(cx-x)-(bx-x)*(cz-z))/A,v=((cz-z)*(ax-x)-(cx-x)*(az-z))/A,w=1-u-v;if(u<-.15||v<-.15||w<-.15)continue;
+        const h=u*ya+v*yb+w*yc-F[k];if(h>.9&&h<3.8&&h>TP[k])TP[k]=h;}}
+    {const V=new Uint8Array(N*N);for(let k0=0;k0<N*N;k0++)if(TP[k0]&&!V[k0]){const q=[k0];V[k0]=1;let perto=99,x0=N,x1=0,z0=N,z1=0;for(let i=0;i<q.length;i++){const k=q[i],x=k%N,z=(k/N)|0;perto=Math.min(perto,D[k]);x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);for(const d of [1,-1,N,-N])if(TP[k+d]&&!V[k+d]){V[k+d]=1;q.push(k+d);}}
+      const w=x1-x0+1,l=z1-z0+1;if(perto>1||q.reduce((a,k)=>a+(D[k]<3),0)<q.length*.4||q.length>110||q.length<9||Math.min(w,l)<3||Math.max(w,l)>16)for(const k of q)if(solid[k]<2)TP[k]=0;}} // laje, beiral e telhado não são objeto
+    for(let k=0;k<N*N;k++){let h=TP[k];for(const d of [1,-1,N,-N,N+1,N-1,1-N,-N-1])h=Math.max(h,TP[k+d]||0);if(h)TX[4*k+2]=Math.max(0,h-1);}}
+  /* v274: contorno de parede e caixa a 1 m do chão (onde cada triângulo cruza essa altura), borrado: a sombra só nasce no pé de coisa de pé */
+  let AO=new Float32Array(N*N);{const I=g.index.array,cel=v=>Math.max(0,Math.min(N-1,Math.floor((v+HALF)/CELL)));
+    for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ya=pos[a+1],yb=pos[b+1],yc=pos[c+1],h=F[cel((pos[a+2]+pos[b+2]+pos[c+2])/3)*N+cel((pos[a]+pos[b]+pos[c])/3)]+1;
+      if(Math.min(ya,yb,yc)>=h||Math.max(ya,yb,yc)<h)continue;const P=[];
+      for(const [u,v] of [[a,b],[b,c],[c,a]]){const p=pos[u+1]-h,q=pos[v+1]-h;if(p<0!==q<0){const f=p/(p-q);P.push(pos[u]+(pos[v]-pos[u])*f,pos[u+2]+(pos[v+2]-pos[u+2])*f);}}
+      const n=Math.ceil(Math.hypot(P[2]-P[0],P[3]-P[1])/.3)||1;for(let i=0;i<=n;i++)AO[cel(P[1]+(P[3]-P[1])*i/n)*N+cel(P[0]+(P[2]-P[0])*i/n)]=1;}}
+  for(let p=0;p<4;p++){const B=new Float32Array(N*N),d=p&1?N:1;for(let k=0;k<N*N;k++)B[k]=(AO[k]*2+(AO[k-d]??0)+(AO[k+d]??0))/4;AO=B;}
+  const AT=new THREE.DataTexture(Uint8Array.from(AO,v=>Math.round(v*255)),N,N,THREE.LuminanceFormat);AT.magFilter=AT.minFilter=THREE.LinearFilter;AT.needsUpdate=true;
   const T=new THREE.DataTexture(TX,N,N,THREE.RGBAFormat,THREE.FloatType);T.magFilter=T.minFilter=THREE.NearestFilter;T.needsUpdate=true;
-  const U={uH:{value:T},uCut:{value:1.1},uHmin:{value:mn},uHmax:{value:mx},uTex:{value:TA},uTile:{value:IS_MIR?3.2:3.6},uGen:{value:new THREE.Vector2(0,2)}};
+  const U={uAO:{value:AT},uH:{value:T},uCut:{value:1.1},uHmin:{value:mn},uHmax:{value:mx},uTex:{value:TA},uTile:{value:IS_MIR?3.2:3.6},uGen:{value:new THREE.Vector2(0,2)}};
   SCP.cut=U.uCut;
   const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   if(TA)mat.defines={USE_TEXARR:''};
   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;\n#ifdef USE_TEXARR\nattribute float mid;varying float vMid;varying vec3 vNw;\n#endif').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#ifdef USE_TEXARR\nvMid=mid;vNw=normalize(mat3(modelMatrix)*objectNormal);\n#endif');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW;uniform sampler2D uH;uniform float uCut,uHmin,uHmax;\n#ifdef USE_TEXARR\nprecision highp sampler2DArray;uniform sampler2DArray uTex;uniform float uTile;uniform vec2 uGen;varying float vMid;varying vec3 vNw;\n#endif')
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW;uniform sampler2D uH,uAO;uniform float uCut,uHmin,uHmax;\n#ifdef USE_TEXARR\nprecision highp sampler2DArray;uniform sampler2DArray uTex;uniform float uTile;uniform vec2 uGen;varying float vMid;varying vec3 vNw;\n#endif')
       .replace('#include <color_fragment>',`#include <color_fragment>
         #ifdef USE_TEXARR
         {float m=floor(vMid+.5);vec3 n=normalize(vNw);
@@ -7866,13 +7898,15 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
         #endif`)
       .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
         if(abs(vW.x)>76.8||abs(vW.z)>76.8)discard;
-        vec2 hh=texture2D(uH,(vW.xz+76.8)/153.6).rg;
+        vec3 hh=texture2D(uH,(vW.xz+76.8)/153.6).rgb;
         bool upper=hh.g>-900.&&vW.y>=hh.g-.5&&vW.y<=hh.g+uCut;
-        if(!upper&&vW.y>hh.r+uCut)discard;
+        if(!upper&&vW.y>hh.r+uCut+hh.b)discard;
         bool capF=!gl_FrontFacing;`)
       .replace('#include <dithering_fragment>',`#include <dithering_fragment>
-        gl_FragColor.rgb*=(.64+.3*clamp((vW.y-uHmin)/(uHmax-uHmin),0.,1.))*vec3(1.05,.96,.84);
-        if(capF)gl_FragColor.rgb=vec3(.23,.19,.16);`);};
+        gl_FragColor.rgb*=(.64+.3*clamp((vW.y-uHmin)/(uHmax-uHmin),0.,1.))*vec3(1.05,.98,.88);
+        {float y=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(vec3(y),gl_FragColor.rgb,1.22)*1.1;
+         gl_FragColor.rgb*=1.-.33*smoothstep(.02,.42,texture2D(uAO,(vW.xz+76.8)/153.6).r)*(1.-smoothstep(.2,1.3,vW.y-(upper?hh.g:hh.r)));}
+        if(capF)gl_FragColor.rgb=hh.b>0.?vec3(.4,.33,.25):vec3(.245,.225,.205);`);};
   const nm=new THREE.Mesh(g,mat);nm.name='planta';nm.receiveShadow=true;nm.castShadow=false;nm.frustumCulled=false;
   scene.add(nm);
   /* v233: portas inteiras (folha, batente e arco), sem o corte da planta: malha à parte (tools/d2_visual/mkdoors.py) */
@@ -7889,7 +7923,7 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
     dm.customProgramCacheKey=()=>'portas';
     const d=new THREE.Mesh(dg,dm);d.name='portas';d.receiveShadow=true;d.frustumCulled=false;scene.add(d);
   }catch(e){try{console.warn('portas: falhou',e&&e.message||e);}catch(_){}}})();
-  REAL.ground.position.y=mn-.6;REAL.ground.material.color.setHex(0x3b3129);
+  REAL.ground.position.y=mn-.6;REAL.ground.material.color.setHex(0x1c1e22);
 }catch(e){try{console.warn('d2 planta: falhou',e&&e.message||e);}catch(_){}}})();
 /* v207e: silhueta de quem está embaixo de outro andar (Passagem do Rato, Sala da Escada, Varanda):
    3 passadas — mapa; silhueta com teste de profundidade invertido (só onde o mapa tapa o boneco); boneco */
@@ -8634,7 +8668,7 @@ const SMK_GEO=new THREE.BoxGeometry(2.7,2.7,2.7),SMK_V=6;
 let SMK_RT=null,smkQ=null;const _smS=new THREE.Vector2();
 function smkPass(cm,vp){ // cm e vp: outra câmera e o pedaço da tela dela (luneta)
   const on=smokeMeshes.some(m=>m.visible);if(smkQ)smkQ.visible=on;if(!on)return;
-  renderer.getDrawingBufferSize(_smS);const W=Math.ceil(_smS.x/2),H=Math.ceil(_smS.y/2);
+  renderer.getDrawingBufferSize(_smS);const K=IS_TOUCH&&QUAL==='low'?.4/renderer.getPixelRatio():.5,W=Math.ceil(_smS.x*K),H=Math.ceil(_smS.y*K); // celular: a fumaça custa o mesmo em qualquer nitidez
   if(!SMK_RT){SMK_RT=new THREE.WebGLRenderTarget(W,H,{depthTexture:new THREE.DepthTexture(W,H,THREE.UnsignedIntType),stencilBuffer:false,generateMipmaps:false});
     smkQ=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,extensions:{fragDepth:true},uniforms:{im:{value:SMK_RT.texture},dp:{value:SMK_RT.depthTexture},sz:{value:_smS}},
       vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
@@ -8650,7 +8684,7 @@ function smkPass(cm,vp){ // cm e vp: outra câmera e o pedaço da tela dela (lun
   #include <encodings_fragment>
 }`}));smkQ.renderOrder=4;smkQ.frustumCulled=false;scene.add(smkQ);}
   if(SMK_RT.width!==W||SMK_RT.height!==H)SMK_RT.setSize(W,H);
-  if(vp)SMK_RT.viewport.set(vp[0]/2,vp[1]/2,vp[2]/2,vp[3]/2);else SMK_RT.viewport.set(0,0,W,H);
+  if(vp)SMK_RT.viewport.set(vp[0]*K,vp[1]*K,vp[2]*K,vp[3]*K);else SMK_RT.viewport.set(0,0,W,H);
   const bg=scene.background,su=renderer.shadowMap.autoUpdate;scene.background=null;renderer.shadowMap.autoUpdate=false;
   renderer.setRenderTarget(SMK_RT);renderer.setClearColor(0,0);renderer.clear();if(cm){const l=cm.layers.mask;cm.layers.set(SMK_V);renderer.render(scene,cm);cm.layers.mask=l;}else{camera.layers.set(SMK_V);renderer.render(scene,camera);}renderer.setRenderTarget(null);
   scene.background=bg;renderer.shadowMap.autoUpdate=su;
@@ -10261,6 +10295,7 @@ function frame(t){
     if(n>=16)acc=0;
   }
   if(!NOGL&&!G.paused&&!G.demo&&QUAL==='high'&&fpsChecks<3&&G.phase==='live'){fpsN++;fpsT+=dtr;if(fpsT>=4){const f=fpsN/fpsT;fpsN=0;fpsT=0;fpsChecks++;if(f<26){setQuality('low',true);qLab();sayAll('Desempenho baixo ('+Math.round(f)+' fps): qualidade reduzida. Dá para mudar no botão Qualidade.','warn');}}}
+  if(!NOGL&&!G.paused&&!G.demo&&G.phase==='live')resTick(dtr);
   updateCamera(dtr);
   renderWorld(dtr);
   scopeTick(dtr);
