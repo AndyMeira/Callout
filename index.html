@@ -1927,9 +1927,11 @@ function blastAt(x,z,bx,bz,armored){
 }
 const UNAME={smoke:'Smoke',flash:'Flash',molly:'Molotov',he:'HE'};
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
-const mollyPrice=side=>side==='T'?400:600;
+const mollyPrice=side=>side==='T'?400:500; // CS2: a incendiária do CT caiu de $600 para $500
 const MOLLY_DPS=24,MOLLY_W={tag:'MOLO',kr:300};
 const MONEY_MAX=16000,START_MONEY=800;
+/* v276: dinheiro conferido centavo a centavo nas 6 demos dos pros: cada tempo começa com uma derrota já contada (perder o pistol paga $1.900) */
+const LOSS_START=1;
 const LOSS_BONUS=[1400,1900,2400,2900,3400];
 const PLANT_T=3.2,BOMB_T=40,ROUND_T=115,FREEZE_T=3,BUY_T=25;
 const WALK_MUL=.52,UPS=IS_MIR?.03:1/29.333; // UPS: 1 unidade do CS2 em unidades do jogo (cada mapa tem a sua escala)
@@ -2154,7 +2156,8 @@ const ROLE_LABEL={T:['Entry','Suporte','AWP','Lurker','Plantador'],CT:['Âncora 
 const IGL_NAMES=new Set(['magixx','huNter-','Krabeni','xertioN','kyxsan','nafany','karrigan','apEX','Aleksib','FalleN','Boombl4','bLitz']);
 const ROLE_KEY=['entry','support','awp','lurk','anchor'];
 /* v211: T com compra cheia leva smoke em quase todo mundo (pro: 3–4 smokes por round no execute) */
-const UTIL_WANT_T={entry:[1,2,0,1],support:[1,1,1,1],awp:[1,1,0,0],lurk:[1,1,1,0],anchor:[1,0,1,1]};
+/* v276: TR armado como nas demos: smoke e molotov para quase todos (4,0 molotovs por time), 6 a 7 flashes, 1 a 2 HE */
+const UTIL_WANT_T={entry:[1,2,1,0],support:[1,2,1,0],awp:[1,1,1,0],lurk:[1,1,1,1],anchor:[1,1,1,1]};
 const UTIL_WANT2={entry:[0,2,1,0],support:[1,1,1,1],awp:[1,0,0,0],lurk:[0,1,1,0],anchor:[1,0,1,1]}; // HE só com quem tem função de limpar/negar; o resto da grana fica para o próximo round. v217: o entry do CT também leva incendiária (pros: 2,1–2,8 molotovs do CT por round, metade na abertura)
 const FOV_HALF=1.15,VIS_RANGE=74,THROW_R=52; /* v200: alcance medido nas demos: mediana 35–46, p75 ~60 (antes 40) */
 const DIFF={easy:{react:1.25,learn:.15},normal:{react:1,learn:.5},hard:{react:.85,learn:.9}};
@@ -4076,7 +4079,7 @@ Object.assign(Player.prototype,{
 
 class Team{
   constructor(id,name,isHuman,names,side,skills){
-    this.id=id;this.name=name;this.isHuman=isHuman;this.side=side;this.score=0;this.lossStreak=0;
+    this.id=id;this.name=name;this.isHuman=isHuman;this.side=side;this.score=0;this.lossStreak=LOSS_START;
     const aims=[1.0,.97,1.04,.95,.93],reacts=[.27,.30,.30,.32,.33];
     this.players=names.map((n,i)=>{const k=skills&&skills[i];return new Player(this,i,n,k?k.aim:aims[i],k?k.react:reacts[i],k?k.rating:0,k?k.est:false);});
     this.intel=new Map();this.mem=[];this.reactMul=1;this.ai=null;this.stratKey=null;this.execd=null;this.mode='';
@@ -4727,6 +4730,8 @@ class Team{
         const sp=free.length?free.splice(0,1)[0]:spots[p.slot%spots.length];this.give(p,[go(sp,'run'),hold(sp,{x:bp.x,z:bp.z})],{manual:false,delay:rnd(.2,.8)});}
       return;}
   }
+  /* v276: TR que fica vivo até o fim do tempo sem plantar não recebe o bônus de derrota: só guarda quem carrega mais do que ele (nas demos, só AK e AWP) */
+  worthSave(p){return this.side!=='T'||G.R.planted||loadoutValue(p)>LOSS_BONUS[Math.min(this.lossStreak,4)];}
   save(o){
     this.mode='save';
     const fresh=[...this.intel.values()].filter(v=>G.R.clock-v.t<15),used=[];
@@ -5596,7 +5601,6 @@ function makePlan(p,mode,o){
   const rifle=side==='T'?'ak':'m4',smg=side==='T'?'mac10':'mp9',mid=side==='T'?'galil':'famas',own=o.got||(o.lose?null:p.primary),noW=!!fix.w,secOk=!('sec' in fix)&&p.secondary===(side==='T'?'glock':'usp');
   const buy=(c)=>{if(left>=c){left-=c;return true;}return false;},gun=k=>{if(!buy(WEAPONS[k].price))return false;plan.pri=k;return true;};
   const wa=gd?(p.roleKey==='awp'?[1,1,1,0]:[1,1,1,1]):(side==='CT'?UTIL_WANT2:UTIL_WANT_T)[p.roleKey],want={smoke:wa[0],flash:wa[1],molly:wa[2],he:wa[3]};
-  if(side==='T'&&mode==='full'){if(p.roleKey==='entry'){want.molly=1;want.he=0;}else if(p.roleKey==='awp')want.molly=1;} // v271: demos: o TR joga 2 molotovs por round; quem entra primeiro leva um no lugar da HE, e o AWP também
   const tot=()=>plan.smoke+plan.flash+plan.molly+plan.he,nade=k=>{if(k in fix||tot()>=4||plan[k]>=(k==='flash'?2:1)||!buy(nadePrice(k,side)))return false;plan[k]++;return true;};
   const opb=()=>{for(const k of need.op||[])if(plan[k]<1&&(own||noW||plan.pri||left>=nadePrice(k,side)+WEAPONS[smg].price+650))nade(k);}; // abertura da tática: antes de qualquer outra granada, sem custar a arma
   const needs=()=>{for(const k of ord)while(plan[k]<(need[k]||0)&&nade(k));};           // 1º: o que a jogada pede dele
@@ -5733,8 +5737,9 @@ function teamPlan(t,key,need,lock){
     for(const k of sty.o||['smoke','flash','molly','he'])while(!(k in lk(b))&&q[k]<Math.min(k==='flash'?2:1,n[k]||0)&&q.smoke+q.flash+q.molly+q.he<4){
       const a=rich(nadePrice(k,side),b);if(!a)break;q.gotN=q.gotN||{};q.gotN[k]=(q.gotN[k]||0)+1;q[k]++;plan[a.slot].give.push({to:b.slot,k,nade:1});}}
   /* v234: full buy com dinheiro desigual: quem está cheio compra o rifle de quem ia ficar zerado (este guarda para o próximo round) */
-  if(mode==='full')for(let n=0;n<2;n++){
-    const b=P.filter(p=>free(p)&&!p.primary&&!plan[p.slot].got&&!plan[p.slot].give.length&&plan[p.slot].pri===rifle&&left(p)<1000).sort((x,y)=>left(x)-left(y))[0];if(!b)break;
+  // v276: no TR vale também para quem ficaria sem capacete (nas demos os 5 têm em 9 de cada 10 rounds armados)
+  if(mode==='full')for(let n=0;n<(side==='T'?4:2);n++){
+    const b=P.filter(p=>free(p)&&!p.primary&&!plan[p.slot].got&&!plan[p.slot].give.length&&plan[p.slot].pri===rifle&&(left(p)<1000||side==='T'&&plan[p.slot].armor<2)).sort((x,y)=>left(x)-left(y))[0];if(!b)break;
     const a=P.filter(q=>q!==b&&free(q)&&!plan[q.slot].got&&left(q)-pr(rifle)>=Math.max(500,left(b))).sort((x,y)=>left(y)-left(x))[0];if(!a)break;take(a,b,rifle,false);}
   if(PBK)pbFund(t,plan,need,lk,mk,mode,mode==='half'?keep:0,PBK);
   // full buy: quem ficou sem smoke ou flash recebe uma de quem tem sobra
@@ -5878,7 +5883,7 @@ class IGL{
         const need=src?Math.min(...sites.map(s=>Math.hypot(src.x-s.x,src.z-s.z)))/7+PLANT_T+2:1e9;
         const noTime=R.timeLeft<need&&en0>=alive.length;
         const hopeless=alive.length<=2&&en0>=alive.length+2&&R.timeLeft<48;
-        if(noTime||hopeless){this.saved=true;team.save();if(team.isHuman)comm(team,'IGL','Round perdido, guardando as armas.','warn');}
+        if((noTime||hopeless)&&alive.some(p=>team.worthSave(p))){this.saved=true;team.save();if(team.isHuman)comm(team,'IGL','Round perdido, guardando as armas.','warn');}
       }
       // rede de segurança: portador da bomba parado sem ordem, ou relógio apertando sem plant na agenda -> vai plantar
       if((!R.planted)&&R.clock>12&&(R.clock-(this.pfT||0))>1.5){
@@ -5906,7 +5911,7 @@ class IGL{
       }
       if(!this.late&&R.timeLeft<40){this.late=true;if(!team.execd||R.timeLeft<30&&!R.planted&&alive.every(p=>!p.steps[p.si]||p.steps[p.si].t==='hold')){this.decideExec(true);}}
       const en=this.team.enemy.alive().length;
-      if(!R.planted&&R.timeLeft<35&&alive.length===1&&en>=3&&!this.saved){this.saved=true;team.save();}
+      if(!R.planted&&R.timeLeft<35&&alive.length===1&&en>=3&&!this.saved&&team.worthSave(alive[0])){this.saved=true;team.save();}
     }else{
       // CT: o T está guardando arma e o relógio dá tempo -> caça os escondidos para tirar as armas deles
       if((!R.planted)&&team.enemy.mode==='save'&&R.timeLeft>16&&!this.hunted&&alive.length>=2){
@@ -6848,7 +6853,7 @@ Object.assign(Team.prototype,{
     [...this.intel.values()].filter(v=>R.clock-v.t<15);
     for(const p of alive){
       if(p.saving||p.manual||p.hasBomb||p.planting||p.defusing||p.target||(p.vis&&p.vis.length)||p.pending)continue;
-      const val=loadoutValue(p);if(val<1500)continue;
+      const val=loadoutValue(p);if(val<1500||!this.worthSave(p))continue;
       const w=val/(1000+avg*.3);
       const hpf=p.hp/100;
       let x=(en-alive.length)*.9+(1-hpf)*.9+(w>2?.3:0);
@@ -7041,12 +7046,12 @@ function beginBuy(){
   const half=G.cfg.half;
   const otI=G.roundNo-half*2-1;   // índice do round dentro da prorrogação (MR3: 3 rounds por lado)
   if(otI>=0&&otI%3===0){
-    for(const t of G.teams){t.side=t.side==='T'?'CT':'T';t.lossStreak=0;for(const p of t.players){p.resetEquipment();p.money=10000;}}
+    for(const t of G.teams){t.side=t.side==='T'?'CT':'T';t.lossStreak=LOSS_START;for(const p of t.players){p.resetEquipment();p.money=10000;}}
     if(otI%6===0&&G.human)sayAll('Prorrogação '+(G.ot||1)+'! $10.000 para todos. Troca de lados.','warn');else if(G.human)sayAll('Troca de lados na prorrogação. $10.000 para todos.','warn');
   }
   {
     if(G.roundNo===half+1){
-      for(const t of G.teams){t.side=t.side==='T'?'CT':'T';t.lossStreak=0;for(const p of t.players){p.resetEquipment();p.money=START_MONEY;}}
+      for(const t of G.teams){t.side=t.side==='T'?'CT':'T';t.lossStreak=LOSS_START;for(const p of t.players){p.resetEquipment();p.money=START_MONEY;}}
       if(G.human)sayAll('Troca de lados.','warn');
     }
   }
@@ -7105,10 +7110,12 @@ function endRound(side,reason){
   const lb=LOSS_BONUS[Math.min(lose.lossStreak,4)];
   const planted=R.planted||R.bomb.state==='planted'||R.bomb.state==='exploded';
   const tBonus=(lose.side==='T'&&planted)?600:0; // CS2: T que plantou e perdeu ganha +$600 (eram $800 no CS:GO)
-  for(const p of win.players)p.money=Math.min(MONEY_MAX,p.money+winBonus);
-  for(const p of lose.players)p.money=Math.min(MONEY_MAX,p.money+lb+tBonus);
+  const zero=reason==='time'&&!planted; // CS2: TR que chega vivo ao fim do tempo sem plantar não recebe nada
+  const teamK=50*(win.side==='T'?win:lose).players.filter(p=>!p.alive).length; // CS2: cada CT ganha $50 por TR morto no round, vivo ou morto, ganhando ou perdendo
+  for(const p of win.players)p.money=Math.min(MONEY_MAX,p.money+winBonus+(win.side==='CT'?teamK:0));
+  for(const p of lose.players)p.money=Math.min(MONEY_MAX,p.money+(zero&&p.alive?0:lb+tBonus)+(lose.side==='CT'?teamK:0));
   win.lossStreak=Math.max(0,win.lossStreak-1);lose.lossStreak=Math.min(4,lose.lossStreak+1);
-  R.eco={win:winBonus,lose:lb+tBonus};
+  R.eco={win:winBonus,lose:lb+tBonus,tk:teamK,zero:zero?lose.players.filter(p=>p.alive).length:0};
   for(const t of G.teams)for(const p of t.players){if(!p.alive)p.resetEquipment();}
   // histórico para a IA aprender
   if(typeof dgDecay==='function')dgDecay();
@@ -10060,7 +10067,7 @@ UI.onSummary=()=>{
   const R=G.R,me=G.human,won=R.winner===me.side;
   showBanner('','');
   const res=$('rRes');res.textContent=won?'Round vencido':'Round perdido';res.style.color=won?'var(--ok)':'var(--bomb)';
-  $('rSub').textContent=REASON[R.reason]+'  Placar '+me.score+' × '+G.ai.score+'.  '+(won?'Bônus de vitória ':'Bônus de derrota ')+fmt$(won?R.eco.win:R.eco.lose)+' por jogador.';
+  $('rSub').textContent=REASON[R.reason]+'  Placar '+me.score+' × '+G.ai.score+'.  '+(won?'Bônus de vitória ':'Bônus de derrota ')+fmt$(won?R.eco.win:R.eco.lose)+' por jogador'+(me.side==='CT'&&R.eco.tk?', mais '+fmt$(R.eco.tk)+' pelos TR mortos':'')+(!won&&R.eco.zero?'; quem chegou vivo ao fim do tempo não recebe':'')+'.';
   const eco=$('rEco');eco.innerHTML='';
   for(const p of me.players){
     const d=document.createElement('div');d.innerHTML='<b>'+p.name+'</b>'+(p.alive?'':' <span class="lbl">morto</span>')+'<small>'+p.roundK+(p.roundK===1?' abate · ':' abates · ')+Math.round(p.roundDmg)+' dano<br>'+fmt$(p.money)+'</small>';eco.appendChild(d);
