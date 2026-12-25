@@ -3154,7 +3154,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           this.say='Indo: '+(typeof s.at==='string'?s.at:'posição');
           /* v212: ponto já ocupado por um colega e estou a menos de 2,6 m: chegou (antes ficava empurrando o colega) */
           const tg_=resolve(s.at),occ_=tg_&&Math.hypot(tg_.x-this.x,tg_.z-this.z)<2.6&&this.team.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-tg_.x,q.z-tg_.z)<1.3);
-          if(occ_||this.followPath(dt,stop,s.mode||'run')){st.arrived=true;if(occ_){this.path=null;this.moving=false;}if(!(st.rh))st.t=0;st.rh=1;st.reT=(st.t)+(5)+this.slot*(1.2)+Math.random()*(6);if(s.look)this.lookBase=this.lookAt(s.look);}
+          if(occ_||this.followPath(dt,stop,s.mode||'run')){st.arrived=true;if(occ_){this.path=null;this.moving=false;}if(!(st.rh))st.t=0;st.rh=1;st.reT=st.t+5+this.slot*1.2+Math.random()*6;if(s.look)this.lookBase=this.lookAt(s.look);}
           break;}
         if(!s.at&&s.look)this.lookBase=this.lookAt(s.look);
         this.say='Segurando'+(s.look&&typeof s.look==='string'?' '+s.look:'');
@@ -3180,7 +3180,8 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         }
         // segura "vivo": depois de um tempo sem contato troca de ângulo perto do ponto, sempre com visão para onde vigia
         if(s.at&&!s.fb&&!this.manual&&st.reT&&st.t>st.reT&&st.t<s.dur-3&&!this.target&&!this.alert&&!climbAt(this.x,this.z)&&!s.win){
-          const a=resolve(s.at),lk=s.look?resolve(s.look):null;let pick_=null;
+          const a=resolve(s.at);let lk=s.look?resolve(s.look):null,pick_=null;
+          if(lk&&!gridLOSsolid(a.x,a.z,lk.x,lk.z)){const d=Math.hypot(lk.x-a.x,lk.z-a.z);let L=0;for(let q=3;q<d;q+=1.5){if(!gridLOSsolid(a.x,a.z,a.x+(lk.x-a.x)*q/d,a.z+(lk.z-a.z)*q/d))break;L=q;}lk=L>5?{x:a.x+(lk.x-a.x)*L/d,z:a.z+(lk.z-a.z)*L/d}:null;} // o alvo caía dentro da parede e nenhum lugar servia: vale até onde a vista alcança
           for(let i=0;i<14&&!pick_;i++){
             const ang=Math.random()*6.283,r=3+Math.random()*(10),x=a.x+Math.cos(ang)*r,z=a.z+Math.sin(ang)*r;
             if(!clearAt(x,z,.9))continue;
