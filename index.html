@@ -1536,8 +1536,8 @@ const ASTAR_MAX=1e9;let HW=1.3; // v200b: heurística levemente inflada: ~25% me
    refazia a mesma rota e ficava dançando. BF: 0 = cabe andando, .9 = cabe de lado, 7 = não cabe (só se não houver outro caminho) */
 let BF_=null;
 function bfGrid(){if(BF_)return BF_;const B=new Float32Array(N*N);for(let r=0;r<N;r++)for(let c=0;c<N;c++){const i=r*N+c;if(solid[i])continue;const x=c2x(c),z=r2z(r);B[i]=clearAt(x,z,.7)?0:clearAt(x,z,.38)?.9:7;}return BF_=B;}
-function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
-  const BF=!strict&&!ML&&TAC.dr?bfGrid():null;
+function astarCells(sc,sr,ec,er,seed,win,upper,best){
+  const BF=TAC.dr?bfGrid():null;
   const uk=(win?1:0)+(upper?2:0)+(HOPM?4:0),um=unrFind(uk,sr*N+sc,er*N+ec,-1);if(um&&!best)return null;
   const LT_=seed?laneT(seed):null,BC=baseCost(0),FG=fireGrid(),dMin=um?unrNear(um,ec,er):-1;
   G_.fill(1e9);CLOSED.fill(0);PAR.fill(-1);
@@ -1565,17 +1565,13 @@ function astarCells(sc,sr,ec,er,seed,strict,win,upper,best){
         if(!slabEdge(cur,nr*N+nc))continue;
         edgeJ=true;
       }
-      if(strict&&!hopC){const cl=CLEAR[nr*N+nc];
-        if(cl<2&&nr*N+nc!==ei)continue; // célula colada na parede: o corpo (raio .7) não cabe
-        if(cl<GS+1&&hyp(nc-ec,nr-er)>2*GS+1&&hyp(nc-sc,nr-sr)>2*GS+1)continue; // folga menor só perto do início/fim
-      }
       if(d[0]&&d[1]&&((solidCell(cc+d[0],cr)&&!(HOPM&&solid[cr*N+cc+d[0]]===2))||(solidCell(cc,cr+d[1])&&!(HOPM&&solid[(cr+d[1])*N+cc]===2))))continue;
       const ni=nr*N+nc;if(CLOSED[ni])continue;
       const g=G_[cur]+d[2]*(BC[ni]+(LT_?LT_[ni]*.9:0)+(PF_EX?PF_EX[ni]*EXPO_W:0)+(FG?FG[ni]:0)+(BF?BF[ni]:0))+(hopC?(solid[cur]===2?.5:HOPC[ni]?2.5:8):0)+(edgeJ?6:0);
       if(g<G_[ni]){G_[ni]=g;PAR[ni]=cur;h.push(g+hyp(nc-ec,nr-er)*HW,ni);}
     }
   }
-  let ei2=ei;if(PAR[ei]===-1&&si!==ei){if(!best&&!strict)unrAdd(uk,CLOSED.slice());if(!best||bI===si)return null;ei2=bI;}
+  let ei2=ei;if(PAR[ei]===-1&&si!==ei){if(!best)unrAdd(uk,CLOSED.slice());if(!best||bI===si)return null;ei2=bI;}
   const out=[];let i=ei2;while(i!==-1){out.push(i);i=PAR[i];}
   out.reverse();return out;
 }
@@ -1714,17 +1710,12 @@ function findPath(sx,sz,tx,tz,seed,win,upper){
 function findPath_(sx,sz,tx,tz,seed,win,upper){
   if(ML)return findPathML(sx,sz,tx,tz,seed,win);
   const s=nearestOpen(x2c(sx),z2r(sz)),e=nearestOpen(x2c(tx),z2r(tz));
-  let cells=astarCells(s[0],s[1],e[0],e[1],seed,true,win,upper);
-  /* v207: a folga exigida tirava a escada do Short (e outras passagens estreitas) das rotas: o CT ia segurar
-     o Short dando a volta pelo Meio e morria no caminho. Se a volta for grande, usa a rota livre */
-  /* v207b: vale também na Varanda: o vão da borda leste (~3 m, onde o pro pula para o spawn CT) não tinha a folga da rota estrita;
-     a regra da borda da laje (slabEdge) é do próprio A*, então a rota livre também só desce pela borda */
-  if(cells&&cells.length>1.5*Math.hypot(e[0]-s[0],e[1]-s[1])+6){const lo=astarCells(s[0],s[1],e[0],e[1],seed,false,win,upper);
-    if(lo&&lo.length<cells.length*.7)cells=lo;}
-  if(!cells)cells=astarCells(s[0],s[1],e[0],e[1],seed,false,win,upper);
+  /* v268: uma busca só, que já evita vão apertado (bfGrid). Antes vinha uma busca exigindo folga, que falhava em 1 de cada 4 pedidos,
+     varria o mapa todo e era 80% do tempo gasto com rota; a Mirage já não usava */
+  let cells=astarCells(s[0],s[1],e[0],e[1],seed,win,upper);
   /* v204: destino inalcançável (topo de caixa, degrau alto): vai até o ponto alcançável mais perto,
      em vez de andar em linha reta contra a parede (era a principal causa de bot travado) */
-  let far_=false;if(!cells){cells=astarCells(s[0],s[1],e[0],e[1],seed,false,win,upper,true);far_=true;}
+  let far_=false;if(!cells){cells=astarCells(s[0],s[1],e[0],e[1],seed,win,upper,true);far_=true;}
   if(!cells)return [{x:tx,z:tz}];
   const pts=cells.map(i=>({x:c2x(i%N),z:r2z((i/N)|0)}));
   const last=(far_||solidAt(tx,tz))?pts[pts.length-1]:{x:tx,z:tz};
@@ -2358,7 +2349,11 @@ class Player{
     this.visT-=dt;if(this.visT<=0){this.visT=.1;this.scan();}
     this.knifeTick(dt);
     {const u=this.euP;this.eyU=u&&u.R===R&&Math.hypot(u.x-this.x,u.z-this.z)<.9?u.h:0;}
-    if(this.pending&&R.clock>=this.pending.at){
+    /* v268: só passa pelo ponto de apoio se ele fica no caminho. São três rotas por jogador, uma por passo, enquanto ele ainda está ouvindo a ordem
+       (feitas todas juntas, com 2 ou 3 jogadores rodando, o jogo engasgava) */
+    if(this.pending&&this.pending.via&&!(PF.used>0)){const p=this.pending,v=p.via,t0=performance.now();v.L.push(dvLen(...v.q[v.L.length]));PF.used+=performance.now()-t0+.01;
+      if(v.L.length===3){const d=v.L[0],w=v.L[1]+v.L[2];if(w>d*1.3&&w>d+8)p.steps=p.steps.filter(x=>x!==v.g);p.via=null;}}
+    if(this.pending&&R.clock>=this.pending.at&&!this.pending.via){
       const p=this.pending;this.pending=null;
       if(p.insert){this.steps.splice(this.si,0,...p.steps);}
       else{this.steps=p.steps;this.si=0;}
@@ -3740,7 +3735,7 @@ Object.assign(Player.prototype,{
     if(this.vj){const v=this.vj,k=1-v.t/v.T;this.jy=Math.max(0,v.h+(ML.H[v.L][z2r(v.z)*N+x2c(v.x)]-v.h)*k+Math.sin(Math.PI*k)*v.j-hAtPlayer(this,this.x,this.z));}
     if(this.csT>0)this.csT-=dt;
     if(this.jumpCd>0)this.jumpCd-=dt;
-    if(TAC.fi&&this.alive&&!this.moving&&!this.manual&&!this.planting&&!this.defusing&&!(this.airT>0)&&!(this.climbT>0))for(const q of this.team.players)if(q!==this&&q.alive&&(q.slot<this.slot||q.manual||q.planting||q.defusing)){ // parado em cima do colega: abre espaço
+    if(TAC.fi&&this.alive&&!this.moving&&!this.planting&&!this.defusing&&!(this.airT>0)&&!(this.climbT>0))for(const q of this.team.players)if(q!==this&&q.alive&&(this.manual?q.manual&&q.slot<this.slot:q.slot<this.slot||q.manual||q.planting||q.defusing)){ // parado em cima do colega: abre espaço
       const ex=this.x-q.x,ez=this.z-q.z,e=Math.hypot(ex,ez);if(e>=1||Math.abs(hAtPlayer(this,this.x,this.z)-hAtPlayer(q,q.x,q.z))>1.2)continue;
       const a0=e>.05?Math.atan2(ex,ez):this.slot*1.3;for(const da of [0,1.1,-1.1,2.2,-2.2,3.1]){const nx=this.x+Math.sin(a0+da)*dt*1.6,nz=this.z+Math.cos(a0+da)*dt*1.6;if(clearAt(nx,nz,.7)&&!climbAt(nx,nz)&&walkable(this.x,this.z,nx,nz,this.pathUpper)){this.x=nx;this.z=nz;break;}}
       break;}
@@ -4514,8 +4509,8 @@ class Team{
     if(G.R&&!G.R.planted&&!G.R.ctRot&&cand.length)G.R.ctRot={site,t:G.R.clock};
     const tk_=[];cand.forEach((p,i)=>{let sp=spots[i%spots.length];if(TAC.sp){const q=this.ctSpot(p,site,tk_);if(q){tk_.push(q);sp=[q,q.look];}}p.rot={R:G.R,s:site,t:G.R.clock};
       const pre=((i===0)&&site==='B'&&p.nades.smoke>0&&PLACES[MC.rotMid]&&Math.hypot(p.x-PLACES[MC.rotMid].x,p.z-PLACES[MC.rotMid].z)<46)?[util('smoke',MC.rotMid)]:((i===0)&&p.nades.flash>0&&Math.random()<.5?[util('flash',stage)]:[]);
-      const dv=TAC.dv?dvLen(p,sp[0],p):0,via=dv&&dvLen(p,stage,p)+dvLen(stage,sp[0]); // só passa pelo ponto de apoio se ele fica no caminho
-      this.give(p,[...pre,...(dv&&via>dv*1.3&&via>dv+8?[]:[go(stage,'run')]),hold(sp[0],sp[1])],{});});
+      const g=go(stage,'run');this.give(p,[...pre,g,hold(sp[0],sp[1])],{});
+      if(TAC.dv&&p.pending&&p.pending.steps.includes(g))p.pending.via={g,q:[[p,sp[0],p],[p,stage,p],[stage,sp[0]]],L:[]};});
     return cand.length;
   }
   retake(o){
