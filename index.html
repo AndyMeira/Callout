@@ -1535,12 +1535,11 @@ const MC=IS_MIR?MIRAGE.MC:{
 };
 const laneN=(c,r,seed)=>{const s=Math.sin(((c/(5*GS)|0)*127.1+(r/(5*GS)|0)*311.7+seed*74.7))*43758.5453;return s-Math.floor(s);};
 /* v200b: tabela por seed (mesmos valores de laneN, sem recalcular seno a cada vizinho do A*) */
-const LANE_T=new Map();
+const LANE_T=new Map(),LAN_B=5*GS,LAN_N=Math.ceil(N/LAN_B),LAN_I=new Uint16Array(N*N); // o valor é um só por bloco de LAN_B casas: guarda por bloco (LAN_I diz o bloco de cada casa)
+for(let r=0;r<N;r++)for(let c=0;c<N;c++)LAN_I[r*N+c]=((r/LAN_B)|0)*LAN_N+((c/LAN_B)|0);
 function laneT(seed){let t=LANE_T.get(seed);if(t)return t;
   if(LANE_T.size>24)LANE_T.clear();
-  t=new Float64Array(N*N);const B=5*GS;
-  for(let br=0;br*B<N;br++)for(let bc=0;bc*B<N;bc++){const v=laneN(bc*B,br*B,seed);
-    for(let r=br*B;r<Math.min(N,(br+1)*B);r++)for(let c=bc*B;c<Math.min(N,(bc+1)*B);c++)t[r*N+c]=v;}
+  t=new Float64Array(LAN_N*LAN_N);for(let r=0;r<LAN_N;r++)for(let c=0;c<LAN_N;c++)t[r*LAN_N+c]=laneN(c*LAN_B,r*LAN_B,seed);
   LANE_T.set(seed,t);return t;}
 /* v222: fila do A* em vetor fixo e compartilhado (mesma ordem de saída; as buscas nunca se aninham) */
 class Heap{
@@ -1604,7 +1603,7 @@ let UNR={};
 let gridSig=null;
 function pathReset(){ // no começo do round: só esquece se a grade mudou (o mapa 3D pode terminar de carregar depois do início)
   let h=0;for(const a of ML?[...ML.S,...ML.H]:[solid,HT,HTU,USOL])if(a)for(let i=0;i<a.length;i++)h=(h*31+a[i]*1000)|0;
-  if(h!==gridSig){gridSig=h;UNR={};DVM.clear();dvPre.i=dvPre.j=0;PCOST=[null,null];}}
+  if(h!==gridSig){gridSig=h;UNR={};DVM.clear();dvPre.i=dvPre.j=0;PCOST=[null,null];VIZ=[];FOLGA=new Map();}}
 function unrFind(key,si,ei,eL){const NN=N*N;for(const m of UNR[key]||[])if(m[si]&&!(ML?(eL>=0?m[eL*NN+ei]:m[ei]||m[NN+ei]):m[ei]))return m;return null;}
 function unrAdd(key,closed){const l=UNR[key]=UNR[key]||[];if(l.length<8)l.push(closed);}
 function unrNear(m,ec,er){const NN=N*N;let b=1e9;for(let i=0;i<m.length;i++)if(m[i]){const k=i%NN,d=hyp(k%N-ec,((k/N)|0)-er);if(d<b)b=d;}return b;}
@@ -1618,42 +1617,58 @@ const ASTAR_MAX=1e9;let HW=1.3; // v200b: heurística levemente inflada: ~25% me
    refazia a mesma rota e ficava dançando. BF: 0 = cabe andando, .9 = cabe de lado, 7 = não cabe (só se não houver outro caminho) */
 let BF_=null;
 function bfGrid(){if(BF_)return BF_;const B=new Float32Array(N*N);for(let r=0;r<N;r++)for(let c=0;c<N;c++){const i=r*N+c;if(solid[i])continue;const x=c2x(c),z=r2z(r);B[i]=clearAt(x,z,.7)?0:clearAt(x,z,.38)?.9:7;}return BF_=B;}
+/* Vizinhos do A* em bits: a grade não muda durante a partida, então as regras de passagem de cada casa são conferidas uma vez só, quando a busca passa
+   por ela. A ordem dos vizinhos, os custos e os desempates são os mesmos de antes: a rota sai igual, sem o engasgo. Por tipo de busca: m = 8 direções
+   que passam, h = é pulo de caixa, e = pula da borda da laje, l = andar de chegada (Mirage), ok = já conferida. pathReset joga fora se a grade mudou */
+const DOF=DIRS.map(d=>d[1]*N+d[0]),DCU=DIRS.map(d=>d[2]);
+let VIZ=[],VIZ_K=[],ST1=null,GEN1=0;
+function vizTab(uk){const K=ML?[ML,ML.S[0],ML.H[0]]:[solid,HT,HTU,USOL,REAL.ctSlabGrid,REAL.ctCeilGrid,BF_];
+  if(K.length!==VIZ_K.length||K.some((q,i)=>q!==VIZ_K[i])){VIZ=[];VIZ_K=K;}
+  const n=(ML?2:1)*N*N,u=()=>new Uint8Array(n);return VIZ[uk]||(VIZ[uk]={m:u(),ok:u(),h:!ML&&uk&4?u():null,e:!ML&&uk&2?u():null,l:ML?u():null});}
+function vizCells(V,cur,win,upper){
+  const cc=cur%N,cr=(cur/N)|0,H=upper&&HTU?HTU:HT;let m=0,h=0,e=0;
+  for(let i=0;i<8;i++){const d=DIRS[i],nc=cc+d[0],nr=cr+d[1];
+    const hopC=HOPM&&solid[nr*N+nc]===2&&nc>0&&nr>0&&nc<N-1&&nr<N-1;
+    if(solidCell(nc,nr)&&!hopC||HBAN[nr*N+nc])continue;
+    if(upper&&USOL&&USOL[nr*N+nc])continue; // v207f: parede do andar de cima (malha 3D)
+    if(CLIMB[nr*N+nc]&&!win)continue; // degraus/peitoril da janela só em rotas marcadas (win)
+    if(!win&&!hopC&&H[nr*N+nc]-H[cur]>1.35)continue;
+    if(hopC&&!win&&H[nr*N+nc]-H[cur]>1.7)continue; // v212: caixa pulável não vira escada para um desnível (travava o CT na Rampa CT) // despenhado não é escada: só sobe rampa/escada de verdade (descer sempre pode)
+    let edgeJ=false;
+    if(!upper&&!hopC&&H[cur]-H[nr*N+nc]>1.35){const SGa=REAL.ctSlabGrid,ni_=nr*N+nc;
+      if(SGa&&SGa[ni_]>0&&SGa[ni_]-HT[ni_]>2)continue;} // não cai para baixo da laje pela lateral dela
+    if(upper&&!hopC&&H[cur]-H[nr*N+nc]>1.35){
+      /* na Varanda: atravessar o próprio piso é proibido; pular para o
+         spawn CT só pela BORDA (célula de laje -> célula fora da laje) */
+      if(!slabEdge(cur,nr*N+nc))continue;
+      edgeJ=true;
+    }
+    if(d[0]&&d[1]&&((solidCell(cc+d[0],cr)&&!(HOPM&&solid[cr*N+cc+d[0]]===2))||(solidCell(cc,cr+d[1])&&!(HOPM&&solid[(cr+d[1])*N+cc]===2))))continue;
+    m|=1<<i;if(hopC)h|=1<<i;if(edgeJ)e|=1<<i;
+  }
+  V.m[cur]=m;if(V.h)V.h[cur]=h;if(V.e)V.e[cur]=e;V.ok[cur]=1;return m;
+}
 function astarCells(sc,sr,ec,er,seed,win,upper,best){
   const BF=TAC.dr?bfGrid():null;
   const uk=(win?1:0)+(upper?2:0)+(HOPM?4:0),um=unrFind(uk,sr*N+sc,er*N+ec,-1);if(um&&!best)return null;
-  const LT_=seed?laneT(seed):null,BC=baseCost(0),FG=fireGrid(),dMin=um?unrNear(um,ec,er):-1;
-  G_.fill(1e9);CLOSED.fill(0);PAR.fill(-1);
-  const h=new Heap(),si=sr*N+sc,ei=er*N+ec,H=upper&&HTU?HTU:HT;
-  G_[si]=0;h.push(0,si);let bI=si,bD=1e9;
+  const LT_=seed?laneT(seed):null,BC=baseCost(0),FG=fireGrid(),dMin=um?unrNear(um,ec,er):-1,EX=PF_EX;
+  if(!ST1)ST1=new Uint32Array(N*N);const g1=++GEN1,V=vizTab(uk),M=V.m,OK=V.ok,VH=V.h,VE=V.e;
+  const h=new Heap(),si=sr*N+sc,ei=er*N+ec;
+  ST1[si]=g1;CLOSED[si]=0;PAR[si]=-1;G_[si]=0;h.push(0,si);let bI=si,bD=1e9;
   while(h.size){
     const cur=h.pop();if(CLOSED[cur])continue;CLOSED[cur]=1;
     if(cur===ei)break;
     const cc=cur%N,cr=(cur/N)|0;
     if(best){const dd=hyp(cc-ec,cr-er);if(dd<bD){bD=dd;bI=cur;if(dd===dMin)break;}}
-    for(const d of DIRS){
-      const nc=cc+d[0],nr=cr+d[1];
-      const hopC=HOPM&&solid[nr*N+nc]===2&&nc>0&&nr>0&&nc<N-1&&nr<N-1;
-      if(solidCell(nc,nr)&&!hopC||HBAN[nr*N+nc])continue;
-      if(upper&&USOL&&USOL[nr*N+nc])continue; // v207f: parede do andar de cima (malha 3D)
-      if(CLIMB[nr*N+nc]&&!win)continue; // degraus/peitoril da janela só em rotas marcadas (win)
-      if(!win&&!hopC&&H[nr*N+nc]-H[cur]>1.35)continue;
-      if(hopC&&!win&&H[nr*N+nc]-H[cur]>1.7)continue; // v212: caixa pulável não vira escada para um desnível (travava o CT na Rampa CT) // despenhado não é escada: só sobe rampa/escada de verdade (descer sempre pode)
-      let edgeJ=false;
-      if(!upper&&!hopC&&H[cur]-H[nr*N+nc]>1.35){const SGa=REAL.ctSlabGrid,ni_=nr*N+nc;
-        if(SGa&&SGa[ni_]>0&&SGa[ni_]-HT[ni_]>2)continue;} // não cai para baixo da laje pela lateral dela
-      if(upper&&!hopC&&H[cur]-H[nr*N+nc]>1.35){
-        /* na Varanda: atravessar o próprio piso é proibido; pular para o
-           spawn CT só pela BORDA (célula de laje -> célula fora da laje) */
-        if(!slabEdge(cur,nr*N+nc))continue;
-        edgeJ=true;
-      }
-      if(d[0]&&d[1]&&((solidCell(cc+d[0],cr)&&!(HOPM&&solid[cr*N+cc+d[0]]===2))||(solidCell(cc,cr+d[1])&&!(HOPM&&solid[(cr+d[1])*N+cc]===2))))continue;
-      const ni=nr*N+nc;if(CLOSED[ni])continue;
-      const g=G_[cur]+d[2]*(BC[ni]+(LT_?LT_[ni]*.9:0)+(PF_EX?PF_EX[ni]*EXPO_W:0)+(FG?FG[ni]:0)+(BF?BF[ni]:0))+(hopC?(solid[cur]===2?.5:HOPC[ni]?2.5:8):0)+(edgeJ?6:0);
-      if(g<G_[ni]){G_[ni]=g;PAR[ni]=cur;h.push(g+hyp(nc-ec,nr-er)*HW,ni);}
+    const m=OK[cur]?M[cur]:vizCells(V,cur,win,upper),gc=G_[cur],vh=VH?VH[cur]:0,ve=VE?VE[cur]:0;
+    for(let i=0;i<8;i++){if(!(m&1<<i))continue;
+      const ni=cur+DOF[i],novo=ST1[ni]!==g1;if(!novo&&CLOSED[ni])continue;
+      const g=gc+DCU[i]*(BC[ni]+(LT_?LT_[LAN_I[ni]]*.9:0)+(EX?EX[ni]*EXPO_W:0)+(FG?FG[ni]:0)+(BF?BF[ni]:0))+(vh&1<<i?(solid[cur]===2?.5:HOPC[ni]?2.5:8):0)+(ve&1<<i?6:0);
+      if(novo){ST1[ni]=g1;CLOSED[ni]=0;}else if(g>=G_[ni])continue;
+      G_[ni]=g;PAR[ni]=cur;const a=(ni%N)-ec,b=((ni/N)|0)-er;h.push(g+HYP[(b<0?-b:b)*N+(a<0?-a:a)]*HW,ni);
     }
   }
-  let ei2=ei;if(PAR[ei]===-1&&si!==ei){if(!best)unrAdd(uk,CLOSED.slice());if(!best||bI===si)return null;ei2=bI;}
+  let ei2=ei;if((ST1[ei]!==g1||PAR[ei]===-1)&&si!==ei){if(!best){const m=new Uint8Array(N*N);for(let i=0;i<N*N;i++)if(ST1[i]===g1)m[i]=CLOSED[i];unrAdd(uk,m);}if(!best||bI===si)return null;ei2=bI;}
   const out=[];let i=ei2;while(i!==-1){out.push(i);i=PAR[i];}
   out.reverse();return out;
 }
@@ -1674,17 +1689,28 @@ function clearH(x,z,rad){ // vale pular por cima de caixa baixa (tipo 2); nunca 
   const t=(px,pz)=>{const c=Math.floor((px+HALF)/CELL),r=Math.floor((pz+HALF)/CELL);if(c<0||r<0||c>=N||r>=N)return 1;const v=solid[r*N+c];return v===0||v===2?0:1;};
   return !(t(x,z)||t(x+rad,z+rad)||t(x-rad,z+rad)||t(x+rad,z-rad)||t(x-rad,z-rad));
 }
+/* folga(): 1 = nenhuma parede num bloco de 5x5 casas, e aí clearAt(x,z,.85) só pode dar verdadeiro (o raio não passa de 2 casas): poupa 25 testes por passo de
+   meio metro. Uma tabela por andar; pathReset joga fora se a grade mudou. altG: a conta de hAtGround/hAtUpper, sem criar função a cada amostra */
+let FOLGA=new Map();
+function folga(){let t=FOLGA.get(solid);if(t)return t;t=new Uint8Array(N*N);
+  for(let r=2;r<N-2;r++)for(let c=2;c<N-2;c++){let o=1;for(let a=-2;a<=2&&o;a++)for(let b=-2;b<=2;b++)if(solid[(r+a)*N+c+b]>0){o=0;break;}t[r*N+c]=o;}
+  FOLGA.set(solid,t);return t;}
+function altG(H,x,z){
+  const fc=(x+HALF)/CELL-.5,fr=(z+HALF)/CELL-.5,c0=Math.floor(fc),r0=Math.floor(fr),tc=fc-c0,tr=fr-r0;
+  if(c0<0||r0<0||c0>N-2||r0>N-2){const g=(c,r)=>H[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))];return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;}
+  const k=r0*N+c0;return (H[k]*(1-tc)+H[k+1]*tc)*(1-tr)+(H[k+N]*(1-tc)+H[k+N+1]*tc)*tr;
+}
 function walkable(ax,az,bx,bz,upper){
+  const F=folga(),HA=upper&&HTU?HTU:HT;
   const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.55));
-  let ph=upper?hAtUpper(ax,az):hAtGround(ax,az),pc=z2r(az)*N+x2c(ax); // v242: conta desde o pé (o 1º passo passava sem conferir: colado na mureta, "ia reto" por cima dela para sempre)
+  let ph=altG(HA,ax,az),pc=z2r(az)*N+x2c(ax); // v242: conta desde o pé (o 1º passo passava sem conferir: colado na mureta, "ia reto" por cima dela para sempre)
   if(!ML&&ph!==null&&Math.max(ax,bx)>-7&&Math.min(ax,bx)<1&&Math.max(az,bz)>-20&&Math.min(az,bz)<8){ // v249: mureta do Meio, célula por célula (de meio em meio metro o degrau escapava: o bot subia, era devolvido e ficava indo e voltando), com folga para os lados
     const m=Math.ceil(d/.12),ox=d>0?(bz-az)/d*.25:0,oz=d>0?(ax-bx)/d*.25:0;for(const o of [0,1,-1]){let q=-1;for(let i=0;i<=m;i++){const x=ax+(bx-ax)*i/m+ox*o,z=az+(bz-az)*i/m+oz*o,k=z2r(z)*N+x2c(x);if(k!==q){if(q>=0&&x>-7&&x<1&&z>-20&&z<8&&HT[k]-HT[q]>1.35)return false;q=k;}}}}
   for(let i=1;i<=n;i++){const t=i/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t;
-    if(!clearAt(x,z,.85))return false;
-    const h=upper?hAtUpper(x,z):hAtGround(x,z);
-    if(!ML&&ph!==null&&x>-7&&x<1&&z>-20&&z<8&&HT[z2r(z)*N+x2c(x)]-HT[pc]>1.35)return false; // v224: beirada da Varanda e lados das caixas do Meio
+    const ci=z2r(z)*N+x2c(x);if(!F[ci]&&!clearAt(x,z,.85))return false;
+    const h=altG(HA,x,z);
+    if(!ML&&ph!==null&&x>-7&&x<1&&z>-20&&z<8&&HT[ci]-HT[pc]>1.35)return false; // v224: beirada da Varanda e lados das caixas do Meio
     if(ph!==null&&h-ph>1)return false; // não escala despenhado em linha reta (descer pode)
-    const ci=z2r(z)*N+x2c(x);
     if(upper&&USOL&&USOL[ci])return false;
     if(upper&&ph!==null&&ph-h>1.35&&!slabEdge(pc,ci))return false; // não corta da Varanda para o CT (só pula pela borda)
     if(!upper&&ph!==null&&ph-h>1.35){const SGa=REAL.ctSlabGrid;if(SGa&&SGa[ci]>0&&SGa[ci]-HT[ci]>2)return false;}
@@ -1695,40 +1721,48 @@ function walkable(ax,az,bx,bz,upper){
 /* v188: A* por (célula, andar) na Mirage. Vizinho de dois andares mantém o
    andar se a célula atual também é de dois andares; senão entra no andar mais
    perto do pé (não atravessa piso). Escada de mão liga pé e topo. */
-let G2=null,CL2=null,PA2=null,ST2=null,GEN2=0,LADAT=null;
+let G2=null,CL2=null,PA2=null,ST2=null,GEN2=0,LADAT=null,LADF=null;
+function vizML(V,cur,win){const S=ML.S,H=ML.H,NN=N*N,two=kk=>!S[0][kk]&&!S[1][kk]&&Math.abs(H[0][kk]-H[1][kk])>=.5;
+  const L=cur>=NN?1:0,k=cur-L*NN,cc=k%N,cr=(k/N)|0,hc=H[L][k],tw=two(k);let m=0,l=0;
+  for(let i=0;i<8;i++){const d=DIRS[i];
+    const nc=cc+d[0],nr=cr+d[1];if(nc<0||nr<0||nc>=N||nr>=N)continue;const nk=nr*N+nc;
+    const nL=tw&&two(nk)?L:layerFor(nk,hc,L);if(S[nL][nk])continue;
+    const dh=H[nL][nk]-hc;if((!win&&dh>1.35)||dh<-4.2)continue;
+    if(d[0]&&d[1]&&(S[L][cr*N+nc]||S[L][(cr+d[1])*N+cc]))continue;
+    /* v192: só proíbe célula onde o corpo não cabe; corredor estreito (Mirage em
+       escala real: Rampa T, Beco do Palácio, Mercado) era vetado e a rota dava
+       a volta no mapa — agora só custa um pouco mais (penalidade abaixo) */
+    // v193: corpo de 0,5 m cabe em vão de 1 célula livre (CLEAR 1); a folga vira só custo
+    m|=1<<i;if(nL)l|=1<<i;
+  }
+  V.m[cur]=m;V.l[cur]=l;V.ok[cur]=1;return m;
+}
 function astarML(sc,sr,sL,ec,er,seed,win,eL,best){
   const uk=win?1:0,um=unrFind(uk,sL*N*N+sr*N+sc,er*N+ec,eL);if(um&&!best)return null;
-  const LT_=seed?laneT(seed):null,BC=[baseCost(0),baseCost(1)],FG=fireGrid(),dMin=um?unrNear(um,ec,er):-1;
+  const LT_=seed?laneT(seed):null,B0=baseCost(0),B1=baseCost(1),FG=fireGrid(),dMin=um?unrNear(um,ec,er):-1,EX=PF_EX;
   const NN=N*N;if(!G2){G2=new Float32Array(2*NN);CL2=new Uint8Array(2*NN);PA2=new Int32Array(2*NN);ST2=new Uint32Array(2*NN);
-    LADAT=new Map();for(const l of ML.lad){for(const kk of [l.bk,l.tk]){if(!LADAT.has(kk))LADAT.set(kk,[]);LADAT.get(kk).push(l);}}}
-  GEN2++;const touch=i=>{if(ST2[i]!==GEN2){ST2[i]=GEN2;G2[i]=1e9;CL2[i]=0;PA2[i]=-1;}};let exp=0;
+    LADAT=new Map();LADF=new Uint8Array(NN);for(const l of ML.lad){for(const kk of [l.bk,l.tk]){LADF[kk]=1;if(!LADAT.has(kk))LADAT.set(kk,[]);LADAT.get(kk).push(l);}}}
+  const g2=++GEN2,V=vizTab(uk),M=V.m,ML_=V.l,OK=V.ok;let exp=0;
   const S=ML.S,H=ML.H,hp=new Heap(),si=sL*NN+sr*N+sc,ei=er*N+ec;
-  const two=kk=>!S[0][kk]&&!S[1][kk]&&Math.abs(H[0][kk]-H[1][kk])>=.5;
-  touch(si);G2[si]=0;hp.push(0,si);let end=-1,bI=si,bD=1e9;
-  const relax=(cur,nn,cost)=>{touch(nn);if(CL2[nn])return;const g=G2[cur]+cost;if(g<G2[nn]){G2[nn]=g;PA2[nn]=cur;const k=nn%NN;hp.push(g+hyp(k%N-ec,((k/N)|0)-er)*HW,nn);}};
+  ST2[si]=g2;CL2[si]=0;PA2[si]=-1;G2[si]=0;hp.push(0,si);let end=-1,bI=si,bD=1e9;
+  const relax=(cur,nn,cost)=>{const novo=ST2[nn]!==g2;if(novo){ST2[nn]=g2;G2[nn]=1e9;CL2[nn]=0;PA2[nn]=-1;}else if(CL2[nn])return;const g=G2[cur]+cost;if(g<G2[nn]){G2[nn]=g;PA2[nn]=cur;const k=nn%NN;hp.push(g+hyp(k%N-ec,((k/N)|0)-er)*HW,nn);}};
   while(hp.size){
     const cur=hp.pop();if(CL2[cur])continue;CL2[cur]=1;if(++exp>ASTAR_MAX)return null;
     const L=cur>=NN?1:0,k=cur-L*NN;if(k===ei&&(eL===undefined||eL<0||L===eL)){end=cur;break;}
     if(best){const dd=hyp(k%N-ec,((k/N)|0)-er);if(dd<bD){bD=dd;bI=cur;if(dd===dMin)break;}}
-    const cc=k%N,cr=(k/N)|0,hc=H[L][k],tw=two(k);
-    for(const d of DIRS){
-      const nc=cc+d[0],nr=cr+d[1];if(nc<0||nr<0||nc>=N||nr>=N)continue;const nk=nr*N+nc;
-      const nL=tw&&two(nk)?L:layerFor(nk,hc,L);if(S[nL][nk])continue;
-      const dh=H[nL][nk]-hc;if((!win&&dh>1.35)||dh<-4.2)continue;
-      if(d[0]&&d[1]&&(S[L][cr*N+nc]||S[L][(cr+d[1])*N+cc]))continue;
-      /* v192: só proíbe célula onde o corpo não cabe; corredor estreito (Mirage em
-         escala real: Rampa T, Beco do Palácio, Mercado) era vetado e a rota dava
-         a volta no mapa — agora só custa um pouco mais (penalidade abaixo) */
-      // v193: corpo de 0,5 m cabe em vão de 1 célula livre (CLEAR 1); a folga vira só custo
-
-      relax(cur,nL*NN+nk,d[2]*(BC[nL][nk]+(LT_?LT_[nk]*.9:0)+(PF_EX?PF_EX[nk]*EXPO_W:0)+(FG?FG[nk]:0)));
+    const m=OK[cur]?M[cur]:vizML(V,cur,win),lb=ML_[cur],gc=G2[cur];
+    for(let i=0;i<8;i++){if(!(m&1<<i))continue;
+      const nk=k+DOF[i],up=lb&1<<i,nn=up?nk+NN:nk,novo=ST2[nn]!==g2;if(!novo&&CL2[nn])continue;
+      const g=gc+DCU[i]*((up?B1:B0)[nk]+(LT_?LT_[LAN_I[nk]]*.9:0)+(EX?EX[nk]*EXPO_W:0)+(FG?FG[nk]:0));
+      if(novo){ST2[nn]=g2;CL2[nn]=0;}else if(g>=G2[nn])continue;
+      G2[nn]=g;PA2[nn]=cur;const a=(nk%N)-ec,b=((nk/N)|0)-er;hp.push(g+HYP[(b<0?-b:b)*N+(a<0?-a:a)]*HW,nn);
     }
-    const LL=LADAT.get(k);if(LL)for(const l of LL){
+    if(LADF[k]){const hc=H[L][k];for(const l of LADAT.get(k)){
       if(k===l.bk&&Math.abs(hc-l.bh)<1.2){const tL=Math.abs(H[1][l.tk]-l.th)<Math.abs(H[0][l.tk]-l.th)?1:0;if(!S[tL][l.tk])relax(cur,tL*NN+l.tk,l.jp?5:6);}
       if(!l.jp&&k===l.tk&&Math.abs(hc-l.th)<1.2){const bL=Math.abs(H[1][l.bk]-l.bh)<Math.abs(H[0][l.bk]-l.bh)?1:0;if(!S[bL][l.bk])relax(cur,bL*NN+l.bk,4);}
-    }
+    }}
   }
-  if(end<0){if(!best){const m=new Uint8Array(2*NN);for(let i=0;i<2*NN;i++)m[i]=ST2[i]===GEN2?CL2[i]:0;unrAdd(uk,m);}if(!best||bI===si)return null;end=bI;}
+  if(end<0){if(!best){const m=new Uint8Array(2*NN);for(let i=0;i<2*NN;i++)m[i]=ST2[i]===g2?CL2[i]:0;unrAdd(uk,m);}if(!best||bI===si)return null;end=bI;}
   const out=[];let i=end;while(i!==-1){out.push(i);i=PA2[i];}
   return out.reverse();
 }
