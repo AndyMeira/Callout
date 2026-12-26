@@ -1263,9 +1263,9 @@ function hAtUpper(x,z){
 /* v187: piso REAL (malha oficial, 30 cm) perto da altura da grade — olho e
    corpo na altura certa em escada, varanda, caixa; a grade 2D errava até 1,5 m */
 /* resolução da visão 3D (voxel) no plano: VXN×VXN células de VXC m */
-const VXN=+(new URLSearchParams(location.search).get('vxn')||512),VXC=153.6/VXN;const VXS=Math.min(.2,VXC*.6);
+const VXN=512,VXC=153.6/VXN;const VXS=Math.min(.2,VXC*.6);
 /* altura: VXL níveis de -3 m a 16,2 m (VXW palavras de 32 bits por coluna) */
-const VXL=+(new URLSearchParams(location.search).get('vxl')||64),VXD=19.2/VXL,VXW=VXL>>5;
+const VXL=64,VXD=19.2/VXL,VXW=VXL>>5;
 function flAt(x,z){const F=REAL.fl;if(!F)return null;
   const fx=(x+76.8)/VXC-.5,fz=(z+76.8)/VXC-.5,c0=Math.floor(fx),r0=Math.floor(fz),tx=fx-c0,tz=fz-r0;
   let s=0,w=0;for(let i=0;i<4;i++){const c=c0+(i&1),r=r0+(i>>1);if(c<0||r<0||c>=VXN||r>=VXN)continue;const v=F[r*VXN+c];if(v!==v)continue;const ww=((i&1)?tx:1-tx)*((i>>1)?tz:1-tz)+1e-4;s+=v*ww;w+=ww;}
@@ -8035,8 +8035,8 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshBasic
 ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
 const REAL={ground};
 /* ================= T5: GEOMETRIA REAL do CS2 (física) =================
-   Baixa a malha de colisão oficial do mapa (AWGQ, quantizada+deflate, do
-   projeto awpy-data) e monta o que a simulação usa dela: voxels de 30 cm para
+   Baixa pronto (tools/blocos.js, a partir da malha de colisão oficial, projeto
+   awpy-data) o que a simulação usa dela: voxels de 30 cm para
    visão e tiro (rayBlock), o piso fino REAL.fl e, na Dust2, a laje do
    CT/Varanda (dois andares). O movimento continua na grade. O visual do mapa
    é a "planta limpa" logo abaixo. */
@@ -8045,7 +8045,7 @@ const REAL={ground};
   try{
     /* robustez: tenta 3x com cache-bust (o SW pode servir entrada em estado ruim
        ou a carga pode abortar com arquivo grande) */
-    const url='geo-'+(IS_MIR?'mirage':'dust2')+'.bin?v=137';
+    const url='geo-'+(IS_MIR?'mirage':'dust2')+'.bin?v=300';
     let comp=null;
     for(let tent=0;tent<3&&!comp;tent++){
       try{
@@ -8054,137 +8054,37 @@ const REAL={ground};
         comp=new Uint8Array(await r.arrayBuffer());
       }catch(e){await new Promise(r2=>setTimeout(r2,400));}
     }
-    if(!comp||comp.length<64||String.fromCharCode(comp[0],comp[1],comp[2],comp[3])!=='AWGQ')throw 0;
+    if(!comp||comp.length<64||String.fromCharCode(comp[0],comp[1],comp[2],comp[3])!=='CVX1')throw 0;
     const ds=new DecompressionStream('deflate-raw');
-    const raw=new Uint8Array(await new Response(new Blob([comp.slice(60)]).stream().pipeThrough(ds)).arrayBuffer());
-    const nV=(comp[4]|comp[5]<<8|comp[6]<<16|comp[7]<<24)>>>0,nF=(comp[8]|comp[9]<<8|comp[10]<<16|comp[11]<<24)>>>0;
-    const hd=new DataView(comp.buffer,comp.byteOffset,60);
-    const x0=hd.getFloat64(12,true),x1=hd.getFloat64(20,true),y0=hd.getFloat64(28,true),y1=hd.getFloat64(36,true),z0=hd.getFloat64(44,true),z1=hd.getFloat64(52,true);
-    const qv=new Uint16Array(raw.buffer,raw.byteOffset,nV*3); // 0..65535 SEM sinal (int16 estoura metade dos vertices)
-    const fo=Math.ceil(nV*6/4)*4;
-    const fc=new Uint32Array(raw.buffer,raw.byteOffset+fo,nF*3);
-    /* mesma transformação do radar oficial + âncora Z por quantis (idênticas às
-       das tabelas HT: bots e malha coincidem por construção) */
-    /* mesma transformação do radar oficial; escala VERTICAL agora é a MESMA
-       da horizontal (antes o mundo era achatado a ~30%: paredes/portal menor
-       que os bots, que sempre foram tamanho humano real). O e/o são o antigo
-       ×fator de descompressão (dust2 ×3.42702, mirage ×2.86024) — malha e
-       grade HT continuam casadas por construção. */
-    const R_=IS_MIR?{px:-3230,py:1713,sc:5.0,e:.03,o:10.5829}:{px:-2476,py:3239,sc:4.4,e:.034101,o:5.9287};
-    const W=1024*R_.sc;
-    const pos=new Float32Array(nV*3);
-    for(let i=0;i<nV;i++){
-      const wx=x0+qv[i*3]*(x1-x0)/65535,wy=y0+qv[i*3+1]*(y1-y0)/65535,wz=z0+qv[i*3+2]*(z1-z0)/65535;
-      pos[i*3]=(wx-R_.px)/W*153.6-76.8;
-      pos[i*3+1]=R_.e*wz+R_.o;
-      pos[i*3+2]=(R_.py-wy)/W*153.6-76.8;
-    }
+    const raw=new Uint8Array(await new Response(new Blob([comp.slice(4)]).stream().pipeThrough(ds)).arrayBuffer());
     /* v187: OCLUSÃO 3D REAL (Mirage; v189 também Dust2) — a grade 2D não sabe de janela,
        mureta, varanda nem andar de cima: bloqueava duelos clássicos
        (Selva×Escadas, Conector×Topo do Meio, Van×B) e deixava ver através
        do piso. Rasteriza a malha oficial em voxels de 30 cm; visão e bala
        (rayBlock) passam a usar só isto. Movimento continua na grade. */
+    /* arquivo: blocos (bits) e depois o piso fino, a laje e o teto do CT em float, com os 4 bytes de cada número em faixas separadas (comprime melhor) */
+    const nb=VXN*VXN*VXW*4,nf=VXN*VXN+2*N*N;if(raw.length!==nb+nf*4)throw 0;
+    const fb=new Uint8Array(nf*4);for(let j=0;j<4;j++)for(let i=0,o=nb+j*nf;i<nf;i++)fb[4*i+j]=raw[o+i];
+    const pt=(a,n)=>new Float32Array(fb.buffer.slice(a*4,(a+n)*4));
     { /* v189: Dust2 também (erro de duelo ~15% → ~4%) */
-      const VN=VXN,VC=VXC,VL=VXL,VY0=-3,VD=VXD,V=new Uint32Array(VN*VN*VXW),FL=new Float32Array(VN*VN).fill(NaN);
-      for(let f=0;f<nF;f++){const ia=fc[f*3]*3,ib=fc[f*3+1]*3,ic=fc[f*3+2]*3;
-        const ax=pos[ia],ay=pos[ia+1],az=pos[ia+2],bx=pos[ib]-ax,by=pos[ib+1]-ay,bz=pos[ib+2]-az,cx=pos[ic]-ax,cy=pos[ic+1]-ay,cz=pos[ic+2]-az;
-        const ymn=Math.min(ay,ay+by,ay+cy),ymx=Math.max(ay,ay+by,ay+cy);if(ymx<VY0||ymn>VY0+VL*VD)continue;
-        const xmn=Math.min(ax,ax+bx,ax+cx),xmx=Math.max(ax,ax+bx,ax+cx),zmn=Math.min(az,az+bz,az+cz),zmx=Math.max(az,az+bz,az+cz);
-        if(xmx<-76.8||xmn>76.8||zmx<-76.8||zmn>76.8)continue;
-        const L=Math.max(Math.hypot(bx,by,bz),Math.hypot(cx,cy,cz),Math.hypot(bx-cx,by-cy,bz-cz)),n=Math.max(1,Math.min(3200,Math.ceil(L/(VC*.4))));
-        const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx,up=Math.abs(ny)>.6*Math.hypot(nx,ny,nz);
-        for(let i=0;i<=n;i++){const u=i/n;for(let j=0;j<=n-i;j++){const v=j/n;
-          const x=ax+bx*u+cx*v,y=ay+by*u+cy*v,z=az+bz*u+cz*v;
-          const c=Math.floor((x+76.8)/VC),r=Math.floor((z+76.8)/VC),l=Math.floor((y-VY0)/VD);
-          if(c<0||r<0||c>=VN||r>=VN||l<0||l>=VL)continue;
-          /* v256: fresta das Portas do Meio (Dust2). O vão real entre as folhas tem 0,6 m; os voxels engordavam cada ponta e fechavam a linha do AWP */
-          if(!IS_MIR&&x>-6.92&&x<-6.3&&z>-23.4&&z<-20.1&&y>2.05&&y<6.2)continue;
-          V[(r*VN+c)*VXW+(l>>5)]|=1<<(l&31);
-          if(up){const k=r*VN+c,g=HT[Math.min(N-1,Math.floor(r*VC/CELL))*N+Math.min(N-1,Math.floor(c*VC/CELL))],o=FL[k];if(Math.abs(y-g)<1.6&&(o!==o||Math.abs(y-g)<Math.abs(o-g)))FL[k]=y;}}}}
-      REAL.vox=V;REAL.fl=FL;
+      const VN=VXN,VC=VXC,V=new Uint32Array(raw.buffer.slice(0,nb));
+      REAL.vox=V;REAL.fl=pt(0,VN*VN);
       const g=()=>Array.from({length:64},()=>[99,-99]),Z=g(),X=g(),q=VN/64; // até onde vai o cenário: em cada faixa de x (Z) e de z (X)
       for(let r=0;r<VN;r++)for(let c=0;c<VN;c++){let w=0;for(let k=0;k<VXW;k++)w|=V[(r*VN+c)*VXW+k];if(!w)continue;
         const a=Z[c/q|0],b=X[r/q|0],x=c*VC-76.8,z=r*VC-76.8;if(z<a[0])a[0]=z;if(z>a[1])a[1]=z;if(x<b[0])b[0]=x;if(x>b[1])b[1]=x;}
       REAL.bz=Z;REAL.bx=X;}
-    const K_SHELL=4;
-    const DIST=new Int16Array(N*N).fill(-1);
-    {
-      const dq=[];
-      for(let i=0;i<N*N;i++)if(solid[i]!==1){DIST[i]=0;dq.push(i);}
-      for(let h=0;h<dq.length;h++){
-        const k=dq[h],cc=k%N,rr=(k/N)|0,dv=DIST[k];
-        for(const nk of [cc>0?k-1:-1,cc<N-1?k+1:-1,rr>0?k-N:-1,rr<N-1?k+N:-1]){
-          if(nk<0||DIST[nk]>=0)continue;
-          DIST[nk]=dv+1;dq.push(nk);
-        }
-      }
-    }
-    /* faces da laje CT/Varanda (Dust2): topo = piso da Varanda, o resto = fundo/teto do spawn */
-    const iCT=[],iCTd=[];
-    if(!IS_MIR)for(let f=0;f<nF;f++){
-      const a=fc[f*3],b=fc[f*3+1],c=fc[f*3+2];
-      const cx3=(pos[a*3]+pos[b*3]+pos[c*3])/3,cy3=(pos[a*3+1]+pos[b*3+1]+pos[c*3+1])/3,cz3=(pos[a*3+2]+pos[b*3+2]+pos[c*3+2])/3;
-      if(!(cx3>=8&&cx3<=32&&cz3>=-60&&cz3<=-34&&cy3>=7.4&&cy3<=9.6))continue;
-      if(DIST[Math.max(0,Math.min(N-1,(cz3+HALF)/CELL|0))*N+Math.max(0,Math.min(N-1,(cx3+HALF)/CELL|0))]>K_SHELL)continue;
-      const ex=pos[b*3]-pos[a*3],ey=pos[b*3+1]-pos[a*3+1],ez=pos[b*3+2]-pos[a*3+2],fx=pos[c*3]-pos[a*3],fy=pos[c*3+1]-pos[a*3+1],fz=pos[c*3+2]-pos[a*3+2];
-      const nx=ey*fz-ez*fy,ny=ez*fx-ex*fz,nz=ex*fy-ey*fx,Ln=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
-      (ny/Ln>.6?iCT:iCTd).push(a,b,c);
-    }
     /* GRADE DA LAJE CT/VARANDA: usada por rayBlock (visão e tiro) para
        impedir atravessar o piso/teto nos dois sentidos. Só a laje real,
        não todos os telhados do mapa. */
     {
-      const SG=new Float32Array(N*N).fill(-1);
-      for(let f=0;f<iCT.length;f+=3){
-        const ia=iCT[f]*3,ib=iCT[f+1]*3,ic=iCT[f+2]*3;
-        const ax=pos[ia],ay=pos[ia+1],az=pos[ia+2];
-        const bx=pos[ib],bz=pos[ib+2],cx2=pos[ic],cz2=pos[ic+2];
-        const my=(ay+pos[ib+1]+pos[ic+1])/3;
-        const cA=(ax+HALF)/CELL,cB=(bx+HALF)/CELL,cC=(cx2+HALF)/CELL;
-        const rA=(az+HALF)/CELL,rB=(bz+HALF)/CELL,rC=(cz2+HALF)/CELL;
-        const cLo=Math.max(0,Math.floor(Math.min(cA,cB,cC))),cHi=Math.min(N-1,Math.ceil(Math.max(cA,cB,cC)));
-        const rLo=Math.max(0,Math.floor(Math.min(rA,rB,rC))),rHi=Math.min(N-1,Math.ceil(Math.max(rA,rB,rC)));
-        for(let r=rLo;r<=rHi;r++)for(let c=cLo;c<=cHi;c++){
-          const px=(c+.5)*CELL-HALF,pz=(r+.5)*CELL-HALF;
-          const s1=(px-ax)*(bz-az)-(pz-az)*(bx-ax);
-          const s2=(px-bx)*(cz2-bz)-(pz-bz)*(cx2-bx);
-          const s3=(px-cx2)*(az-cz2)-(pz-cz2)*(ax-cx2);
-          if((s1<0||s2<0||s3<0)&&(s1>0||s2>0||s3>0))continue;
-          const k=r*N+c;if(SG[k]<0||my>SG[k])SG[k]=my; // topo mais ALTO da Varanda
-        }
-      }
-      /* v207f: o topo do parapeito da borda leste da Varanda (~7,7 m, 1,4 m abaixo do piso) entrava como laje:
-         o bot ficava preso em cima dele, nem na Varanda nem no chão. Vira chão comum: a borda inteira é beirada
-         de onde se pula para o chão do CT (como nas demos), sem degrau fantasma */
-      for(let k=0;k<N*N;k++){if(!(SG[k]>0)||SG[k]>8.5)continue;const x=(k%N)*CELL-HALF+CELL/2,z=((k/N)|0)*CELL-HALF+CELL/2;
-        if(x>24.5&&x<28&&z>-50&&z<-33){let hiN=false;for(let d=-3;d<=0;d++){const k2=k+d;if(SG[k2]>8.5)hiN=true;}if(hiN)SG[k]=-1;}}
+      const SG=pt(VXN*VXN,N*N); // topo mais alto da Varanda
       REAL.ctSlabGrid=SG;
       /* FUNDO da laje por célula (face de baixo mais baixa). Também marca a
          estrutura sobre o spawn CT ("o spawn fica embaixo do Short"): a malha
          tem ali um fundo a ~8 m e um topo a ~17 m, sem piso andável no nav.
          Ninguém pula da Varanda para dentro dela, e ela bloqueia visão e tiro
          (no mapa real não há visão do A para o B por cima do spawn). */
-      const CB=new Float32Array(N*N).fill(-1);
-      for(let f=0;f<iCTd.length;f+=3){
-        const ia=iCTd[f]*3,ib=iCTd[f+1]*3,ic=iCTd[f+2]*3;
-        const ax=pos[ia],az=pos[ia+2],bx=pos[ib],bz=pos[ib+2],cx2=pos[ic],cz2=pos[ic+2];
-        const my=(pos[ia+1]+pos[ib+1]+pos[ic+1])/3;
-        const cA=(ax+HALF)/CELL,cB=(bx+HALF)/CELL,cC=(cx2+HALF)/CELL;
-        const rA=(az+HALF)/CELL,rB=(bz+HALF)/CELL,rC=(cz2+HALF)/CELL;
-        const cLo=Math.max(0,Math.floor(Math.min(cA,cB,cC))),cHi=Math.min(N-1,Math.ceil(Math.max(cA,cB,cC)));
-        const rLo=Math.max(0,Math.floor(Math.min(rA,rB,rC))),rHi=Math.min(N-1,Math.ceil(Math.max(rA,rB,rC)));
-        for(let r=rLo;r<=rHi;r++)for(let c=cLo;c<=cHi;c++){
-          const px=(c+.5)*CELL-HALF,pz=(r+.5)*CELL-HALF;
-          const s1=(px-ax)*(bz-az)-(pz-az)*(bx-ax);
-          const s2=(px-bx)*(cz2-bz)-(pz-bz)*(cx2-bx);
-          const s3=(px-cx2)*(az-cz2)-(pz-cz2)*(ax-cx2);
-          if((s1<0||s2<0||s3<0)&&(s1>0||s2>0||s3>0))continue;
-          const k=r*N+c;if(CB[k]<0||my<CB[k])CB[k]=my;
-        }
-      }
-      /* v207f: a coluna do parapeito leste também não é "prédio sobre o spawn": sem isso não havia beirada para pular */
-      for(let k=0;k<N*N;k++){if(!(CB[k]>0)||SG[k]>0)continue;const x=(k%N)*CELL-HALF+CELL/2,z=((k/N)|0)*CELL-HALF+CELL/2;
-        if(x>24.5&&x<27&&z>-50&&z<-33&&SG[k-1]>8.5)CB[k]=-1;}
+      const CB=pt(VXN*VXN+N*N,N*N);
       REAL.ctCeilGrid=CB;
       HTU=HT.slice();
       for(let k=0;k<HTU.length;k++)if(SG[k]>0)HTU[k]=SG[k];
@@ -8208,10 +8108,17 @@ const REAL={ground};
    existindo para colisão, visão e tiro (grade + voxels). Onde há dois
    andares (Extended A sobre o spawn CT), o piso de cima fica tracejado.
    */
-if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
+/* o rádio espera o mapa baixar: na rede do celular os dois disputavam */
+let mapaOk;const MAPA=new Promise(r=>mapaOk=r);
+/* depois que a placa de vídeo recebe, a cópia na memória sai (25 MB na Dust2). Se o aparelho derrubar o vídeo (aba em segundo plano), a planta é montada de novo */
+const solta=g=>{for(const a of [...Object.values(g.attributes),g.index])a.onUpload(function(){this.array=null;});};
+const soltaT=t=>{t.onUpdate=()=>{t.image={data:null,width:t.image.width,height:t.image.height,depth:t.image.depth};t.onUpdate=null;};};
+const planta=async()=>{try{
   const tag=QUAL==='low'?'lite':'full';
   const r=await fetch((IS_MIR?'mir-':'d2-')+tag+'.bin?v=239');if(!r.ok)throw 0;
   const comp=new Uint8Array(await r.arrayBuffer());
+  const img=new Image();img.onload=img.onerror=mapaOk;img.src=(IS_MIR?'mir':'d2')+'-tex.jpg?v=206';
+  const rp=fetch((IS_MIR?'mir':'d2')+'-doors.bin?v=238');rp.catch(()=>{});
   const fmt=String.fromCharCode(comp[0],comp[1],comp[2],comp[3]);if(fmt!=='CLD2'&&fmt!=='CLD3')throw 0;const hasM=fmt==='CLD3';
   const raw=await new Response(new Blob([comp.slice(4)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
   const h=new Uint32Array(raw,0,2),nv=h[0],ni=h[1];
@@ -8232,11 +8139,11 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
   let TA=null;
   if(hasM&&renderer.capabilities.isWebGL2)try{
     g.setAttribute('mid',new THREE.BufferAttribute(new Uint8Array(raw,mo,nv),1));
-    const img=new Image();img.src=(IS_MIR?'mir':'d2')+'-tex.jpg?v=206';await img.decode();
+    await img.decode();
     const S=img.width,L=Math.round(img.height/S),cv=document.createElement('canvas');cv.width=S;cv.height=S*L;
-    const cx=cv.getContext('2d');cx.drawImage(img,0,0);const px=cx.getImageData(0,0,S,S*L).data;
+    const cx=cv.getContext('2d');cx.drawImage(img,0,0);const px=cx.getImageData(0,0,S,S*L).data;cv.width=cv.height=0;
     TA=new THREE.DataTexture2DArray(new Uint8Array(px.buffer),S,S,L);TA.format=THREE.RGBAFormat;TA.wrapS=TA.wrapT=THREE.RepeatWrapping;
-    TA.minFilter=THREE.LinearMipmapLinearFilter;TA.magFilter=THREE.LinearFilter;TA.generateMipmaps=true;TA.anisotropy=4;TA.needsUpdate=true;
+    TA.minFilter=THREE.LinearMipmapLinearFilter;TA.magFilter=THREE.LinearFilter;TA.generateMipmaps=true;TA.anisotropy=4;TA.needsUpdate=true;soltaT(TA);
   }catch(e){TA=null;try{console.warn('texturas: falhou',e&&e.message||e);}catch(_){}}
   /* altura do chão por célula: rua = HT; dentro de prédio = rua mais próxima (BFS) */
   const F=new Float32Array(N*N),D=new Int16Array(N*N).fill(-1),Q=[];let mn=1e9,mx=-1e9;
@@ -8276,7 +8183,7 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
       const n=Math.ceil(Math.hypot(P[2]-P[0],P[3]-P[1])/.3)||1;for(let i=0;i<=n;i++)AO[cel(P[1]+(P[3]-P[1])*i/n)*N+cel(P[0]+(P[2]-P[0])*i/n)]=1;}}
   for(let p=0;p<4;p++){const B=new Float32Array(N*N),d=p&1?N:1;for(let k=0;k<N*N;k++)B[k]=(AO[k]*2+(AO[k-d]??0)+(AO[k+d]??0))/4;AO=B;}
   const AT=new THREE.DataTexture(Uint8Array.from(AO,v=>Math.round(v*255)),N,N,THREE.LuminanceFormat);AT.magFilter=AT.minFilter=THREE.LinearFilter;AT.needsUpdate=true;
-  const T=new THREE.DataTexture(TX,N,N,THREE.RGBAFormat,THREE.FloatType);T.magFilter=T.minFilter=THREE.NearestFilter;T.needsUpdate=true;
+  const T=new THREE.DataTexture(TX,N,N,THREE.RGBAFormat,THREE.FloatType);T.magFilter=T.minFilter=THREE.NearestFilter;T.needsUpdate=true;soltaT(T);
   const U={uAO:{value:AT},uH:{value:T},uCut:{value:1.1},uHmin:{value:mn},uHmax:{value:mx},uTex:{value:TA},uTile:{value:IS_MIR?3.2:3.6},uGen:{value:new THREE.Vector2(0,2)}};
   SCP.cut=U.uCut;
   const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -8303,11 +8210,11 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
         {float y=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(vec3(y),gl_FragColor.rgb,1.22)*1.1;
          gl_FragColor.rgb*=1.-.33*smoothstep(.02,.42,texture2D(uAO,(vW.xz+76.8)/153.6).r)*(1.-smoothstep(.2,1.3,vW.y-(upper?hh.g:hh.r)));}
         if(capF)gl_FragColor.rgb=hh.b>0.?vec3(.4,.33,.25):vec3(.245,.225,.205);`);};
-  const nm=new THREE.Mesh(g,mat);nm.name='planta';nm.receiveShadow=true;nm.castShadow=false;nm.frustumCulled=false;
+  const nm=new THREE.Mesh(g,mat);nm.name='planta';nm.receiveShadow=true;nm.castShadow=false;nm.frustumCulled=false;solta(g);
   scene.add(nm);
   /* v233: portas inteiras (folha, batente e arco), sem o corte da planta: malha à parte (tools/d2_visual/mkdoors.py) */
   (async()=>{try{
-    const r=await fetch((IS_MIR?'mir':'d2')+'-doors.bin?v=238');if(!r.ok)throw 0;
+    const r=await rp;if(!r.ok)throw 0;
     const raw=await new Response(new Blob([new Uint8Array(await r.arrayBuffer()).slice(4)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
     const [nv,ni]=new Uint32Array(raw,0,2),q=new Uint16Array(raw,8,nv*3),P=new Float32Array(nv*3);let io=8+nv*10;io+=(4-io%4)%4;
     for(let i=0;i<nv*3;i++)P[i]=q[i]/65535*(i%3===1?60:160)-(i%3===1?20:80);
@@ -8317,10 +8224,12 @@ if(!NOGL&&typeof DecompressionStream!=='undefined')(async()=>{try{
     const dm=mat.clone();dm.polygonOffset=true;dm.polygonOffsetFactor=dm.polygonOffsetUnits=-2;
     dm.onBeforeCompile=sh=>{mat.onBeforeCompile(sh);sh.uniforms.uCut={value:99};sh.fragmentShader=sh.fragmentShader.replace('bool capF=!gl_FrontFacing;','bool capF=false;');};
     dm.customProgramCacheKey=()=>'portas';
-    const d=new THREE.Mesh(dg,dm);d.name='portas';d.receiveShadow=true;d.frustumCulled=false;scene.add(d);
+    const d=new THREE.Mesh(dg,dm);d.name='portas';d.receiveShadow=true;d.frustumCulled=false;solta(dg);scene.add(d);
   }catch(e){try{console.warn('portas: falhou',e&&e.message||e);}catch(_){}}})();
   REAL.ground.position.y=mn-.6;REAL.ground.material.color.setHex(0x1c1e22);
-}catch(e){try{console.warn('d2 planta: falhou',e&&e.message||e);}catch(_){}}})();
+}catch(e){mapaOk();try{console.warn('d2 planta: falhou',e&&e.message||e);}catch(_){}}};
+if(!NOGL&&typeof DecompressionStream!=='undefined'){planta();
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{const L=['planta','portas'].map(n=>scene.getObjectByName(n)).filter(Boolean);if(!L.length)return;for(const o of L)scene.remove(o);planta();});}else mapaOk();
 /* v207e: silhueta de quem está embaixo de outro andar (Passagem do Rato, Sala da Escada, Varanda):
    3 passadas — mapa; silhueta com teste de profundidade invertido (só onde o mapa tapa o boneco); boneco */
 const SIL_L={CT:3,T:4};
@@ -9029,7 +8938,7 @@ function ragPose(m){
 }
 function syncMeshes(){
   // recria quando times mudam (nova partida / troca de lado)
-  for(const k in meshes){if(k==='_for'){continue;}const m=meshes[k];scene.remove(m.g);scene.remove(m.ring);if(m.tring)scene.remove(m.tring);scene.remove(m.line);scene.remove(m.dest);m.tag.remove();delete meshes[k];}
+  for(const k in meshes){if(k==='_for'){continue;}const m=meshes[k];scene.remove(m.g);scene.remove(m.ring);if(m.tring)scene.remove(m.tring);scene.remove(m.line);scene.remove(m.dest);m.line.geometry.dispose();m.dest.geometry.dispose();m.tag.remove();delete meshes[k];}
   for(const t of G.teams)for(const p of t.players)meshes[p.id]=makeMesh(p);
   meshes._for=G.teams.map(t=>t.id+t.side).join();
 }
@@ -9931,8 +9840,10 @@ const SFX=(()=>{
   let gunSet='classic';try{gunSet=localStorage.getItem('callout.guns')||'classic';}catch(e){}
   /* falas de rádio ficam comprimidas na memória e só decodificam na hora (decodificadas seriam ~130 MB) */
   function rawBuf(k,ti){const id=k+'#'+ti;let p=pdec.get(id);if(p){pdec.delete(id);pdec.set(id,p);return p;}
-    const u=praw[k][ti];p=dec(new Uint8Array(u));pdec.set(id,p);if(pdec.size>48)pdec.delete(pdec.keys().next().value);return p;}
+    const u=praw[k][ti];p=dec(new Uint8Array(u));pdec.set(id,p);if(pdec.size>12)pdec.delete(pdec.keys().next().value);return p;}
   function dec(u){return new Promise(res=>{try{ctx.decodeAudioData(u.buffer,b=>res(b),()=>res(null));}catch(e){res(null);}});}
+  /* tiros "reais": comprimidos até alguém escolher (decodificados, ocupam mais que todo o resto do som); o do AK fica pronto porque o botão toca na hora */
+  const tiro=[];function abreTiros(so){for(let i=tiro.length-1;i>=0;i--)if(!so||tiro[i][0].startsWith(so)){const [k,u]=tiro.splice(i,1)[0];dec(u).then(b=>{if(b)(pack[k]=pack[k]||[]).push(b);});}}
   function loadPack(){
     if(packP||!ctx)return;
     const get=f=>fetch(f).then(r=>r.ok?r.json():null).then(async o=>{if(!o)return;
@@ -9941,11 +9852,13 @@ const SFX=(()=>{
       /* decodifica em paralelo (8 de cada vez): em série o rádio levava minutos para ficar pronto */
       const run=async()=>{while(ji<jobs.length){const [k,b64]=jobs[ji++],bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
         if(k[0]==='r'){(praw[k]=praw[k]||[]).push(u);continue;}
+        if(k[0]==='w'){tiro.push([k,u]);if(ji>=jobs.length)abreTiros(gunSet==='real'?'':'w_ak_');continue;}
         const b=await dec(u);if(b)(pack[k]=pack[k]||[]).push(b);}};
       await Promise.all(Array.from({length:8},run));
     }).catch(()=>{});
     /* efeitos primeiro; o rádio (3 vozes por lado, várias frases por fala) vem depois, em arquivo próprio */
-    packP=get('sfx.json?v=251').then(()=>get('radio.json?v=203'));
+    const tr=()=>get('tiros.json?v=300'),rd=()=>MAPA.then(()=>get('radio.json?v=203'));
+    packP=get('sfx.json?v=300').then(()=>gunSet==='real'?tr().then(rd):rd().then(tr));
   }
   function pk(key,x,z,v,o){
     const arr=pack[key];if(!arr||!arr.length||!ctx)return null;o=o||{};
@@ -10077,7 +9990,7 @@ const SFX=(()=>{
       }
       return n;
     },get muted(){return muted;},
-    get gunSet(){return gunSet;},setGunSet(v){gunSet=v;try{localStorage.setItem('callout.guns',v);}catch(e){}},
+    get gunSet(){return gunSet;},setGunSet(v){gunSet=v;if(v==='real')abreTiros();try{localStorage.setItem('callout.guns',v);}catch(e){}},
     setMuted(m){muted=m;if(master)master.gain.value=m?0:.8*TUNE.vol;try{localStorage.setItem('callout.mute',m?'1':'0');}catch(e){}},
     setVol(v){if(master)master.gain.value=muted?0:.8*v;},
     shot(x,z,awp,wk){

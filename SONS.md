@@ -1,6 +1,6 @@
 # Sons do Callout
 
-Todos os sons em `sfx.json` são de uso livre. Nenhum som do CS2 (Valve) é usado.
+Todos os sons em `sfx.json` e `tiros.json` são de uso livre. Nenhum som do CS2 (Valve) é usado.
 
 | Uso | Fonte | Licença |
 |---|---|---|
