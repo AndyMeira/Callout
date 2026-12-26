@@ -199,6 +199,10 @@ table.bt .cost{font:600 12px var(--mono);color:var(--mute);white-space:nowrap}
 .tg:disabled{opacity:.35;cursor:not-allowed}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;align-items:center}
 .bar .sp{flex:1}
+#buyGo{grid-column:1/-1;margin:0}
+@media (max-width:700px),(max-height:520px){#buyGo{position:sticky;bottom:-14px;margin:0 -14px -14px;padding:10px 14px;background:#0e131a;border-top:1px solid var(--line);z-index:2}
+#menuGo{position:fixed;left:0;right:0;bottom:0;z-index:2;padding:10px 4vw calc(10px + env(safe-area-inset-bottom)) calc(16px + max(16px,6vw));background:rgba(14,19,26,.97);border-top:1px solid var(--line)}#buy .card{padding:14px}#menu .in{padding-bottom:84px}
+.tunRow span{flex:1 1 0;min-width:0}.tunRow input{flex:0 1 38%;min-width:0}}
 #bt-time{font:600 13px var(--mono);color:var(--mute);min-width:9em;text-align:right;white-space:nowrap}
 
 #rend{background:transparent;align-items:flex-end;justify-content:center;pointer-events:none}
@@ -474,11 +478,9 @@ body.tls #mini,body.ord #mini{display:none}
           <button class="btn" data-auto="full">Compra cheia</button>
           <button class="btn" data-auto="force">Force</button>
           <button class="btn" data-auto="eco">Eco</button>
-          <span class="sp"></span>
-          <span id="bt-time"></span>
-          <button class="btn primary" id="bGo">Iniciar round <span class="kbd">Enter</span></button>
         </div>
       </div>
+      <div class="bar" id="buyGo"><span class="sp"></span><span id="bt-time"></span><button class="btn primary" id="bGo">Iniciar round <span class="kbd">Enter</span></button></div>
     </div>
   </div>
 
@@ -514,7 +516,7 @@ body.tls #mini,body.ord #mini{display:none}
         <div class="note">Fã-projeto não oficial, sem afiliação com times ou HLTV. A mira e a reação de cada jogador vêm do Rating 3.0 recente da HLTV quando foi possível confirmar. O símbolo ~ marca valores estimados.</div></div>
       <div class="grp"><div class="lbl">Seu lado inicial</div>
         <div class="seg" id="sgSide"><button class="T on" data-v="T">Terroristas</button><button class="CT" data-v="CT">Contra-terroristas</button></div></div>
-      <div class="grp"><div class="lbl">Adversário</div>
+      <div class="grp"><div class="lbl">Dificuldade</div>
         <div class="seg" id="sgDiff"><button data-v="easy">Fácil</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Difícil</button></div></div>
       <div class="grp"><div class="lbl">Formato</div>
         <div class="seg" id="sgFmt"><button data-v="6">Curto · 7 rounds</button><button data-v="12" class="on">Completo · 13 rounds</button></div></div>
@@ -524,7 +526,7 @@ body.tls #mini,body.ord #mini{display:none}
         <label class="btn" style="display:inline-block;cursor:pointer">Escolher pasta de sons<input type="file" id="fSnd" webkitdirectory multiple accept="audio/*" style="display:none"></label>
         <span id="sndInfo" class="lbl" style="margin-left:8px;letter-spacing:.04em"></span>
         <div class="lbl" style="margin-top:4px;letter-spacing:.03em;text-transform:none;opacity:.8">Fica só no seu computador, nada é enviado. Nomes: ak47, m4a4, awp, glock, usp, p250, deagle, mac10, mp9, galil, famas, step, hit, headshot, die, smoke, flash, molotov, boom, plant.</div></div>
-      <button class="btn primary" id="bStart">Iniciar partida</button>
+      <div id="menuGo"><button class="btn primary" id="bStart">Iniciar partida</button></div>
       <ul>
         <li><b>Você não mira.</b> Você é o IGL: define a jogada e dá as calls. O time compra e executa.</li>
         <li><b>Selecione jogadores</b> (teclas 1–5, A = todos), escolha uma ferramenta e clique no mapa ou no radar.</li>
@@ -2240,28 +2242,41 @@ const BODY=[[1.9,0],[1.25,0],[1.25,.36],[1.25,-.36],[1.85,.22],[1.85,-.22],[.6,0
 const FOV_HALF=1.15,VIS_RANGE=74,THROW_R=52; /* v200: alcance medido nas demos: mediana 35–46, p75 ~60 (antes 40) */
 const DIFF={easy:{react:1.25,learn:.15},normal:{react:1,learn:.5},hard:{react:.85,learn:.9}};
 
-function commKind(who,text,cls){
-  if(who==='IGL')return 'igl';
-  if(/^Contato|apoio|pesado/.test(text))return 'alert';
-  if(/^caiu em/.test(text))return 'down';
-  if(/livre\.$/.test(text))return 'clear';
-  if(cls==='warn')return 'warn';
-  return '';
-}
-/* v202: call em texto -> fala de rádio (inglês, como no CS) */
-const RADIO_RX=[[/^Contato|^Passos em|^Bomba caída|^(Um|Dois|Três|Quatro|Cinco) em |^Tomei tiro|^Acertei/,'spotted'],[/[Rr]etake/,'retake'],[/Salva!|guarda!|guardando|^Guardar|Não vale arriscar/,'save'],
-  [/^Executar A|bate A!|plantar no A/,'goa'],[/^Executar B|bate B!|plantar no B/,'gob'],[/^Rotaciona|rotacionou|Troca pro/,'rotate'],[/^Segura/,'hold'],
-  [/Sai(ndo)? do raio/,'fallback'],[/Vou interromper|Ataca o defuse|Vai direto nele|^Tempo acabando/,'push'],[/tenho kit/,'defusing'],[/^Lurk|Dois no meio/,'affirm'],
-  [/^Clutch/,'oneleft'],[/^Peguei a bomba|^(Copiado|Beleza|Fechou|Na call|Tô indo),/,'roger'],[/apoio|pesado/,'taking'],[/livre\.$/,'clear']];
-function radioKey(text){for(const [rx,k] of RADIO_RX)if(rx.test(text))return k;return null;}
-function comm(team,who,text,cls){
+/* RÁDIO. Cada fala tem um tipo: [voz, prioridade na tela]. A voz vem do tipo, não do texto: dá para mudar a frase sem trocar nem perder a voz.
+   0 = só voz (rotina) · 1 = comum: some em duelo e em clutch · 2 = urgente · 3 = muda a call na hora. Sem tipo: a do jogador é rotina (não vai para a tela), a do IGL e a do jogo aparecem */
+const FALA={
+  contato:['spotted',2],passos:['spotted',2],caiuC4:['spotted',2],ajuda:['taking',2],recuo:[null,2],caiu:[null,2],conta:[null,2],clutch:['oneleft',3],
+  plantou:[null,3],plantando:[null,3],plantaCT:['retake',2],ultimoT:['push',3],defuse:[null,3],explode:[null,3],semTempo:['fallback',3],comTempo:[null,2],kit:['defusing',2],
+  mini:[null,3],ordem:[null,2],execA:['goa',2],execB:['gob',2],rotate:['rotate',2],segura:['hold',2],meio:['affirm',2],retake:['retake',2],guarda:['save',2],ataca:['push',2],sai:['fallback',2],
+  guardando:['save',1],plantaA:['goa',1],plantaB:['gob',1],c4:['roger',1],livre:['clear',1],leitura:[null,1],
+  ok:['roger',0],retake0:['retake',0],fuga:['fallback',0],rotina:[null,0]}; // rotina: granada, troca de arma, "tô na troca"
+/* em duelo ou em clutch só entra o que é urgente */
+function quente(t){const R=G.R;if(!t||!R||!R.live||R.over)return false;let n=0;for(const p of t.players)if(p.alive){if(p.target)return true;n++;}return n===1;}
+function comm(team,who,text,cls,tipo,pr){
   if(team&&team!==G.human)return;
-  if(TAC.fi&&!/^caiu/.test(text))for(let i=G.comms.length-1;i>=0&&G.now-G.comms[i].t<8;i--)if(G.comms[i].text===text)return; // ainda está na tela: não repete
-  G.comms.push({t:G.now,who,text,cls:cls||'you',k:commKind(who,text,cls)});G.fx.push({k:'radio',x:0,z:0});
-  if(team&&typeof SFX!=='undefined'&&SFX.voice&&!G.demo){const vk=radioKey(String(text||''));if(vk&&(vk!=='roger'||Math.random()<.3))SFX.voice(team.side,vk,false,who||team.side);}
+  const [voz,p0]=FALA[tipo]||(who&&who!=='IGL'?FALA.rotina:FALA.ordem);let p=pr===undefined?p0:pr;if(p===1&&quente(G.human))p=0;
+  let muda=null;
+  if(TAC.fi&&tipo!=='caiu')for(let i=G.comms.length-1;i>=0&&G.now-G.comms[i].t<8;i--)if(G.comms[i].text===text){if(G.comms[i].p||!p)return;muda=G.comms.splice(i,1)[0];break;} // ainda está na tela: não repete; se só tinha saído na voz, agora aparece
+  G.comms.push(Object.assign(muda||{},{t:G.now,who,text,cls:cls||'you',p,y:tipo,k:who==='IGL'?'igl':tipo==='ajuda'?'alert':tipo==='caiu'?'down':tipo==='livre'?'clear':cls==='warn'?'warn':''}));if(p)G.fx.push({k:'radio',x:0,z:0});
+  if(!muda&&voz&&team&&typeof SFX!=='undefined'&&SFX.voice&&!G.demo&&(voz!=='roger'||Math.random()<.3))SFX.voice(team.side,voz,false,who||team.side);
   if(G.comms.length>40)G.comms.shift();
 }
-function sayAll(text,cls){G.comms.push({t:G.now,who:'',text,cls:cls||'warn'});if(G.comms.length>40)G.comms.shift();}
+function sayAll(text,cls,tipo){G.comms.push({t:G.now,who:'',text,cls:cls||'warn',p:tipo?FALA[tipo][1]:2,y:tipo});if(G.comms.length>40)G.comms.shift();}
+/* o que está na tela agora. No celular, uma por vez: a mais urgente segura o lugar por 2,5 s */
+function radioTela(fone){
+  const q=quente(G.human),L=G.comms.filter(c=>c.p>(q?1:0)&&G.now-c.t<9);if(!fone||L.length<2)return L.slice(-5);
+  let b=null;for(const c of L)if(G.now-c.t<2.5&&(!b||c.p>=b.p))b=c;return [b||L[L.length-1]];
+}
+/* "no long", "na rampa", "do túnel": o nome do mapa com o artigo certo (pr = 'n' ou 'd') */
+const NUM=['Ninguém','Um','Dois','Três','Quatro','Cinco'];
+function lug(n,pr){
+  n=String(n).replace(/^(Site|Bomba) /,'').replace(/[A-ZÀ-Ú][a-zà-ú]+/g,w=>w.toLowerCase());
+  if(/^fora /.test(n))return (pr==='d'?'de ':'')+n;
+  return pr+(/^(portas|escadas) ?/.test(n)?'as ':/^(túneis|arcos|apartamentos)/.test(n)?'os ':/^(esquina|rampa|escada|saída|janela|entrada|bilheteria|tripla|selva|cozinha|van|porta|casa)( |$)/.test(n)?'a ':'o ')+n;
+}
+/* "Dois" se todos foram vistos; "Acho que dois" se algum só foi ouvido */
+const quantos=(n,viu)=>{const t=NUM[Math.min(5,n)];return viu?t:'Acho que '+t.toLowerCase();},visto=v=>v.src==='see'||v.src==='kill';
+const noL=(x,z)=>lug(nearestPlace(x,z),'n'),doL=(x,z)=>lug(nearestPlace(x,z),'d');
 
 function lowCover(a,b){ // mureta/caixa baixa entre a e b, bem perto de a: quem está agachado atrás fica protegido
   const d=Math.hypot(b.x-a.x,b.z-a.z)||1;
@@ -2452,7 +2467,7 @@ class Player{
       else{this.steps=p.steps;this.si=0;}
       this.st=null;this.path=null;this.manual=!!p.manual||p.insert&&this.manual;
       if(!p.insert&&(p.flag||p.manual)){this.saving=p.flag==='saving';this.hunting=p.flag==='hunting';}
-      if(p.ack&&this.team===G.human)comm(this.team,this.name,pick(['Copiado','Beleza','Fechou','Na call','Tô indo'])+', '+p.ack+'.','you');
+      if(p.ack&&this.team===G.human)comm(this.team,this.name,pick(['Copiado','Beleza','Fechou','Na call','Tô indo'])+', '+p.ack+'.','you',/retake/.test(p.ack)?'retake':/^guardando/.test(p.ack)?'guarda':'ok',0);
     }
 
     this.planting=false;this.defusing=false;this.moving=false;this.walking=false;
@@ -2816,7 +2831,7 @@ class Player{
     this.killBy=by&&by!==this?{x:w===HE_W&&this.hx?this.hx.x:by.x,z:w===HE_W&&this.hx?this.hx.z:by.z,head:!!head,w,part:this.hitZ,sd:this.hitS}:null;if(w===HE_W&&this.hx&&!this.killBy)this.killBy={x:this.hx.x,z:this.hx.z,w};this.diedMv=this.moving?this.speed(this.curMode())/(TAC.im?this.tagV:1):0; // para a queda do corpo
 if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=null;this.planting=false;this.defusing=false;
     if(this.hasBomb){this.hasBomb=false;R.bomb.state='dropped';R.bomb.x=this.x;R.bomb.z=this.z;G.fx.push({k:'drop',x:this.x,z:this.z,w:3,d:.4});
-      comm(this.team,'','Bomba caída em '+nearestPlace(this.x,this.z)+'!','warn');}
+      comm(this.team,'','Bomba caiu '+noL(this.x,this.z)+'!','warn','caiuC4');}
     if(by&&by!==this&&by.team!==this.team){
       if(w&&w.slot)memKill(by,this);
       by.k++;by.roundK++;if(head)by.hsK=(by.hsK||0)+1;by.money=Math.min(MONEY_MAX,by.money+w.kr);
@@ -2885,11 +2900,20 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       if(K0&&K0.live&&K0.v===this){K0.live=false;K0.by=by;K0.dur=K0.t+3.4;}else R.killcam={by,v:this,t:0,dur:3.8};
       G.slowT=Math.max(G.slowT||0,2.4);
     }
-    if(!R.over){for(const tm of [this.team,this.team.enemy]){const al=tm.alive(),en=tm.enemy.alive().length;if(al.length===1&&en>=2&&!al[0].cluV){const sv=al[0];sv.cluV=en;sv.clN++;if(G.human&&!G.demo)comm(tm,sv.name,'Clutch 1v'+en+'!','warn');}}}
-    if(TAC.br&&by&&by.team!==this.team)by.team.count(by);
-    comm(this.team,this.name,'caiu em '+nearestPlace(this.x,this.z)+(by?' ('+by.name+').':'.'),this.team.side);
+    if(!R.over){for(const tm of [this.team,this.team.enemy]){const al=tm.alive(),en=tm.enemy.alive().length;if(al.length===1&&en>=2&&!al[0].cluV){const sv=al[0];sv.cluV=en;sv.clN++;if(G.human&&!G.demo)comm(tm,sv.name,'Clutch 1v'+en+'!','warn','clutch');}}}
+    if(TAC.br&&by&&by.team!==this.team)by.team.count(by,this);
+    if(this.team===G.human)comm(this.team,this.name,this.ultima(by,w),this.team.side,'caiu',this.team.alive().length?2:0);
   }
   next(){this.si++;this.st=null;this.path=null;}
+  /* última fala de quem caiu: onde, quantos ele via, bomba e a vida de quem o matou (só se o time acertou nele). Tiro de quem ele não viu é só "tiro do..." */
+  ultima(by,w){
+    const R=G.R,eu=nearestPlace(this.x,this.z),V=this.team.enemy.alive().filter(e=>e===by?this.vis.includes(e):this.vis.includes(e)&&e.seenBy&&e.seenBy[this.team.id]>G.now-.4),t='Caí '+lug(eu,'n')+'.';
+    const viu=by&&by.alive&&V.includes(by);
+    if(!V.length)return by&&by.alive&&by.team!==this.team&&w&&w.slot?t+' Tiro '+doL(by.x,by.z)+', não vi.':t;
+    const e=viu?by:V[0],pl=nearestPlace(e.x,e.z),n=V.length,c4=this.team.side==='CT'&&V.some(q=>q.hasBomb),hp=viu&&!(c4&&n>1)&&by.hp<=60&&by.dmgBy&&this.team.players.some(q=>by.dmgBy[q.id])?Math.max(1,Math.round(by.hp)):0;
+    this.team.fato(pl,n,1,c4);
+    return t+' '+NUM[n]+(pl!==eu?' '+lug(pl,'n'):hp||c4?'':' ali')+(c4?', com a bomba':'')+(hp?(n>1?', um':'')+(n>1||c4||pl!==eu?' com ':', com ')+hp+' de vida':'')+'.';
+  }
   /* peek de verdade: quando há inimigo ouvido/avistado sem linha de visão, abre o ângulo (shoulder, jiggle ou wide swing) e volta */
   pkTry(){
     const R=G.R,home={x:this.x,z:this.z};this.pkCd=R.clock+.8;if(this.team.ppTime&&R.planted)return;
@@ -3456,13 +3480,13 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
               const q=st.sp?null:nadeSpot(s.kind,this,tg);st.sp=1; // sem ângulo daqui: anda até onde tem; se não houver, guarda a granada em vez de jogar errado
               if(q){this.setPath(q.x,q.z,true);st.spot=st.t+2.5;break;}
               this.say='Sem ângulo para a '+UNAME[s.kind];
-              if(this.manual&&this.team.isHuman)comm(this.team,this.name,'Não joguei a '+UNAME[s.kind].toLowerCase()+': daqui não tem ângulo.','warn');
+              if(this.manual&&this.team.isHuman)comm(this.team,this.name,'Não joguei a '+UNAME[s.kind].toLowerCase()+': daqui não tem ângulo.','warn','ordem',s.ped?2:0);
               this.next();break;
             }
             if((!okk)&&(s.kind==='he'||s.kind==='molly')){
 
               this.say='Guardo a '+UNAME[s.kind]+' (quique perigoso)';
-              if(this.manual&&this.team.isHuman)comm(this.team,this.name,'Não joguei a '+UNAME[s.kind].toLowerCase()+': cairia em cima de colega ou em mim.','warn');
+              if(this.manual&&this.team.isHuman)comm(this.team,this.name,'Não joguei a '+UNAME[s.kind].toLowerCase()+': cairia em cima de colega ou em mim.','warn','ordem',s.ped?2:0);
               this.next();break;
             }
           }
@@ -3505,7 +3529,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(R.fireAt(bp.x,bp.z)||R.fireAt(this.x,this.z)){this.say='Esperando o fogo apagar';break;}
         if(bp.defuser&&bp.defuser!==this&&bp.defuser.alive){
           const o_=bp.defuser,late_=bp.t<(o_.kit?5:10)-(o_.defP||0)+.2;
-          if(late_&&this.kit&&bp.t>5.3&&!this.target){o_.defusing=false;o_.defP=0;bp.defuser=null;if(this.team.isHuman)comm(this.team,this.name,'Deixa que eu tenho kit!','you');}
+          if(late_&&this.kit&&bp.t>5.3&&!this.target){o_.defusing=false;o_.defP=0;bp.defuser=null;if(this.team.isHuman)comm(this.team,this.name,'Deixa que eu tenho kit!','you','kit');}
           else{this.say='Cobrindo defuse';break;}
         }
         if(!this.manual){
@@ -4110,7 +4134,7 @@ Object.assign(Player.prototype,{
     if(fails.length<2)return;
     const alt=this.altRoute();
     if(alt){this.steps.splice(this.si+1,this.steps.length,...alt.steps);this.say='Trocando de rota: '+alt.name;
-      if(this.team===G.human)comm(this.team,this.name,'Mudando pra '+alt.name+', aqui tá fechado.',this.team.side);}
+      if(this.team===G.human)comm(this.team,this.name,'Aqui tá fechado. Nova rota: '+alt.name+'.',this.team.side,'leitura');}
   },
   defSafe(bp,need){
     const R=G.R,en=this.team.enemy.players.filter(e=>e.alive);
@@ -4166,7 +4190,7 @@ Object.assign(Player.prototype,{
       }
       if(this.chkLook)this.face+=clamp(angDiff(this.face,this.chkA),-8*dt,8*dt);
       if(this.chkT<=0){const tm=this.team;tm.cleared=tm.cleared||{};tm.cleared[this.chkN]={t:R.clock,r:G.roundNo};
-        if(this.team===G.human&&Math.random()<.45)comm(this.team,this.name,this.chkN+' livre.',this.team.side);}
+        if(this.team===G.human&&Math.random()<.45)comm(this.team,this.name,'Livre '+lug(this.chkN,'n')+'.',this.team.side,'livre');}
       return true;
     }
 
@@ -4270,7 +4294,9 @@ class Team{
     const cand=this.players.filter(p=>p.alive&&p!==by&&!p.manual&&!p.target&&!p.vis.length&&!p.pending&&!p.planting&&!p.defusing&&!p.saving&&!p.hunting&&p.flashT<=0&&(p.supUntil||0)<R.clock&&!climbAt(p.x,p.z)&&!(p.steps[p.si]&&['util','plant','defuse','pickup','grab'].includes(p.steps[p.si].t))&&!(tg&&p.hasBomb)).map(p=>({p,d:Math.hypot(p.x-cx,p.z-cz)})).filter(o=>o.d>7&&o.d<lim).sort((a,b)=>(a.d-((a.p.roleKey==='support')?6:0))-(b.d-((b.p.roleKey==='support')?6:0)));
     // todo mundo por perto vira o olhar para o contato (reação mais rápida)
     for(const q of this.players)if(q.alive&&q!==by&&!q.target&&!q.alert&&Math.hypot(q.x-cx,q.z-cz)<38)q.alert={x:cx,z:cz,t:1.5};
-    if(this.isHuman&&n>=2&&R.clock-(this.helpT||-99)>6){this.helpT=R.clock;comm(this,by.name,pick(['Dois em '+nearestPlace(cx,cz)+', preciso de apoio!','Tá pesado em '+nearestPlace(cx,cz)+', vem gente!','Vários em '+nearestPlace(cx,cz)+'! Não dá pra segurar sozinho.']),this.side);}
+    if(this.isHuman&&n>=2&&R.clock-(this.helpT||-99)>6){this.helpT=R.clock;const y=pick(['contato','ajuda','ajuda']),V=this.vistos(cx,cz),m=this.alive().filter(q=>Math.hypot(q.x-by.x,q.z-by.z)<15).length,c4=tg?0:V.some(q=>q.hasBomb);
+      const novo=V.length>m;if(novo)this.fato(nearestPlace(cx,cz),V.length,1,c4); // só pede ajuda quem está mesmo em menor número ali
+      comm(this,by.name,NUM[V.length]+' '+noL(cx,cz)+(c4?' com a bomba':'')+(m>1?', preciso de mais um!':', não seguro sozinho!'),this.side,y,novo?2:0);}
     const k=Math.min((n>=2)?2:1,cand.length);let said=0;
     for(let i=0;i<k;i++){
       const p=cand[i].p;let best=null,bd=1e9;
@@ -4432,7 +4458,6 @@ class Team{
     if(this.enemy&&this.enemy.mem&&!this.isHuman&&this.mem.length>=3&&Math.random()<.7){
       const near=pl=>this.mem.filter(m=>Math.hypot(m.x-PLACES[pl].x,m.z-PLACES[pl].z)<22).length;
       let bk=null,bn=2;for(const k of MC.adapt){if(PLACES[k]){const n=near(k);if(n>bn){bn=n;bk=k;}}}
-      if(bk&&this.adaptR!==G.roundNo){this.adaptR=G.roundNo;sayAll('Rival ajustou: vai limpar '+bk+' com utilitária.','warn');}
       if(bk&&(p.nades.he||0)-(used.he||0)>0){extra.unshift(util('he',bk));this.adapt=bk;}
       else if(bk&&(p.nades.molly||0)-(used.molly||0)>0){extra.unshift(util('molly',bk));this.adapt=bk;}
     }
@@ -4581,7 +4606,7 @@ class Team{
     if(this.side==='T'&&!IS_MIR&&AW_B&&lists[2]&&!lists[2].slice(0,4).some(x=>x.aw)&&!(this.isHuman&&!G.autoplay)&&!(BUY_STYLE[key]||{}).fast)lists[2]=awpFirst('T',lists[2],5,3);
     this.proU=LAST_PU&&LAST_PU.length?LAST_PU:null;LAST_PU=null;
     const pb=pre&&G.hLists&&G.hLists.l===pre&&G.hLists.pb;this.pbk=pb?{R:G.R,man:0,t0:null,...pb}:null;
-    if(pb&&pb.pl){for(const u of pb.items)u.by=this.players[u.s]||null;G.R.play={team:this,site:def.site,n:pb.pl.n};comm(this,'IGL','Jogada: '+pb.pl.n+'.','you');}
+    if(pb&&pb.pl){for(const u of pb.items)u.by=this.players[u.s]||null;G.R.play={team:this,site:def.site,n:pb.pl.n};comm(this,'IGL','Jogada: '+pb.pl.n+'.','you','leitura');}
     this.applyLists(lists,def.name,{delay:0,burst:def.site&&!def.auto?def.site:null,pb:pb&&pb.pl});
     if(this.side==='T'&&def.site)this.execd=def.site;
   }
@@ -4618,7 +4643,7 @@ class Team{
     if(!o.noPB){pl=this.pickPlay(site,style);}
     if(pl){lists=site==='A'?execA(pl.st):execB(pl.st);if(TAC.dv&&!o.manual)lists=this.dvExec(lists,site);lists=this.applyPlay(lists,pl);
       if(G.R){G.R.play={team:this,site,n:pl.n};}
-      if(this.isHuman)comm(this,'IGL','Jogada: '+pl.n+'.','you');}
+      if(this.isHuman)comm(this,'IGL','Jogada: '+pl.n+'.','you','leitura');}
     else{lists=site==='A'?execA(style||'split'):execB(style||'tunnel');if(TAC.dv&&!o.manual)lists=this.dvExec(lists,site);}
     /* v218: execute compacto (demos: do 1º ao 3º T no site 3,5–6 s; o bot levava 10–12 s): quem não joga granada espera as smokes
        caírem (~2 s) em vez de entrar sozinho enquanto os outros ainda arremessam; quem joga 2+ granadas já sai logo depois da última */
@@ -4663,7 +4688,7 @@ class Team{
     // chance baixa (ex.: 1v3 ou pior sem kit): guarda a arma em vez de morrer à toa
     if(!o.force){
       const ts=this.enemy.alive().length;
-      if(al.length*2<ts&&b.t<45&&!al.some(q=>q.kit&&Math.hypot(q.x-bp.x,q.z-bp.z)<25)){this.mode='save';if(this.isHuman)comm(this,'IGL','Sem chance de retake, guarda!','warn');return;}
+      if(al.length*2<ts&&b.t<45&&!al.some(q=>q.kit&&Math.hypot(q.x-bp.x,q.z-bp.z)<25)){this.mode='save';if(this.isHuman)comm(this,'IGL','Sem chance de retake, guarda!','warn','retake');return;}
     }
     // fumaça de cobertura: corta a visão dos T que seguram a bomba, para o defuser trabalhar
     let smokeBy=null,smokeAt=null;
@@ -4687,7 +4712,7 @@ class Team{
         const hp=this.hideNear({x:bp.x,z:bp.z},[]);
 
         this.give(p,[go(hp,'run'),{t:'bwait',m:8.5},go({x:bp.x,z:bp.z},'rush'),{t:'defuse'}],{ack:'',manual:!!o.esp,delay:rnd(.1,.4)});
-        if(this.isHuman)comm(this,p.name,'Clutch: espero o momento certo para o defuse.','you');
+        if(this.isHuman)comm(this,p.name,'Sozinho: espero a hora certa e desarmo.','you','clutch');
         return;
       }
     }
@@ -4777,7 +4802,7 @@ class Team{
     });
     if(o.cos){const U=[...new Set(at.filter(Boolean))];if(!U.some(a=>U.some(c=>ang(a,c)>.95)))comm(this,'IGL','Não dá tempo da volta toda: '+(U.length>1?'dois lados.':'todo mundo junto.'),'warn');}
     this.rtS={R,at:at.map(e=>e?e.n:'bomb'),T:best.T,slack};
-    if(this.isHuman){const g={};at.forEach(e=>{if(e)g[e.n]=(g[e.n]||0)+1;});comm(this,'IGL',(o.esp?'Esperando no ':'Retake no ')+site+': '+Object.keys(g).map(k=>g[k]+' '+k).join(', ')+(o.esp?'. Só entra na ordem!':'. Entra junto!'),'you');}
+    if(this.isHuman){const g={};at.forEach(e=>{if(e)g[e.n]=(g[e.n]||0)+1;});comm(this,'IGL',(o.esp?'Esperando no ':'Retake no ')+site+': '+Object.keys(g).map(k=>g[k]+' '+k).join(', ')+(o.esp?'. Só entra na ordem!':'. Entra junto!'),'you',o.esp?'ordem':'retake');}
     return true;
   }
   /* v207: ponto de peek no defuse: com linha de visão da C4, a 7–16 m, o mais perto do jogador (pro não corre até em cima da bomba) */
@@ -4941,14 +4966,14 @@ class Team{
       if(!src.length){comm(this,'IGL','Ninguém com '+(tool==='he'?'HE':UNAME[tool].toLowerCase())+'.','warn');return false;}
       src.sort((a,b)=>Math.hypot(a.x-pt.x,a.z-pt.z)-Math.hypot(b.x-pt.x,b.z-pt.z));
       const p=src[0];
-      this.give(p,[util(tool,{x:pt.x,z:pt.z})],{insert:true,manual:true,ack:(tool==='he'?'HE em ':UNAME[tool].toLowerCase()+' em ')+nearestPlace(pt.x,pt.z)});
+      this.give(p,[Object.assign(util(tool,{x:pt.x,z:pt.z}),{ped:1})],{insert:true,manual:true,ack:(tool==='he'?'HE em ':UNAME[tool].toLowerCase()+' em ')+nearestPlace(pt.x,pt.z)});
       return true;
     }
     if(tool==='save'){
       const taken=[];
       sel.forEach((p,i)=>{const h=this.hideNear(pt,taken);taken.push(h);p.saving=true;
         this.give(p,[go(h,'save'),{t:'hold',at:null,look:{x:h.x+(h.x-p.x)*.5,z:h.z+(h.z-p.z)*.5},dur:Infinity}],{manual:true,flag:'saving',ack:i===0?'guardando a arma em '+nearestPlace(pt.x,pt.z):''});});
-      if(this.isHuman)comm(this,'IGL','Guardar '+(sel.length>1?sel.length+' jogadores':sel[0].name)+' em '+nearestPlace(pt.x,pt.z)+'.','you');
+      if(this.isHuman)comm(this,'IGL','Guardar '+(sel.length>1?sel.length+' jogadores':sel[0].name)+' em '+nearestPlace(pt.x,pt.z)+'.','you','guarda');
       return true;
     }
     if(tool==='hunt'){return this.hunt(pt,ids,{manual:true,ack:true});}
@@ -4976,7 +5001,7 @@ class Team{
     if(no||m.on===0&&R.clock-m.t>8){m.on=2;return;}
     if(m.on===1){if((m.left-=dt/(G.speed||1))<=0)m.on=2;return;}
     if(R.clock-m.t<2.5||L.some(p=>(p.target||p.vis.length)&&(p===by||D(p,m)<45))||document.body.classList.contains('tls')||G.ord)return; // nas demos quase metade é trocada logo em seguida
-    m.on=1;m.left=5;comm(this,'IGL',(['','Um','Dois','Três','Quatro'][L.length-this.enemy.alive().length]||'Um')+' a mais, abate em '+nearestPlace(m.x,m.z)+'. '+(T?'Acelera ou segura?':'Avança ou recua?'),'you');
+    m.on=1;m.left=5;comm(this,'IGL',(['','Um','Dois','Três','Quatro'][L.length-this.enemy.alive().length]||'Um')+' a mais, abate '+noL(m.x,m.z)+'. '+(T?'Acelera ou segura?':'Avança ou recua?'),'you','mini');
     CENA.D.push({x:m.x,z:m.z,cw:4,t:G.now+3});
   }
   miniGo(k){
@@ -4990,7 +5015,7 @@ class Team{
       comm(this,'IGL','Acelera, vamos no '+s+'!','you');if(this.pbk)this.pbk.sus=0;
       if(!this.execd)this.execSite(s,s==='A'?'split':'tunnel',{delay:rnd(.1,.4)});this.push=true;
     }else if(k==='seg'){
-      comm(this,'IGL','Segura o mapa, sem pressa!','you');this.execd=null;if(this.pbk)this.pbk.sus=1;this.segM=R;const d=dupla(2,C);
+      comm(this,'IGL','Segura o mapa, sem pressa!','you','segura');this.execd=null;if(this.pbk)this.pbk.sus=1;this.segM=R;const d=dupla(2,C);
       for(const p of this.alive()){const q=d.includes(p)?ate(p,20):null;this.give(p,[...(q?[go(q,'run')]:[]),hold(null,null)],{...o,ack:q&&p===d[0]?'tomando o espaço':''});}
     }else if(k==='ava'){
       const by=R.first.by,e=[by,...this.alive().filter(p=>p!==by&&D(p,by)<60).sort((a,b)=>D(a,by)-D(b,by))].slice(0,2),n=e.length>1?18:10;m.rel=[]; // nas demos quem mais avança anda 8 a 19 u e o segundo cola atrás
@@ -5015,17 +5040,17 @@ class Team{
     if(!raw){const c=callNow(this,key);if(c.off)return;key=c.k;}const far=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
     if(this.pbk&&!/^exec/.test(key)){if(key==='fake'||key==='save')this.pbk=null;else this.pbk.sus=1;} // outra ordem: a jogada fica guardada para quando você mandar executar
     switch(key){
-      case 'pdef':{comm(this,'IGL','Ataca o defuse!','you');const bp={x:R.bomb.x,z:R.bomb.z};
+      case 'pdef':{comm(this,'IGL','Ataca o defuse!','you','ataca');const bp={x:R.bomb.x,z:R.bomb.z};
         for(const p of this.alive())if(!p.planting){p.atkR=R;this.give(p,[go(bp,'rush'),hold(null,{x:bp.x,z:bp.z})],{manual:true,ack:'atacando o defuse'});}break;}
-      case 'phold':{comm(this,'IGL','Segura a C4 em cruzado!','you');const site=R.bomb.site,spots=POST_PLANT[site],bp=PLANT_SPOT[site];
+      case 'phold':{comm(this,'IGL','Segura a C4 em cruzado!','you','segura');const site=R.bomb.site,spots=POST_PLANT[site],bp=PLANT_SPOT[site];
         this.alive().forEach(p=>{const sp=spots[p.slot%spots.length];this.give(p,[go(sp,'run'),hold(sp,{x:bp.x,z:bp.z})],{manual:true,ack:'segurando a C4'});});break;}
-      case 'pflee':{comm(this,'IGL','Sai do raio da C4!','you');const bx=R.bomb.x,bz=R.bomb.z;
+      case 'pflee':{comm(this,'IGL','Sai do raio da C4!','you','sai');const bx=R.bomb.x,bz=R.bomb.z;
         this.alive().forEach(p=>{const sp=this.blastSafeSpot(p,bx,bz,Math.max(2,R.bomb.t),true);if(sp)this.give(p,[go(sp,'rush'),hold(sp,{x:bx,z:bz})],{manual:true,ack:'saindo do raio'});});break;}
-      case 'execA':comm(this,'IGL','Executar A!','you');this.execSite('A','split',{manual:true,ack});break;
-      case 'execB':comm(this,'IGL','Executar B!','you');this.execSite('B','tunnel',{manual:true,ack});break;
+      case 'execA':comm(this,'IGL','Executar A!','you','execA');this.execSite('A','split',{manual:true,ack});break;
+      case 'execB':comm(this,'IGL','Executar B!','you','execB');this.execSite('B','tunnel',{manual:true,ack});break;
       case 'fake':{const fd=fakeDir(this);
-        if(fd==='A'){comm(this,'IGL','Fake A, bate B!','you');this.applyLists(this.fakeFit(fakeA(),true),'fake A',{manual:true,ack});this.execd='B';}
-        else{comm(this,'IGL','Fake B, bate A!','you');this.applyLists(this.fakeFit(fakeB(),true),'fake B',{manual:true,ack});this.execd='A';}
+        if(fd==='A'){comm(this,'IGL','Fake A, bate B!','you','execB');this.applyLists(this.fakeFit(fakeA(),true),'fake A',{manual:true,ack});this.execd='B';}
+        else{comm(this,'IGL','Fake B, bate A!','you','execA');this.applyLists(this.fakeFit(fakeB(),true),'fake B',{manual:true,ack});this.execd='A';}
         this.execT=R.clock;break;}
       case 'c4':{if(R.bomb.state!=='dropped')break;comm(this,'IGL','Pega a C4!','you');this.execd=null;const bp={x:R.bomb.x,z:R.bomb.z}; // um pega, os dois mais perto cobrem
         this.alive().sort((a,b)=>far(a,bp)-far(b,bp)).slice(0,3).forEach((p,i)=>{if(i&&far(p,bp)>40)return;const c={x:bp.x+(i===1?3:-3),z:bp.z+2};
@@ -5037,17 +5062,17 @@ class Team{
           this.give(p,this.cerca(p,bp,i,L.length-1),{manual:true,ack:i===1?'cobrindo':''});});break;}
       case 'plant':if(!this.alive().some(p=>p.hasBomb))break;comm(this,'IGL','Planta onde estiver!','you');
         for(const p of this.alive())if(p.hasBomb)this.give(p,[{t:'plant'}],{manual:true,ack:'plantando'});break;
-      case 'hold':comm(this,'IGL','Segura a posição!','you');
+      case 'hold':comm(this,'IGL','Segura a posição!','you','segura');
         for(const p of this.alive())this.give(p,[hold(null,null)],{manual:true,ack:'segurando'});this.mode='';break;
-      case 'save':comm(this,'IGL','Salva! Salva!','you');this.save({manual:true,ack});break;
-      case 'rotA':comm(this,'IGL','Rotaciona todo mundo pro A!','you');this.rotateTo('A',5,{manual:true,ack});break;
-      case 'rotB':comm(this,'IGL','Rotaciona todo mundo pro B!','you');this.rotateTo('B',5,{manual:true,ack});break;
-      case 'mid':{comm(this,'IGL','Dois no meio, pega informação!','you');
+      case 'save':comm(this,'IGL','Salva! Salva!','you','guarda');this.save({manual:true,ack});break;
+      case 'rotA':comm(this,'IGL','Rotaciona todo mundo pro A!','you','rotate');this.rotateTo('A',5,{manual:true,ack});break;
+      case 'rotB':comm(this,'IGL','Rotaciona todo mundo pro B!','you','rotate');this.rotateTo('B',5,{manual:true,ack});break;
+      case 'mid':{comm(this,'IGL','Dois no meio, pega informação!','you','meio');
         const c=PLACES[MC.cmdMid[0]];
         this.alive().sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z)).slice(0,2).forEach(p=>
           this.give(p,[go(MC.cmdMid[0]),hold(MC.cmdMid[0],MC.cmdMid[2]||'Meio',14),go(MC.cmdMid[1]),hold(MC.cmdMid[1],MC.cmdMid[0])],{manual:true,ack:'pegando meio'}));
         break;}
-      case 'retake':comm(this,'IGL','Retake agora!','you');this.retake({force:true,ack});break;
+      case 'retake':comm(this,'IGL','Retake agora!','you','retake');this.retake({force:true,ack});break;
       case 'esp':comm(this,'IGL','Espera, ninguém entra sozinho!','you');this.retake({force:true,ack,esp:1});break;
       case 'cos':comm(this,'IGL','Alguém pelas costas!','you');this.retake({force:true,ack,cos:1});break;
       case 'smk':if(!this.alive().some(p=>p.nades.smoke>0)){comm(this,'IGL','Ninguém com smoke.','warn');break;}comm(this,'IGL','Smoke na bomba e desarma!','you');this.retake({force:true,ack,fum:1});break;
@@ -5089,7 +5114,7 @@ class Team{
       if(th){this.mollyAt=G.now;this.give(th,[util('molly',{x:R.bomb.x,z:R.bomb.z})],{insert:true,delay:.15});comm(this,th.name,'Molotov na bomba!','warn');}
     }
     if(R.planted&&this.side==='CT'&&R.bomb.state==='planted')this.rtPrep();
-    if(R.planted&&this.side==='CT'&&!this.retaken&&R.clock>=this.retakeAt){this.retaken=true;if(this.isHuman&&!G.autoplay)comm(this,'','Bomba plantada! O time só vai defusar quando você mandar: use Retake (V) ou clique na bomba.','warn');else if(!(TAC.sv&&this.rsvSave))this.retake({});}
+    if(R.planted&&this.side==='CT'&&!this.retaken&&R.clock>=this.retakeAt){this.retaken=true;if(this.isHuman&&!G.autoplay)comm(this,'','Retake ou guarda? Só vamos na sua ordem.','warn','plantaCT');else if(!(TAC.sv&&this.rsvSave))this.retake({});}
   }
   /* ---- utilitárias por iniciativa dos jogadores (ligado nos dois times; o seu time pode desligar no botão) ---- */
   lobOK(p,x,z,kind){
@@ -5289,7 +5314,7 @@ class Team{
     if(lastT){
       // último T plantando: vai direto matar quem planta
       for(const c of cand.slice(0,3))this.give(c,[go({x:pl.x,z:pl.z},'run')],{insert:true,delay:rnd(0,.15)});
-      comm(this,'','Último T plantando! Vai direto nele!','you');
+      comm(this,'','Último T plantando! Vai nele!','you','ultimoT');
       return;
     }
     // vários T vivos: utilitária primeiro (HE/flash no plantador), depois dois jogadores fazem peek de ângulo
@@ -5316,7 +5341,7 @@ class Team{
       used_.push(best);
       this.give(c,[go(best,'run'),hold(best,{x:pl.x,z:pl.z},3)],{insert:true,delay:th||fl?rnd(.5,.9):rnd(0,.2)});
     }
-    comm(this,'','Plant! Neutralizando o plantador'+(n>=2?' em dupla':'')+'.','you');
+    comm(this,'','Plant! Neutralizando o plantador'+(n>=2?' em dupla':'')+'.','you','rotina');
   }
   /* v249: ABERTURA DA TÁTICA (time que você comanda). opnPlan escolhe quem joga cada uma; opnTick manda jogar na hora; autoUtil
      não enxerga a granada reservada até ela sair */
@@ -5729,11 +5754,13 @@ class Team{
       if(p.manual&&this.isHuman&&tl>(this.side==='T'?10:6.5))continue;
       const sp=this.blastSafeSpot(p,b.x,b.z,tl,false);if(!sp)continue;
       p.fleeB=R.clock;
-      if(this.isHuman&&!p.fleeW){p.fleeW=1;comm(this,p.name,'Saindo do raio da C4!','warn');}
+      if(this.isHuman&&!p.fleeW){p.fleeW=1;comm(this,p.name,'Saindo do raio da C4!','warn','fuga');}
       this.give(p,[Object.assign(go(sp,'rush'),{fg:R}),hold(sp,{x:b.x,z:b.z})],{delay:.05,manual:false});this.btT=.07;return; // um por vez: achar o caminho custa, e cinco no mesmo quadro travavam o celular
     }
   }
   /* time humano (T): o que o IGL da IA faria sozinho depois do plant — ouvir passos, avisar defuse e interromper */
+  /* o som do defuse todos ouvem; se tem kit, só sabe quem está vendo */
+  avisaDef(d){comm(this,'','Defuse no '+(G.R.bomb.site||'site')+'!'+(this.alive().some(p=>p.vis.includes(d))?d.kit?' Com kit, 5 s.':' Sem kit, 10 s.':''),'warn','defuse');}
   humanPost(dt){
     const R=G.R;if(!R||!R.live||R.over||this.side!=='T'||!R.planted||R.bomb.state!=='planted')return;
     this.hpT=(this.hpT||0)-dt;if(this.hpT>0)return;this.hpT=.4;
@@ -5743,10 +5770,10 @@ class Team{
       if(!(e.moving&&!e.walking)||Math.hypot(e.x-b.x,e.z-b.z)>34)continue;
       if(alive.some(p=>p.vis&&p.vis.includes(e)))continue;
       this.intel.set(e.id,{x:e.x,z:e.z,t:R.clock,src:'sound'});
-      if(R.clock-(this.hpHear||-9)>3.5){this.hpHear=R.clock;comm(this,'','Passos em '+nearestPlace(e.x,e.z)+'!','warn');}
+      if(R.clock-(this.hpHear||-9)>3.5){this.hpHear=R.clock;const pl=nearestPlace(e.x,e.z);comm(this,'','Passos '+lug(pl,'n')+', não vi ninguém.','warn','passos',this.fato(pl,1,0,0)?2:0);}
     }
     if(d&&d.alive&&d.defusing){
-      if(!this.hpDef&&R.clock-(this.hpDefT||-9)>5){this.hpDef=true;this.hpDefT=R.clock;comm(this,'','Defuse no '+(b.site||'site')+'! '+(d.kit?'Com kit: 5s.':'Sem kit: 10s.'),'warn');this.intel.set(d.id,{x:d.x,z:d.z,t:R.clock,src:'sound'});}
+      if(!this.hpDef&&R.clock-(this.hpDefT||-9)>5){this.hpDef=true;this.hpDefT=R.clock;this.avisaDef(d);this.intel.set(d.id,{x:d.x,z:d.z,t:R.clock,src:'sound'});}
       if(R.clock-(this.diT||0)>.8){
         this.diT=R.clock;
         const rem=(d.kit?5:10)-d.defP;
@@ -5772,7 +5799,7 @@ class Team{
       const al=this.alive();if(!al.length)return;
       let a=0,b=0;for(const p of al){if(zoneOf(p.x,p.z)==='B')b++;else a++;}
       if(this.segM===R&&this.pbk&&this.pbk.site){a=b=0;this.pbk.site==='B'?b++:a++;} // continua a jogada que estava combinada
-      comm(this,'',(own?'Tempo acabando. O time vai executar ':'Mapa controlado. Vamos entrar no ')+(b>a?'B':'A')+(own?' sozinho.':'!'),own?'warn':'you');
+      comm(this,'',(own?'Tempo acabando, vamos no ':'Mapa controlado, vamos no ')+(b>a?'B':'A')+'!',own?'warn':'you',own?'ataca':'ordem');
       this.execSite(b>a?'B':'A',b>a?'mid':'split',{manual:false});
     }
   }
@@ -6100,7 +6127,7 @@ class IGL{
         const need=src?Math.min(...sites.map(s=>Math.hypot(src.x-s.x,src.z-s.z)))/7+PLANT_T+2:1e9;
         const noTime=R.timeLeft<need&&en0>=alive.length;
         const hopeless=alive.length<=2&&en0>=alive.length+2&&R.timeLeft<48;
-        if((noTime||hopeless)&&alive.some(p=>team.worthSave(p))){this.saved=true;team.save();if(team.isHuman)comm(team,'IGL','Round perdido, guardando as armas.','warn');}
+        if((noTime||hopeless)&&alive.some(p=>team.worthSave(p))){this.saved=true;team.save();if(team.isHuman)comm(team,'IGL','Round perdido, guardando as armas.','warn','guarda');}
       }
       // rede de segurança: portador da bomba parado sem ordem, ou relógio apertando sem plant na agenda -> vai plantar
       if((!R.planted)&&R.clock>12&&(R.clock-(this.pfT||0))>1.5){
@@ -6110,7 +6137,7 @@ class IGL{
           const hasPl=c.steps.slice(c.si).some(s=>s.t==='plant'),idle=c.si>=c.steps.length;
           if((idle||(R.timeLeft<26&&!hasPl))&&R.timeLeft>5){
             const dA=Math.hypot(c.x-SITE_CENTER.A.x,c.z-SITE_CENTER.A.z),dB=Math.hypot(c.x-SITE_CENTER.B.x,c.z-SITE_CENTER.B.z),site=dA<dB?'A':'B';
-            if(Math.min(dA,dB)/6.5<R.timeLeft-1){team.give(c,[{t:'plant',site,mode:'run'}],{delay:.2});if(team.isHuman)comm(team,c.name,'Indo plantar no '+site+'.','you');}
+            if(Math.min(dA,dB)/6.5<R.timeLeft-1){team.give(c,[{t:'plant',site,mode:'run'}],{delay:.2});if(team.isHuman)comm(team,c.name,'Vou plantar no '+site+'.','you','planta'+site);}
           }
         }
       }
@@ -6118,8 +6145,8 @@ class IGL{
       // leitura de rotação: o CT se concentrou num site e o outro ficou vazio -> executa o lado fraco antes do prazo
       if(def&&def.auto&&!team.execd&&!R.planted&&R.clock>16&&R.clock<this.execAt-3&&alive.length>=3&&(R.clock-(this.rotT||0))>2){
         this.rotT=R.clock;const c={A:0,B:0};
-        for(const v of team.intel.values())if(R.clock-v.t<12){const z=zoneOf(v.x,v.z);if(z==="A")c.A++;if(z==="B")c.B++;}
-        if(Math.abs(c.A-c.B)>=2&&Math.min(c.A,c.B)===0){if(team.isHuman)comm(team,'IGL','CT rotacionou pro '+(c.A>c.B?'A':'B')+'! Executa o '+(c.A>c.B?'B':'A')+'.','you');this.decideExec();}
+        for(const v of team.intel.values())if(R.clock-v.t<12){const z=zoneOf(v.x,v.z);if(z==="A")c.A++;if(z==="B")c.B++;if(!visto(v))c.s=1;}
+        if(Math.abs(c.A-c.B)>=2&&Math.min(c.A,c.B)===0){if(team.isHuman)comm(team,'IGL',quantos(Math.max(c.A,c.B),!c.s)+' no '+(c.A>c.B?'A':'B')+', ninguém visto no '+(c.A>c.B?'B':'A')+'. Bate '+(c.A>c.B?'B':'A')+'!','you','rotate');this.decideExec();}
       }
       if(def&&def.auto&&!team.execd&&R.clock>=this.execAt)this.decideExec();
       if(team.execd&&(team.execT!=null)&&!this.switched&&R.clock-(team.execT||0)>14&&alive.length<=(team.execAlive||5)-2&&R.timeLeft>30&&team.stratKey!=='default'||(team.execd&&!this.switched&&def&&def.auto&&alive.length<=(team.execAlive||5)-2&&R.timeLeft>30&&R.clock-(team.execT||0)>10))if(!TAC.dv||this.dvSwitch()){
@@ -6173,7 +6200,7 @@ class IGL{
             if(p.fbAt==null||p.fbAtR!==G.roundNo){p.fbAtR=G.roundNo;p.fbAt=rnd(13,24);}
             if(near>=1||ut||R.clock>p.fbAt){const fb=MC.fallMid[nm];p.fbR=G.roundNo;
               team.give(p,[go(fb[0],'run'),hold(fb[0],fb[1],rnd(8,14))],{insert:true,delay:rnd(.05,.25)});
-              if(team.isHuman)comm(team,p.name,'Tomaram o meio, recuando pra '+fb[0]+'.','you');}
+              if(team.isHuman)comm(team,p.name,(near>=1?'Tomaram o meio, recuei ':'Recuei do meio ')+lug(fb[0],'n').replace(/^n/,'pr')+'.','you','recuo');}
             break;}}}
       const cnt={A:0,B:0,M:0},hot={A:0,B:0,M:0};
       for(const v of team.intel.values())if(R.clock-v.t<5){const z_=zoneOf(v.x,v.z);cnt[z_]++;if(v.src==='shot'||v.src==='kill'||v.src==='see')hot[z_]++;}
@@ -6241,7 +6268,7 @@ class IGL{
         const fA=toA>toB||(toA===toB&&Math.random()<.5);
         if(fA){team.applyLists(team.fakeFit(fakeA()),'fake',{delay:rnd(.2,.6)});team.execd='B';}else{team.applyLists(team.fakeFit(fakeB()),'fake B',{delay:rnd(.2,.6)});team.execd='A';}
         team.execT=R.clock;team.execAlive=team.alive().length;
-        if(team.isHuman)comm(team,'IGL','Eles rodam rápido: fake '+(fA?'A':'B')+', bate '+(fA?'B':'A')+'!','you');return;}}
+        if(team.isHuman)comm(team,'IGL','Eles rodam rápido: fake '+(fA?'A':'B')+', bate '+(fA?'B':'A')+'!','you','exec'+(fA?'B':'A'));return;}}
 
     let style=site==='A'?pick(['long','split','short','combo']):pick(['mid','tunnel','split','wall']),why='';
     if(su&&!late){
@@ -6251,7 +6278,7 @@ class IGL{
       else if(site==='A'){style=pick(['long','split']);why='long livre: toma o long';}
       else if(site==='B'&&su.M>=2){style=pick(['tunnel','split']);why='CT no meio: túneis';}
       else if(site==='B'&&su.tun>=1){style=pick(['mid','split']);why='CT no túnel: meio + janela';}
-      if(why&&team.isHuman)comm(team,'IGL',why+'.','you');
+      if(why&&team.isHuman)comm(team,'IGL',why+'.','you','leitura');
     }
     team.execSite(site,style,{delay:rnd(.2,.7)});
   }
@@ -6316,7 +6343,7 @@ Object.assign(Team.prototype,{
     c.steps=[{t:'plant',site:S,mode:'run'}];c.si=0;c.st=null;c.path=null;
     if(!own){this.execd=S;this.execT=R.clock;this.execAlive=this.alive().length;
       for(const q of m)if(!q.manual&&!q.target)this.give(q,[go('Site '+S,'run'),hold('Site '+S,MC.look[S],8)],{delay:rnd(.1,.5)});}
-    if(this.isHuman)comm(this,c.name,S+' tá limpo, plantando!','you');}
+    if(this.isHuman)comm(this,c.name,S+' tá limpo, plantando!','you','ordem');}
 });
 /* v248: GRANADAS PADRÃO DA CALL (time que você comanda, de TR). A tática escolhida na compra traz as granadas da jogada do caderno:
    são divididas entre os cinco antes da compra (cada uma sai de um ponto da rota de onde o arco chega ao alvo), compradas ou passadas
@@ -6426,7 +6453,7 @@ Object.assign(Team.prototype,{
       lists=lists.slice();if(cr&&cr.slot!==4&&!act(lists[cr.slot])&&act(lists[4])){const t=lists[4];lists[4]=lists[cr.slot];lists[cr.slot]=t;}}
     lists=this.pbAssign(lists,items,true);
     this.pbk={R,pl,site,items,pre:P&&P.pre,man:o.manual?1:0,t0:null};
-    R.play={team:this,site,n:pl.n};if(!same)comm(this,'IGL','Jogada: '+pl.n+'.','you');
+    R.play={team:this,site,n:pl.n};if(!same)comm(this,'IGL','Jogada: '+pl.n+'.','you','leitura');
     this.execd=site;this.execT=R.clock;this.execAlive=this.alive().length;
     if(!R.execSnap)R.execSnap={site,t:R.clock,tA:this.execAlive,ctN:this.enemy.alive().filter(p=>zoneOf(p.x,p.z)===site).length};
     this.applyLists(lists,'executando '+site,{manual:!!o.manual,ack:o.ack,forcePlant:true,site,delay:o.delay,pb:1});
@@ -6644,7 +6671,7 @@ Object.assign(Team.prototype,{
       if(!b)continue;
       p.rcN=p.rcR===R?p.rcN+1:1;p.rcR=R;p.rcT=R.clock;p.rcS=b;const at={x:b[0],z:b[1]},k=PLANT_SPOT.A,e=E[0],lk=gridLOS(b[0],b[1],k.x,k.z)?{x:k.x,z:k.z}:{x:S.x,z:S.z};
       this.give(p,[Object.assign(go(at,'run'),{fb:1}),Object.assign(hold(at,lk,30),{fb:1,mem:1})],{});
-      if(this.isHuman&&e)comm(this,p.name,(E.length>1?'Vêm dois ou mais em ':'Tem gente em ')+nearestPlace(e.x,e.z)+', cedendo pro cruzado!',this.side);
+      if(this.isHuman&&e)comm(this,p.name,quantos(E.length,E.every(visto))+' '+noL(e.x,e.z)+', recuei pro cruzado!',this.side,E.length>1?'ajuda':'recuo');
       return; // um de cada vez: o outro cobre a saída
     }
   },
@@ -6672,7 +6699,8 @@ Object.assign(Team.prototype,{
     const R=G.R;if(!TAC.ro||!R||!R.live||R.planted||R.clock<10||this.mode==='save'||R.clock-(this.rcT_&&this.rcR_===R?this.rcT_:-9)<1)return;
     const al=this.alive();if(al.length<2)return;
     const near=(s,p,r)=>Math.hypot(p.x-SITE_CENTER[s].x,p.z-SITE_CENTER[s].z)<r,coming=(p,s)=>p.rot&&p.rot.R===R&&p.rot.s===s&&R.clock-p.rot.t<12;
-    const n={A:0,B:0};for(const [id,v] of this.intel)if(R.clock-v.t<5){const e=this.enemy.players.find(q=>q.id===id);if(!e||!e.alive)continue;for(const s of ['A','B'])if(near(s,v,42)){n[s]++;break;}}
+    const n={A:0,B:0},so={};for(const [id,v] of this.intel)if(R.clock-v.t<5){const e=this.enemy.players.find(q=>q.id===id);if(!e||!e.alive)continue;for(const s of ['A','B'])if(near(s,v,42)){n[s]++;if(!visto(v))so[s]=1;break;}}
+    const n0={A:n.A,B:n.B};
     // smokes e fogo do TR caindo juntos num bomb, e nada no outro, valem como dois avistados (nas medidas acerta o lado em 85% das vezes)
     if(TAC.ut&&R.clock>18){const u={A:0,B:0};for(const q of R.smokes)if(q.side==='T'&&q.t<6)for(const s of ['A','B'])if(near(s,q,44)){u[s]++;break;}
       for(const q of R.fires)if(q.by&&q.by.team!==this&&q.t<6)for(const s of ['A','B'])if(near(s,q,44)){u[s]++;break;}
@@ -6685,7 +6713,7 @@ Object.assign(Team.prototype,{
     const go_=out.slice(0,k).filter(p=>!p.manual&&!p.target&&!p.pending&&!p.saving&&!p.hunting&&!p.planting&&!p.defusing);if(!go_.length)return;
     this.rcR_=R;this.rcT_=R.clock;
     this.rotateTo(s,go_.length,{who:go_});if(this.ai)this.ai.rotCool=Math.max(this.ai.rotCool,R.clock+5);
-    if(this.isHuman)comm(this,'IGL','Estão vindo no '+s+'! '+go_.map(p=>p.name).join(', ')+', roda pro '+s+'!','you');
+    if(this.isHuman)comm(this,'IGL',(n0[s]?quantos(n0[s],!so[s])+(n0[s]>1?'':' e muita granada')+' no '+s+'! ':'Muita granada no '+s+', não vi ninguém entrar. ')+go_.map(p=>p.name).join(', ')+', roda pro '+s+'!','you','ordem');
   },
   /* pontos onde os CTs dos pros param para defender cada bomb (trilhas das demos), mais os postos com nome; n = quantas vezes */
   ctPool(site){
@@ -6735,7 +6763,7 @@ Object.assign(Team.prototype,{
   ctFallback(){
     this.rotCall();this.anchorBack();this.leaveBase();this.aRetreat();
     const R=G.R;if(!R||!R.live||R.planted||R.clock>75)return;
-    const pts=[];for(const [id,v] of this.intel)if(R.clock-v.t<5){const e=this.enemy.players.find(q=>q.id===id);if(e&&e.alive)pts.push({x:v.x,z:v.z});}
+    const pts=[];for(const [id,v] of this.intel)if(R.clock-v.t<5){const e=this.enemy.players.find(q=>q.id===id);if(e&&e.alive)pts.push({x:v.x,z:v.z,src:v.src});}
     if(pts.length<2)return;
     for(const p of this.players){
       if(!p.alive||p.manual||p.target||p.vis.length||p.planting||p.defusing||p.saving||p.pending||p.coverCd>0||R.clock-(p.fbT||-99)<9)continue;
@@ -6746,7 +6774,7 @@ Object.assign(Team.prototype,{
       const k=p.si;if(!p.goCover(nf))continue;
       const st=p.steps[k];if(st&&st.t==='cover')st.dur=rnd(4,7);
 
-      if(this.isHuman&&Math.random()<.6)comm(this,p.name,pick(['Vêm dois ou mais em '+nearestPlace(nf[0].x,nf[0].z)+', cedendo!','Tô sozinho, recuando pro cruzado!']),this.side);
+      if(this.isHuman&&Math.random()<.6)comm(this,p.name,quantos(nf.length,nf.every(visto))+' '+noL(nf[0].x,nf[0].z)+pick([', não seguro sozinho!',', tô sozinho, recuando!']),this.side,'ajuda');
     }
   },
   flushCalls(){
@@ -6771,18 +6799,29 @@ Object.assign(Team.prototype,{
     this.give(c,[go({x,z},'run'),hold(null,{x,z},1.5)],{insert:true,delay:rnd(.05,.25)});
     if(this.isHuman)comm(this,c.name,'Vou finalizar o de '+q.low+'!','you');
   },
+  /* inimigos que alguém do time está VENDO agora perto do ponto (sem repetir quem dois colegas veem) */
+  vistos(x,z){return this.enemy.alive().filter(e=>e.seenBy&&e.seenBy[this.id]>G.now-.2&&Math.hypot(e.x-x,e.z-z)<14);},
+  /* muda alguma coisa? lugar novo, mais gente, ouvido que virou visto ou a bomba. Senão, nos 10 s seguintes, a fala fica só na voz */
+  fato(pl,n,vi,c4){
+    const R=G.R,F=this.fal&&this.fal.R===R?this.fal:(this.fal={R,m:{}}),a=F.m[pl];
+    if(a&&R.clock-a.t<10&&a.n>=n&&a.vi>=vi&&(a.c4||!c4))return false;
+    F.m[pl]={t:R.clock,n,vi,c4:!!c4};return true;
+  },
   voice(out){
     const R=G.R;
     const low=out.find(q=>q.low);
-    if(low){const pl=nearestPlace(low.info.x,low.info.z);comm(this,low.by?low.by.name:'','Acertei! Um com '+low.low+' de vida em '+pl+'.',this.side);this.vT=R.clock;return;}
+    if(low){const pl=nearestPlace(low.info.x,low.info.z),e=this.enemy.players.find(o=>o.id===low.id);this.fato(pl,1,1,0);
+      comm(this,low.by?low.by.name:'','Um '+lug(pl,'n')+', com '+low.low+' de vida.',this.side,'contato',e&&e.alive?2:0);this.vT=R.clock;return;}
     if(R.clock-(this.vT||-9)<1.6)return;
     const g={};for(const q of out){if(q.info.src==='kill')continue;const pl=nearestPlace(q.info.x,q.info.z);(g[pl]=g[pl]||[]).push(q);}
     const pls=Object.keys(g);if(!pls.length)return;
     const pl=pls.sort((a,b)=>g[b].length-g[a].length)[0],q=g[pl][0],P=PLACES[pl];
-    const n=P?[...this.intel.values()].filter(v=>R.clock-v.t<3&&v.src!=='kill'&&Math.hypot(v.x-q.info.x,v.z-q.info.z)<12).length:g[pl].length;
-    const num=['Um','Um','Dois','Três','Quatro','Cinco'][Math.min(5,n)];
-    const txt=q.info.src==='sound'?'Passos em '+pl+'.':q.info.src==='shot'?'Tomei tiro de '+pl+'!':num+' em '+pl+'!';
-    comm(this,q.by?q.by.name:'',txt,this.side);this.vT=R.clock;
+    /* quantos, onde, bomba vista ou não. "Vi" só para quem foi visto; quem só foi ouvido é "acho" */
+    let vi=0,ou=0,c4=false;for(const e of this.enemy.alive()){const v=this.intel.get(e.id);if(!v||R.clock-v.t>=3||v.src==='kill'||(P?Math.hypot(v.x-q.info.x,v.z-q.info.z)>=12:nearestPlace(v.x,v.z)!==pl))continue;if(v.src==='see'){vi++;if(e.hasBomb)c4=true;}else ou++;}
+    const ct=this.side==='CT'&&R.bomb.state==='carried',novo=vi+ou>0&&this.fato(pl,vi+ou,vi?1:0,ct&&c4);
+    const txt=vi?NUM[vi]+' '+lug(pl,'n')+(ct&&c4?', com a bomba':'')+(ou?', acho que mais '+NUM[ou].toLowerCase():ct&&!c4?', sem bomba':'')+(ct&&c4||vi>1?'!':'.')
+      :q.info.src==='shot'?'Tiro '+lug(pl,'d')+', não vi ninguém.':'Passos '+lug(pl,'n')+(ou>1?', acho que '+NUM[ou].toLowerCase():', não vi ninguém')+'.';
+    comm(this,q.by?q.by.name:'',txt,this.side,vi||q.info.src==='shot'?'contato':'passos',novo?2:0);this.vT=R.clock;
   }
 });
 
@@ -6862,11 +6901,11 @@ Object.assign(Team.prototype,{
     if(this.roR!==G.roundNo){this.roR=G.roundNo;this.push=false;this.ppCat=null;this.ppT=0;this.ppTime=false;this.diT=0;}
     const alive=this.alive(),ta=this.side==='T'?alive.length:this.enemy.alive().length,ca=this.side==='T'?this.enemy.alive().length:alive.length;
     if(!alive.length)return;
-    const say=(who,m)=>{if(this.isHuman)comm(this,who||'IGL',m,'you');};
+    const say=(who,m,y)=>{if(this.isHuman)comm(this,who||'IGL',m,'you',y);};
     if(this.side==='T'){
       /* A) momentum na execução: vantagem numérica -> acelera (sem esperar sync/utilitária parada) */
       if(this.execd&&(this.execT!=null)&&!R.planted&&!this.push&&ta>=ca+2&&ca<=3&&!(TAC.br&&this.isHuman&&!this.ai&&!this.pbGate())&&R.clock-(this.execT||0)>2&&R.clock-(this.execT||0)<28){
-        this.push=true;say('IGL','Vantagem! Aperta o site!');
+        this.push=true;say('IGL','Vantagem! Aperta o site!','leitura');
       }
       /* B) pós-plant: postura conforme a situação (agressivo / padrão / jogar o tempo) */
       if(R.planted&&R.bomb.state==='planted'){
@@ -6883,7 +6922,7 @@ Object.assign(Team.prototype,{
                 /* v207: quem já segura a C4 de um ponto com visão, a uma distância segura, fica parado (andar no retake é o que matava o T) */
                 const dB=Math.hypot(p.x-bp.x,p.z-bp.z);if(dB>8&&dB<34&&vejo(p,bp)&&!p.moving){this.give(p,[hold({x:p.x,z:p.z},{x:bp.x,z:bp.z})],{delay:0});return;}
                 const t=sp[i%sp.length];this.give(p,[go(t,'run'),hold(t,{x:bp.x,z:bp.z})],{delay:rnd(.1,.5)});});
-              say('IGL','Em desvantagem: joga o tempo, sem peek, espera o defuse.');
+              say('IGL','Em desvantagem: joga o tempo, espera o defuse.','leitura');
             }else this.ppTime=false;
           }
         }
@@ -6941,9 +6980,9 @@ Object.assign(Team.prototype,{
     if(!this.sit||this.sit.rd!==G.roundNo)this.sit={rd:G.roundNo,bomb:null,focus:null,said:{}};
     return this.sit;
   },
-  sitFact(k,msg){
+  sitFact(k,msg,tipo){
     const S=this.sitGet();if(S.said[k])return;S.said[k]=1;
-    if(this.isHuman&&msg)comm(this,'',msg,'you');
+    if(this.isHuman&&msg)comm(this,'',msg,'you',tipo);
   },
   /* v260: o time comandado por você também lê a situação (antes só o rival lia). Vale para quem não está cumprindo ordem sua */
   brain(dt){
@@ -6955,7 +6994,7 @@ Object.assign(Team.prototype,{
     const al=this.alive(),en=this.enemy.alive().length;if(!al.length)return;
     if(!en){ // ninguém mais para defender a bomba: não precisa esperar ordem
       if(!(R.bomb.defuser&&R.bomb.defuser.alive)&&!al.some(p=>p.steps.slice(p.si).some(x=>x.t==='defuse')||p.pending&&p.pending.steps.some(x=>x.t==='defuse'))){this.retaken=true;this.retake({force:true});}
-    }else if(en-al.length>=2)this.sitFact('salva',al.length+' contra '+en+': vale mais salvar as armas. A decisão é sua.');
+    }else if(en-al.length>=2)this.sitFact('salva',al.length+' contra '+en+'. Vale guardar as armas, você decide.','ordem');
   },
   /* v261: com um ou dois a mais (v278: também empatado depois da primeira troca, 4x4 ou menos), o TR não dá duelo sozinho: quem ia entrar só perto de um CT visto há pouco espera o colega colar para um trocar o outro */
   duoTick(dt){
@@ -6982,27 +7021,29 @@ Object.assign(Team.prototype,{
     if(this.isHuman)comm(this,m.name,'Espera, '+p.name+', tô colando em você.','you');return true;
   },
   /* contagem: quem abateu avisa quantos faltam e onde o último foi visto */
-  count(by){
+  count(by,v0){
     const R=G.R,L=this.enemy.alive();if(!this.isHuman||G.demo||!by||R.over)return;
     let b=null;for(const e of L){const v=this.intel.get(e.id);if(v&&R.clock-v.t<12&&(!b||v.t>b.t))b=v;}
-    const n=L.length,on=b?', '+(n===1?'visto em ':'um em ')+nearestPlace(b.x,b.z):'';
-    comm(this,by.name,n?(n===1?'Falta 1':'Menos um! Faltam '+n)+on+'.':R.planted&&this.side==='CT'?'Todos mortos! Desarma com calma.':'Todos mortos!',n>1?'you':'warn');
+    const n=L.length,onde=b&&noL(b.x,b.z),ali=onde===noL(v0.x,v0.z),on=b?(b.src==='see'||b.src==='kill'?'':', acho que')+(ali?(b.src==='see'||b.src==='kill'?', ':' ')+(n===1?'':'mais um ')+'ali':(b.src==='see'||b.src==='kill'?', ':' ')+(n===1?'':'um ')+onde):'';
+    const tx='Peguei um '+noL(v0.x,v0.z)+'! '+(n===1?'Falta 1':'Faltam '+n);
+    comm(this,by.name,n?tx+((tx+on+by.name).length<72?on:'')+'.':R.planted&&this.side==='CT'?'Todos mortos! Desarma com calma.':'Todos mortos!',n>1?'you':'warn','conta',n||R.planted&&this.side==='CT'?2:0);
   },
   sitDown(){ // alguém do time caiu
-    if(this.alive().length<=2&&this.players.length>2)this.sitFact('few'+this.alive().length,this.alive().length?(this.alive().length===1?'Só sobrou 1':'Só sobraram '+this.alive().length)+': jogar com cuidado e guardar utilitária.':'');
+    if(this.alive().length<=2&&this.players.length>2)this.sitFact('few'+this.alive().length,this.alive().length?(this.alive().length===1?'Só sobrou 1':'Só sobraram '+this.alive().length)+': jogar com cuidado e guardar utilitária.':'','rotina');
   },
   sitTick(){
     const R=G.R;if(!R||!R.live||R.over)return;
     const S=this.sitGet();
     if(R.planted&&!S.bomb){
       S.bomb={site:R.bomb.site,x:R.bomb.x,z:R.bomb.z,t:R.clock};
-      this.sitFact('plant',this.side==='T'?'Bomba no '+R.bomb.site+': utilitária só para defender o plant.':'Plantaram no '+R.bomb.site+'! Quem não está lá guarda utilitária para o retake.');
+      this.sitFact('plant',this.side==='T'?'Bomba no '+R.bomb.site+': utilitária só para defender o plant.':'Plantaram no '+R.bomb.site+'! Quem não está lá guarda utilitária para o retake.',this.side==='T'?'rotina':'retake0');
     }
     // foco do inimigo: onde há mais contatos recentes
     const fr=[...this.intel.values()].filter(v=>R.clock-v.t<12);
     const cA=fr.filter(v=>Math.hypot(v.x-SITE_CENTER.A.x,v.z-SITE_CENTER.A.z)<34).length,cB=fr.filter(v=>Math.hypot(v.x-SITE_CENTER.B.x,v.z-SITE_CENTER.B.z)<34).length;
-    if(cA>=2&&cB===0&&S.focus!=='A'){S.focus='A';this.sitFact('fA','Inimigos juntos no A: o outro lado fica sem gastar utilitária.');}
-    else if(cB>=2&&cA===0&&S.focus!=='B'){S.focus='B';this.sitFact('fB','Inimigos juntos no B: o outro lado fica sem gastar utilitária.');}
+    const jun=(s,n)=>{const v=fr.filter(v=>Math.hypot(v.x-SITE_CENTER[s].x,v.z-SITE_CENTER[s].z)<34).every(visto);return quantos(n,v)+' no '+s+', ninguém visto no '+(s==='A'?'B':'A')+'.';};
+    if(cA>=2&&cB===0&&S.focus!=='A'){S.focus='A';this.sitFact('fA',jun('A',cA),'leitura');}
+    else if(cB>=2&&cA===0&&S.focus!=='B'){S.focus='B';this.sitFact('fB',jun('B',cB),'leitura');}
   },
   /* utilitária que não faz sentido agora: bomba já plantada em outro lugar, ou alvo no site que o inimigo não está atacando */
   sitBlocks(kind,tg){
@@ -7057,7 +7098,7 @@ Object.assign(Team.prototype,{
        as granadas que sobram, o kit, o tempo e o dinheiro do time; em desvantagem o CT profissional quase sempre salva */
     if(TAC.sv&&this.rsvSave){ // v266: a decisão vale até o placar mudar: igualou com tempo de sobra, volta para o retake; senão quem estava em duelo também guarda
       if(alive.length>=en&&R.bomb.t>need+4){this.rsvSave=false;this.rsvKey=alive.length+'x'+en;for(const p of alive)if(!p.manual)p.saving=false;
-        comm(this,'IGL',alive.length+' contra '+en+' agora. Dá, volta pro retake!','warn');this.retaken=true;this.retake({});return;}
+        comm(this,'IGL',alive.length+' contra '+en+' agora. Dá, volta pro retake!','warn','retake');this.retaken=true;this.retake({});return;}
       for(const p of alive){if(p.saving||p.manual||p.defusing||p.target||(p.vis&&p.vis.length))continue;if(Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)<6&&p.defP>0)continue;this.saveOne(p,1);}
       return;}
     if(!this.rsvSave){const key=alive.length+'x'+en;
@@ -7067,8 +7108,8 @@ Object.assign(Team.prototype,{
           const sv_=this.saveBetter(alive,diff,ut,kit);if(!sv_)this.rkT={R,d:diff};
           if(sv_){this.rsvSave=true;
             for(const p of alive){if(p.saving||p.manual||p.defusing||p.target||(p.vis&&p.vis.length))continue;if(Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)<6&&p.defP>0)continue;this.saveOne(p,1);}
-            this.sitFact('nores','IGL: '+alive.length+' contra '+en+' sem utilitária, sem retake. Salva as armas.');return;}
-          else if(this.isHuman&&R.bomb.t>20)comm(this,'IGL',alive.length+' contra '+en+', dá pra retake: junta e entra com utilitária.','you');}}}
+            this.sitFact('nores',alive.length+' contra '+en+', sem retake. Guarda as armas!','retake');return;}
+          else if(this.isHuman&&R.bomb.t>20)comm(this,'IGL',alive.length+' contra '+en+', dá retake. Junta e entra!','you','retake');}}}
     const t=R.bomb.t,hopeless=t<need+1.5||(t<(alive[0]&&alive[0].kit?17:21)&&alive.length<=1&&en>=2)||(alive.length===1&&en>=3&&t<32);
     if(!hopeless)return;
     for(const p of alive){
@@ -7076,7 +7117,7 @@ Object.assign(Team.prototype,{
       if(Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)<6&&p.defP>0)continue;
       this.saveOne(p,1);
     }
-    this.sitFact('nores','Retake sem chance: guardando as armas.');
+    this.sitFact('nores','Retake sem chance: guardando as armas.','retake');
   },
   valueTick(){
     const R=G.R;if(!R||!R.live||R.over||R.planted&&this.side==="CT")return;
@@ -7115,7 +7156,7 @@ Object.assign(Team.prototype,{
     p.saving=true;p.saveAt=best;
 
     this.give(p,[go(best,'save'),hold(best,null)],{flag:'saving'});
-    if(this.isHuman)comm(this,p.name,'Não vale arriscar, guardando '+(WEAPONS[p.primary]?WEAPONS[p.primary].n:'a arma')+'.','warn');
+    if(this.isHuman)comm(this,p.name,'Não vale arriscar, guardando '+(WEAPONS[p.primary]?WEAPONS[p.primary].n:'a arma')+'.','warn','guardando');
   }
 });
 /* ================= ROUND + PARTIDA ================= */
@@ -7157,7 +7198,7 @@ function newRound(){
         for(const p of G.teams.find(t=>t.side==='T').alive())
           if(Math.hypot(p.x-R.bomb.x,p.z-R.bomb.z)<2.4){
             p.hasBomb=true;R.bomb.state='carried';
-            comm(p.team,p.name,'Peguei a bomba.','T');
+            comm(p.team,p.name,'Peguei a bomba.','T','c4');
             const o=p.team.ordS,S=p.team.ai||p.steps[p.si]&&p.steps[p.si].t==='plant'?'':o&&o.R===R?o.s:p.team.execd; // time da pessoa: a ordem de ir plantar passa para quem pegou
             if(S){p.steps.splice(p.si,0,{t:'plant',site:S,mode:'run'});p.st=null;p.path=null;}
             else if(!p.steps.slice(p.si).some(s=>s.t==='plant'))p.steps.push({t:'plant'});
@@ -7220,7 +7261,9 @@ function newRound(){
       b.state='planted';b.x=p.x;b.z=p.z;b.site=site;b.t=BOMB_T;R.planted=true;R.plantAt=R.clock;p.hasBomb=false;p.planting=false;
       p.money=Math.min(MONEY_MAX,p.money+300);
       G.fx.push({k:'plant',x:p.x,z:p.z});
-      sayAll('Bomba plantada no '+site+'!','warn');
+      {let vi=0,ou=0;const H=G.human,V=H&&H.side==='CT'?H.enemy.alive():[]; // quantos estão com ela: só quem o time viu ou ouviu nos últimos 6 s
+        for(const e of V){const v=H.intel.get(e.id);if(v&&R.clock-v.t<6&&Math.hypot(v.x-b.x,v.z-b.z)<30)v.src==='see'||v.src==='kill'?vi++:ou++;}
+        sayAll('Bomba no '+site+'!'+(vi?' '+NUM[vi]+' com ela'+(ou?', acho que mais '+NUM[ou].toLowerCase():'')+'.':ou?' Acho que '+NUM[ou].toLowerCase()+' com ela.':''),'warn','plantou');}
       const T=p.team,CT=T.enemy;
       T.postPlant(site);
       T.ppUtil(site);
@@ -7329,7 +7372,7 @@ function foeHabit(){
   const f=(G.history||{}).foe||[],t=G.human;if(!t||t.side!=='CT'||G.demo||f.length<2)return;
   const s=f[f.length-1];let n=0;for(let i=f.length-1;i>=0&&f[i]===s;i--)n++;if(n!==2&&n!==3&&n!==5||G.history.foeN===f.length)return;G.history.foeN=f.length;
   const al=t.alive();if(!al.length)return;
-  comm(t,al[Math.floor(Math.random()*al.length)].name,n===2?'Eles foram duas seguidas no '+s+', fica de olho.':n+' seguidas no '+s+'. Vale reforçar lá.','you');
+  comm(t,al[Math.floor(Math.random()*al.length)].name,n===2?'Eles foram duas seguidas no '+s+', fica de olho.':n+' seguidas no '+s+'. Vale reforçar lá.','you','leitura');
 }
 function beginLive(){for(const g of G.R.gifts)giftEnd(g);G.R.gifts=[];G.phase='live';G.R.live=true;UI.onLive&&UI.onLive();if(typeof SFX!=='undefined'&&SFX.voice&&G.human&&!G.demo){const al=G.human.players.filter(q=>q.alive),sp=al.length?al[Math.floor(Math.random()*al.length)].name:'';SFX.voice(G.human.side,G.R&&G.human.buyMode==='eco'&&Math.random()<.5?'eco':'go',true,sp);}foeHabit();}
 
@@ -10017,8 +10060,12 @@ let radarW=290;if(window.ResizeObserver)new ResizeObserver(e=>{radarW=e[0].conte
   g.fillText('A',rx(SITE_CENTER.A.x),rz(SITE_CENTER.A.z));g.fillText('B',rx(SITE_CENTER.B.x),rz(SITE_CENTER.B.z));
   g.strokeStyle='rgba(255,210,120,.75)';g.lineWidth=3;for(const d of DOORS){const hw=d.hw*RK;g.beginPath();if(d.ax==='x'){g.moveTo(rx(d.x)-hw,rz(d.z));g.lineTo(rx(d.x)-hw*.45,rz(d.z)-hw*.3);g.moveTo(rx(d.x)+hw,rz(d.z));g.lineTo(rx(d.x)+hw*.45,rz(d.z)-hw*.3);}else{g.moveTo(rx(d.x),rz(d.z)-hw);g.lineTo(rx(d.x)-hw*.3,rz(d.z)-hw*.45);g.moveTo(rx(d.x),rz(d.z)+hw);g.lineTo(rx(d.x)-hw*.3,rz(d.z)+hw*.45);}g.stroke();}
   radarLimpo.getContext('2d').drawImage(radarBase,0,0);
-  g.font='600 17px "Barlow Semi Condensed",Arial,sans-serif';g.fillStyle='rgba(233,238,244,.58)';
-  for(const k of LABELED){const p=PLACES[k],t=k.toUpperCase(),w=g.measureText(t).width/2+5;g.fillText(t,clamp(rx(p.x),w,RS-w),rz(p.z));} // perto da beira o nome entra inteiro
+  const nomes=()=>{ // perto da beira o nome entra inteiro; o que cairia em cima de outro sobe ou desce o mínimo
+    g.drawImage(radarLimpo,0,0);g.font='600 17px "Barlow Semi Condensed",Arial,sans-serif';g.fillStyle='rgba(233,238,244,.58)';const P=[];
+    for(const k of LABELED){const p=PLACES[k],t=k.toUpperCase(),w=g.measureText(t).width/2+5,x=clamp(rx(p.x),w,RS-w),y0=rz(p.z);let y=y0;
+      for(let i=0;i<17;i++){y=clamp(y0+(i&1?-1:1)*Math.ceil(i/2)*3,9,RS-9);if(!P.some(q=>Math.abs(q.x-x)<q.w+w-4&&Math.abs(q.y-y)<14))break;if(i===16)y=y0;}
+      P.push({x,y,w});g.fillText(t,x,y);}};
+  nomes();if(document.fonts&&document.fonts.load)document.fonts.load('600 17px "Barlow Semi Condensed"').then(nomes,()=>{}); // antes de a fonte chegar sai numa letra mais larga
 })();
 function drawRadar(){
   const g=rctx,pq=radarW<150,mk=pq?2.6:1;g.clearRect(0,0,RS,RS);g.drawImage(pq?radarLimpo:radarBase,0,0);
@@ -10253,8 +10300,7 @@ function updateHUD(){
   }
   // comms
   const cm=$('comms');
-  let cl=G.comms.filter(c=>G.now-c.t<9).slice(-5);
-  if(fone()&&cl.length>1){const u=cl[cl.length-1],a=cl.filter(c=>c.k==='alert'&&G.now-c.t<2.5).pop();cl=[a&&u.k!=='alert'?a:u];} // celular: uma fala por vez, e a urgente segura o lugar por 2,5 s
+  const cl=radioTela(fone());
   const sig=cl.map(c=>c.t+c.text).join('|');
   if(cm._sig!==sig){cm._sig=sig;cm.innerHTML='';cl.forEach(c=>{const d=document.createElement('div');d.className='cm '+c.cls+(c.k?' k-'+c.k:'');
     const pl=c.who&&c.who!=='IGL'?me.players.find(p=>p.name===c.who):null;
@@ -10355,13 +10401,13 @@ UI.onFreeze=()=>{
   if(G.demo)return;
   buildHud();$('hud').hidden=false;hideAll();
   const me=G.human;
-  showBanner('Round '+G.roundNo,'Você é '+(me.side==='T'?'Terrorista':'Contra-terrorista')+' · '+(G.human.stratLabel||''),COLCSS[me.side]);
+  showBanner('Round '+G.roundNo,'Você é '+(me.side==='T'?'Terrorista':'Contra-terrorista')+(G.human.stratLabel?' · '+G.human.stratLabel:''),COLCSS[me.side]);
   SFX.horn();
   {const W=G.R.gifts.filter(g=>!g.nade).flatMap(g=>[g.from,g.to]),n=W.length; // alguém dá arma: a câmera chega perto e enquadra quem dá e quem recebe
     if(n){const x=W.reduce((s,p)=>s+p.x,0)/n,z=W.reduce((s,p)=>s+p.z,0)/n;const r=Math.max(...W.map(p=>Math.hypot(p.x-x,p.z-z)));camFocus(x,z+r*.5,Math.max(15,r*(innerWidth<innerHeight?6:4.4)),G.phaseT-.1);}}
   const tm=me.stratKey&&(me.side==='T'?T_STRATS:CT_STRATS)[me.stratKey];
-  comm(me,'IGL',(tm?tm.name+'. ':'')+'Vamos nessa.','you');
-  if(G.ecoRd&&G.roundNo>1)comm(me,'IGL','Leitura: '+G.ecoRd.txt,'warn');
+  comm(me,'IGL',(tm?tm.name+'. ':'')+'Vamos nessa.','you','rotina');
+  if(G.ecoRd&&G.roundNo>1)comm(me,'IGL',G.ecoRd.k+' do rival.','warn','leitura',/^Compra cheia/.test(G.ecoRd.k)?0:1);
   refreshSel();
 };
 UI.onLive=()=>{if(G.demo)return;showBanner('','');};
@@ -10669,22 +10715,23 @@ function bombAudio(dt){
   for(const t of G.teams)for(const p of t.players){
     const want=p.alive&&p.planting?'p':p.alive&&p.defusing?'d':'';
     if(want!==p._ws){
-      if(want==='d'){SFX.defStart(p.x,p.z);sayAll('Defuse em curso! '+(p.kit?'5':'10')+'s para terminar ('+p.name+').','warn');}
-      if(want==='p'&&G.human&&G.human.side==='CT')sayAll('Plant em curso!','warn');
+      if(want==='d'){SFX.defStart(p.x,p.z);if(t===G.human)comm(t,p.name,'Desarmando, '+Math.ceil((p.kit?5:10)-(p.defP||0))+' s!','warn','defuse');else if(G.human)G.human.avisaDef(p);}
+      p._wf=false;
       if(p._ws==='d'&&!want&&R.bomb.state==='planted')SFX.defCancel(p.x,p.z);
       p._ws=want;p._wt=0;
     }
+    if(want==='p'&&!p._wf&&G.human&&G.human!==t&&!G.demo&&plantHeard(G.human)===p){p._wf=true;sayAll('Plantando no '+(siteAt(p.x,p.z)||'bomb')+'!','warn','plantando');} // só se alguém vê ou ouve
     if(want){p._wt+=dt;const per=want==='p'?.38:.5;if(p._wt>=per){p._wt-=per;if(want==='p')SFX.plantTick(p.x,p.z);else SFX.defTick(p.x,p.z,p.kit);}}
   }
   /* dá tempo de desarmar? Só o que o time sabe: distância até a bomba, quem tem kit e o relógio dela */
   const cts=G.human&&!G.demo&&G.human.side==='CT'&&R.live&&!R.over&&R.planted&&R.bomb.state==='planted'?G.human.alive():[];
   if(cts.length&&!R.semT){
     const B=R.bomb,q=cts.map(p=>({p,d:Math.hypot(p.x-B.x,p.z-B.z),f:(p.kit?5:10)-(p.defusing?p.defP:0)})).sort((a,b)=>a.d/8.2+a.f-b.d/8.2-b.f)[0];
-    if(q.d/8.2+q.f>B.t){R.semT=true;comm(G.human,q.p.name,(q.p.kit?'Não':'Sem kit, não')+' dá mais tempo. Sai!','warn');}
-    else if(!R.comT&&q.d<16&&!q.p.defusing&&q.d/5+q.f+2<B.t){R.comT=true;comm(G.human,q.p.name,q.p.kit?'Tenho kit, dá tempo!':'Sem kit, mas dá tempo!','you');}
+    if(q.d/8.2+q.f>B.t){R.semT=true;comm(G.human,q.p.name,(q.p.kit?'Não':'Sem kit, não')+' dá mais. Sai!','warn','semTempo');}
+    else if(!R.comT&&q.d<16&&!q.p.defusing&&q.d/5+q.f+2<B.t){R.comT=true;comm(G.human,q.p.name,q.p.kit?'Tenho kit, dá tempo!':'Sem kit, mas dá tempo!','you',q.p.kit?'kit':'comTempo');}
   }
   if(R.planted&&R.bomb.state==='planted'){
-    for(const k of [10,5]){if(R.bomb.t<=k&&!R['w'+k]){R['w'+k]=true;sayAll('Bomba explode em '+k+' s!','warn');}}
+    for(const k of [10,5]){if(R.bomb.t<=k&&!R['w'+k]){R['w'+k]=true;sayAll('Bomba explode em '+k+' s!','warn','explode');}}
   }
 }
 </script>

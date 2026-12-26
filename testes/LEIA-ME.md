@@ -10,6 +10,7 @@ Playwright e Chromium já vêm no ambiente. Cada medição roda bots contra bots
 | `primeira.js` | primeira morte do round: parado, olhando para onde, onde | `node primeira.js MAPA SEG pasta/MAPA.1.json` e `python3 primeira.py pasta` |
 | `fiscal.js` | joga como a pessoa joga e conta erros por regra (meu / rival) | `node fiscal.js MAPA LADO SEG pasta/MAPA_LADO.json` e `python3 fiscal.py pasta` |
 | `igual.js` | duas versões jogam idêntico? (sorte fixa) | `node igual.js ARQUIVO.html MAPA 13 11` |
+| `falas.js` | tudo o que o rádio fala, com sorte fixa: compara duas versões fala por fala | `node falas.js ARQUIVO.html MAPA LADO 9 SEMENTE SAIDA.json` |
 | `prova.js` | ordens e granadas da tática saem | `node prova.js MAPA LADO tat\|real` |
 
 `MAPA`: dust2 ou mirage. `LADO`: T ou CT.
