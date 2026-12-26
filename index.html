@@ -9580,12 +9580,7 @@ function makeShock(x,z){
   m.rotation.x=-Math.PI/2;m.position.set(x,hAt(x,z)+.4,z);m.renderOrder=7;scene.add(m);return m;
 }
 const projMeshes=[],dropMeshes=[];
-let dropGeo=null;
-function getDrop(i){
-  if(!dropGeo)dropGeo={rifle:new THREE.BoxGeometry(2.3,.06,.8),pistol:new THREE.BoxGeometry(1.1,.06,.6),kit:new THREE.BoxGeometry(.8,.45,.6)};
-  if(!dropMeshes[i]){const m=new THREE.Mesh(dropGeo.rifle,new THREE.MeshStandardMaterial({color:0x2b2f36,emissive:0x7a5a14,emissiveIntensity:.7,roughness:.6}));m.visible=false;scene.add(m);dropMeshes[i]=m;}
-  return dropMeshes[i];
-}
+function getDrop(i){if(!dropMeshes[i]){const g=new THREE.Group();g.visible=false;scene.add(g);dropMeshes[i]=g;}return dropMeshes[i];}
 const PROJ_COL={he:0xe5392b,smoke:0x4fd06f,flash:0xffffff,molly:0xffd21f};
 /* v227: granadas pelo modelo do CS2: lata com faixas (smoke), tubo furado (flash), esfera com faixa (HE), garrafa com pano (molotov do TR) e lata vermelha (incendiária do CT) */
 const NADEGEO={};let NADEMAT=null;
@@ -9599,6 +9594,26 @@ function nadeGeo(k,side){
   else if(k==='molly'){cy(.24,.26,-.49,-.45,0x6a6c6e);cy(.26,.26,-.45,.36,0x9c2f27);cy(.265,.265,-.12,.1,0xd9d4c8);cy(.26,.18,.36,.44,0x7d2720);top(.44,0x8b8a84);}
   else{sdAdd(b,new THREE.SphereGeometry(.36,18,14),0x3d443b);cy(.367,.367,-.045,.045,0xd2a02c,36);top(.33,0x6b6d6a);}
   return NADEGEO[key]=sdDone(b);
+}
+/* kit de defuse do CS2, deitado de costas: duas bolsas de lona no cinto, tiras com fivela, alicate vermelho e chave de fenda azul por fora */
+let KITG=null;
+function kitGeo(){
+  if(KITG)return KITG;
+  const b=sdNew(),lona=0x585c4c,aba=0x656a57,vivo=0x3a3c32,tira=0x5e3f26,fiv=0x1b1c1e,aco=0x8f969b,cabo=0xb3261e;
+  for(const [cx,a] of [[-.32,.16],[.32,-.05]]){
+    const c=Math.cos(a),q=Math.sin(a),bx=(k,w,h,d,x,y,z,rx)=>sdBox(b,k,w,h,d,cx+x*c+z*q,y,z*c-x*q,rx,a);
+    sdAdd(b,sdLoft([[0,.25,.23,0,0,5],[.05,.285,.265,0,0,5],[.2,.285,.265,0,0,5],[.28,.25,.235,0,0,4],[.3,.2,.19,0,0,4]],20),lona,sdMx(cx,0,0,1,1,1,0,a,0));
+    bx(vivo,.6,.03,.3,0,.292,-.115);bx(aba,.57,.034,.28,0,.3,-.12);bx(aba,.57,.27,.034,0,.165,-.272);                 // aba por cima, com o vivo escuro na borda
+    for(const x of [-.17,0,.17])bx(cabo,.07,.036,.05,x,.302,-.235);                                                  // faixa vermelha no alto da aba
+    for(const x of [-.15,.15]){bx(tira,.075,.02,.24,x,.322,-.13);bx(fiv,.1,.045,.1,x,.322,.045);bx(tira,.07,.02,.15,x,.3,.16,.12);}
+    for(const x of [-.22,.22])sdAdd(b,CYL,fiv,sdMx(cx+x*c+.21*q,.275,.21*c-x*q,.036,.02,.036));}                      // ilhós
+  sdBox(b,tira,.2,.04,.11,0,.06,-.06);                                                                               // cinto entre as bolsas
+  const tubo=(k,r,...P)=>sdAdd(b,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(v=>new THREE.Vector3(...v))),8,r,6,false),k);
+  tubo(cabo,.024,[.14,.365,-.09],[.24,.37,-.125],[.35,.37,-.1],[.42,.37,-.055]);tubo(cabo,.024,[.17,.365,.12],[.29,.37,.1],[.37,.37,.05],[.42,.37,-.03]); // alicate
+  sdAdd(b,CYL,aco,sdMx(.44,.37,-.042,.09,.05,.09));sdBox(b,aco,.13,.035,.04,.515,.37,-.075,0,.3);sdBox(b,aco,.13,.035,.04,.52,.37,-.025,0,-.12);
+  sdAdd(b,CYL,aco,sdMx(.22,.36,-.215,.03,.36,.03,0,0,Math.PI/2));sdAdd(b,CYL,0x2a49b8,sdMx(.51,.365,-.215,.085,.22,.085,0,0,Math.PI/2));sdAdd(b,CYL,0x2a49b8,sdMx(.4,.365,-.215,.1,.03,.1,0,0,Math.PI/2)); // chave de fenda
+  sdBox(b,0x6a6d6c,.07,.022,.24,.29,.392,-.15,.04);                                                                   // fita que prende as duas
+  return KITG=sdDone(b);
 }
 const nadeMat=()=>NADEMAT||(NADEMAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.25,emissive:0xffffff,emissiveIntensity:.05}));
 function getProj(i){
@@ -9831,14 +9846,11 @@ function renderWorld(dt){
   for(let i=boomFx.length-1;i>=0;i--){const q=boomFx[i];q.t+=dt;const k=Math.min(1,q.t/1.3);if(q.m){q.m.scale.setScalar(2+k*40);q.m.material.opacity=.9*(1-k);}if(q.t>1.3){if(q.m){scene.remove(q.m);q.m.geometry.dispose();q.m.material.dispose();}boomFx.splice(i,1);}}
   if(!NOGL){
     R.drops.forEach((d,i)=>{const m=getDrop(i);m.visible=true;
-      const w=d.type==='wpn'?WEAPONS[d.key]:null,kind=w?(w.slot===1?'rifle':'pistol'):d.type==='kit'?'kit':'nade';
-      if(kind!=='nade'&&m.userData.k!==kind){m.userData.k=kind;m.geometry=dropGeo[kind];}
-      m.material.visible=kind==='kit';   // arma e granada caídas: só o modelo, sem a placa em volta
-      {const u=m.userData;if(kind==='nade'){if(!u.nd){u.nd=new THREE.Mesh(dropGeo.kit,nadeMat());u.nd.scale.setScalar(.56);u.nd.rotation.z=1.25;m.add(u.nd);}u.nd.geometry=nadeGeo(d.key,d.side);}if(u.nd)u.nd.visible=kind==='nade';}
+      const w=d.type==='wpn'?WEAPONS[d.key]:null,kind=w?'wpn':d.type;
+      {const u=m.userData;if(!w){const g=kind==='kit'?kitGeo():nadeGeo(d.key,d.side);if(!u.nd){u.nd=new THREE.Mesh(g,nadeMat());m.add(u.nd);}u.nd.geometry=g;u.nd.scale.setScalar(kind==='kit'?.62:.56);u.nd.rotation.z=kind==='kit'?0:1.25;}if(u.nd)u.nd.visible=!w;}
       {const wm=m.userData.wm||(m.userData.wm={});for(const kk in wm)wm[kk].visible=false;
         if(w){let a=wm[d.key];if(!a){a=buildWeapon(d.key);a.scale.multiplyScalar(1.25);a.rotation.y=Math.PI/2;a.position.y=.18;m.add(a);wm[d.key]=a;}a.visible=true;}}
-      m.material.color.setHex(0x3a8fe0);m.material.emissive.setHex(0x1d5a99);
-      m.position.set(d.x,hAt(d.x,d.z)+.3+(d.hy||0)+.06*Math.sin(G.now*3+d.id),d.z);m.rotation.y=d.ang;});
+      m.position.set(d.x,hAt(d.x,d.z)+(d.hy||0)+(kind==='kit'?.02:.3+.06*Math.sin(G.now*3+d.id)),d.z);m.rotation.y=d.ang;});
     for(let i=R.drops.length;i<dropMeshes.length;i++)dropMeshes[i].visible=false;
     R.projs.forEach((q,i)=>{const m=getProj(i);m.visible=true;m.scale.setScalar(.62);m.geometry=nadeGeo(q.kind,q.side);const pp=nadePos(q);m.position.set(pp.x,q.path?pp.y:hAt(pp.x,pp.z)+1.4+Math.sin(Math.min(1,q.t/q.T)*Math.PI)*Math.min(7,Math.hypot(q.x1-q.x0,q.z1-q.z0)*.22),pp.z);{const u=m.userData;if(u.q!==q){u.q=q;u.px=pp.x;u.py=pp.y;u.pz=pp.z;u.rx=Math.random()*6;u.rz=Math.random()*6;}const ds=Math.hypot(pp.x-u.px,pp.z-u.pz),dy=Math.abs(pp.y-u.py);u.rx+=ds*.42+dy*.25;u.rz+=ds*.18;u.px=pp.x;u.py=pp.y;u.pz=pp.z;m.rotation.x=u.rx;m.rotation.z=u.rz;}});
     for(let i=R.projs.length;i<projMeshes.length;i++)projMeshes[i].visible=false;
