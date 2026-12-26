@@ -4051,7 +4051,7 @@ Object.assign(Player.prototype,{
     else if(n.he>0&&d>HE_R+3&&!mateAt(HE_R)&&Math.random()<.8)k='he';
     else if(n.molly>0&&d>9&&!mateAt(6)&&Math.random()<.7)k='molly';
     else if(n.smoke>0&&d>14&&!mateAt(3)&&Math.random()<.4)k='smoke';
-    if(!k)return;
+    if(!k||tm.horaRsv(k))return;
     this.utilCool=R.clock+1.2;
     if(k==='flash'&&!(tgt=tm.flAim(this,tgt.x,tgt.z)))return;
     tm.give(this,[Object.assign(util(k,{x:tgt.x,z:tgt.z}),{src:'auto',fa:k==='flash'?1:0})],{insert:true,manual:false,delay:.05});
@@ -4461,8 +4461,10 @@ class Team{
       return;
     }
   }
+  /* smoke e molotov guardadas para a hora em que a pessoa costuma entrar; com dois ou mais inimigos à vista ou ouvidos agora, a hora já é esta */
+  horaRsv(kind){const R=G.R,h=this.ai&&this.ai.hr;return !!h&&this.side==='CT'&&(kind==='smoke'||kind==='molly')&&!R.planted&&R.clock>12&&R.clock<h-2&&[...this.intel.values()].filter(v=>R.clock-v.t<4&&v.src!=='kill').length<2;}
   utilRsv(p,kind){
-    if(this.pbRes(p,kind))return true;
+    if(this.pbRes(p,kind)||this.horaRsv(kind))return true;
     if(this.isHuman&&p.nades[kind]<=1&&p.steps.slice(p.si).some(s=>s.manualU&&s.kind===kind))return true;
     if(this.opn&&p.nades[kind]<=this.opnMine(p,kind))return true;
     if(this.proU&&G.R&&this.proU.some(u=>!u.d&&u.k===kind&&u.t-G.R.clock<15&&Math.hypot(p.x-u.px,p.z-u.pz)<20)&&p.nades[kind]<=1)return true;
@@ -5738,7 +5740,7 @@ class Team{
         const spots=this.forwardSpots(p,HE_R+5,THROW_R-4).filter(t=>hot.some(v=>Math.hypot(v.x-t.x,v.z-t.z)<13)&&!mates(t.x,t.z,HE_R,p)&&!used(t.x,t.z)&&!(this.swept(t.x,t.z,12,6)&&!this.hotNear(t.x,t.z)));
         if(!spots.length)continue;
         for(const k of shuffle(['molly','he','smoke'])){
-          if(!p.nades[k])continue;
+          if(!p.nades[k]||this.horaRsv(k))continue;
           const t=pick(spots);cd.early=R.clock+4;throwIt(p,k,t.x,t.z,1);return;
         }
       }
@@ -5787,7 +5789,7 @@ class Team{
       if(!pick_&&R.clock>=34&&!hot.length){const H=G.history&&G.history.tSites||[],a=H.filter(x=>x==='A').length,b=H.filter(x=>x==='B').length,sp=(a>b||(a===b&&Math.random()<.5))?MC.ctDef.A:MC.ctDef.B;if(PLACES[sp]&&!used(PLACES[sp].x,PLACES[sp].z))pick_={spot:sp,pt:PLACES[sp],n:0};}
       if(pick_){
         // quem tem smoke vai até um ponto de arremesso com linha livre (lineup), joga e volta ao posto
-        const cands=alive.filter(q=>q.nades.smoke>0&&!q.manual&&!q.flashT&&!q.pending&&!q.planting&&!q.defusing&&!(q.steps[q.si]&&q.steps[q.si].t==='util')&&!q.steps.slice(q.si).some(x=>x.t==='util'&&x.kind==='smoke')&&!(q.target&&Math.hypot(q.target.x-q.x,q.target.z-q.z)<12)).sort((a,b)=>Math.hypot(a.x-pick_.pt.x,a.z-pick_.pt.z)-Math.hypot(b.x-pick_.pt.x,b.z-pick_.pt.z));
+        const cands=this.horaRsv('smoke')?[]:alive.filter(q=>q.nades.smoke>0&&!q.manual&&!q.flashT&&!q.pending&&!q.planting&&!q.defusing&&!(q.steps[q.si]&&q.steps[q.si].t==='util')&&!q.steps.slice(q.si).some(x=>x.t==='util'&&x.kind==='smoke')&&!(q.target&&Math.hypot(q.target.x-q.x,q.target.z-q.z)<12)).sort((a,b)=>Math.hypot(a.x-pick_.pt.x,a.z-pick_.pt.z)-Math.hypot(b.x-pick_.pt.x,b.z-pick_.pt.z));
         for(const th of cands.slice(0,2)){
           if(Math.hypot(th.x-pick_.pt.x,th.z-pick_.pt.z)>70)continue;
           let best=null,bd=1e9;
@@ -6171,7 +6173,7 @@ function teamBuyMode(team){
 /* ================= IGL RIVAL ================= */
 class IGL{
   constructor(team,diff){this.team=team;this.diff=diff;this.reset();}
-  reset(){this.paceSet=false;this.habDone=false;this.execAt=rnd(40,58);this.late=false;this.switched=false;this.rotCool=0;this.thinkT=0;this.saved=false;this.hunted=false;this.advDone=false;this.pfT=0;this.disDone=false;this.snap=false;this.lastKey=this.lastKey||null;}
+  reset(){this.paceSet=false;this.habDone=false;this.hr=0;this.execAt=rnd(40,58);this.late=false;this.switched=false;this.rotCool=0;this.thinkT=0;this.saved=false;this.hunted=false;this.advDone=false;this.pfT=0;this.disDone=false;this.snap=false;this.lastKey=this.lastKey||null;}
   weightedPick(w){
     let tot=0;for(const k in w)tot+=w[k];let r=Math.random()*tot;
     for(const k in w){r-=w[k];if(r<=0)return k;}return Object.keys(w)[0];
@@ -6281,6 +6283,8 @@ class IGL{
       // leitura de hábito: onde o T humano costuma aparecer primeiro nos últimos rounds -> um CT antecipa esse ponto (e usa molotov nele)
       if((!this.habDone)&&R.clock>=5&&R.clock<12&&G.human&&G.human.side==='T'&&!R.planted){
         this.habDone=true;
+        /* v299: entrar sempre na mesma hora também é hábito. Com 3 ou mais das últimas 5 entradas juntas, o CT guarda smoke e molotov para ela */
+        {const H=((G.history||{}).tHora||[]).slice(-5);if(H.length>=3){const m=[...H].sort((a,b)=>a-b)[H.length>>1];if(H.filter(t=>Math.abs(t-m)<=8).length>=Math.max(3,H.length-1)&&Math.random()<DIFF[this.diff].learn+.25)this.hr=m;}}
         const F=((G.history||{}).tFirst||[]).slice(-6);
         if(F.length>=3&&Math.random()<DIFF[this.diff].learn+.25+(.1*team.iglK)){
           let best=null,bc=0;
@@ -7514,6 +7518,7 @@ function endRound(side,reason){
   for(const t of G.teams)for(const p of t.players){if(!p.alive)p.resetEquipment();}
   // histórico para a IA aprender
   if(typeof dgDecay==='function')dgDecay();
+  if(G.human&&G.human.side==='T'&&!G.demo&&!G.autoplay&&R.execSnap){const H_=G.history,a=H_.tHora=H_.tHora||[];a.push(Math.round(R.execSnap.t));if(a.length>6)a.shift();} // a hora em que a pessoa costuma entrar
   if(G.human&&R.tFirst){const H_=G.history;H_.tFirst=(H_.tFirst||[]);H_.tFirst.push(R.tFirst);if(H_.tFirst.length>12)H_.tFirst.shift();}
   if(!G.demo){const S=G.history.strat||(G.history.strat={}); // que jogada tem dado certo neste mapa
     for(const t of G.teams){if(!t.stratKey||t.buyMode==='eco')continue;const k=t.side+'|'+t.stratKey,r_=S[k]||(S[k]={w:0,l:0});if(t.side===side)r_.w++;else r_.l++;if(r_.w+r_.l>14){r_.w*=.8;r_.l*=.8;}}}
