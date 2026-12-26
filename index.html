@@ -2498,7 +2498,7 @@ class Player{
     // direção do olhar
     let goal;
     if(fighting)goal=Math.atan2(this.target.x-this.x,this.target.z-this.z);
-    else if(TAC.ap&&this.team.side==='CT'&&!this.ord()&&!this.knife&&!this.planting&&!this.defusing&&(this.apA=this.expectAng(dt))!==null)goal=this.apA;
+    else if(TAC.ap&&!this.ord()&&!this.knife&&!this.planting&&!this.defusing&&(this.apA=this.expectAng(dt))!==null)goal=this.apA;
     else if(this.moving&&!(TAC.qn&&this.holding)){
       goal=this.moveAng;
       if((!this.ord())&&!this.planting){
@@ -2515,17 +2515,7 @@ class Player{
       if((!this.planting)&&!this.defusing&&!this.knife&&this.flashT<=0&&this.curMode()!=='save'){
         this.scT=(this.scT||0)-dt;
         if(this.scT<=0){
-          this.scT=rnd(.7,1.15);
-          const en=this.team.enemy.side,cs=[];
-          const add=(x,z,w)=>{const dd=Math.hypot(x-this.x,z-this.z);if(dd<7||dd>48)return;const an=Math.atan2(x-this.x,z-this.z);if(Math.abs(angDiff(this.moveAng,an))>1.25)return;if(!gridLOS(this.x,this.z,x,z))return;cs.push({an,w:w/(1+dd/30)});};
-          for(const v of this.team.intel.values())if(R.clock-v.t<9)add(v.x,v.z,3);
-          for(const n of DANGER){const q=PLACES[n];if(q)add(q.x,q.z,1.2);}
-          for(const n of (en==='CT'?MC.ctNear:MC.tNear))if(PLACES[n])add(PLACES[n].x,PLACES[n].z,1);
-          for(const c of dgFor(en))if(c.w>=1.3)add(c.x,c.z,1.5);
-          // ponta do caminho adiante (quina que vai abrir)
-          if(this.path&&this.path.length){const k=Math.min(this.path.length-1,this.pi+3),q=this.path[k];add(q.x,q.z,.8);}
-          this.scN=((this.scN||0)+1);
-          if(cs.length){cs.sort((p,q)=>q.w-p.w);const top=cs.slice(0,3);this.scA=top[this.scN%top.length].an;}else this.scA=null;
+          this.scT=rnd(.35,.5);this.scA=this.quina();
         }
         if(this.scA!=null&&Math.abs(angDiff(this.moveAng,this.scA))<1.25)goal=this.scA;
       }
@@ -2547,6 +2537,18 @@ class Player{
   idle(dt){
     if(!this.alive)return;
     this.face+=clamp(angDiff(this.face,this.lookBase+.4*Math.sin(G.now*.8+this.slot*1.9)),-3*dt,3*dt);
+  }
+  /* v287: quem anda mira a próxima quina. Dos lugares onde os inimigos mais aparecem nas demos, escolhe um que ainda não vê mas vai ver nos próximos
+     passos, e já aponta para onde ele vai surgir quando a linha abrir. Lugar que o time acabou de ver vazio não conta */
+  quina(){
+    this.team.swInit();const H=[],C=[],hy=Math.hypot,ve=(p,q)=>{const d=hy(q[0]-p[0],q[1]-p[1]);return rayBlock(p[0],p[1],hAtGround(p[0],p[1])+1.62,q[0],q[1],hAtGround(q[0],q[1])+1.5)>=d-.05;};
+    let x=this.x,z=this.z,f=3.5;const L=this.path||[];
+    for(let k=this.pi;k<L.length&&H.length<3;k++){const q=L[k],d=hy(q.x-x,q.z-z);let u=0;while(d-u>=f&&H.length<3){u+=f;H.push([x+(q.x-x)*u/d,z+(q.z-z)*u/d]);f=3.5;}f-=d-u;x=q.x;z=q.z;}
+    for(const q of APARECE[this.team.enemy.side]){const dx=q[0]-this.x,dz=q[1]-this.z,d=hy(dx,dz);if(d<5||d>48||Math.abs(angDiff(this.moveAng,Math.atan2(dx,dz)))>1.4||this.team.swAge(q[0],q[1])<3)continue;C.push([q,q[2]/(1+d/25)*(q===this.scQ?1.4:1)]);}
+    C.sort((p,q)=>q[1]-p[1]);let b=null,bs=0;const eu=[this.x,this.z];
+    for(const [q,w] of C.slice(0,9)){if(w<=bs)break;if(ve(eu,q))continue;for(let j=0;j<H.length;j++)if(ve(H[j],q)){const v=w/(1+j*.4);if(v>bs){bs=v;b=[q,H[j]];}break;}}
+    if(b){this.scQ=b[0];return Math.atan2(b[0][0]-b[1][0],b[0][1]-b[1][1]);}
+    this.scQ=null;return H.length>1?Math.atan2(H[H.length-1][0]-this.x,H[H.length-1][1]-this.z):null; // nada para abrir: a ponta do caminho
   }
   /* v234: CT parado que ouviu passos ou recebeu a call mira onde o inimigo vai APARECER (primeiro ponto do caminho dele
      que dá para ver daqui), e não em linha reta para o barulho, que quase sempre é uma parede */
@@ -2591,7 +2593,7 @@ class Player{
       let b=null,bd=1e9;
       for(const e of this.vis){const d=Math.hypot(e.x-this.x,e.z-this.z);if(d<bd){bd=d;b=e;}}
       t=b;this.reactT=this.react*this.team.reactMul*rnd(.85,1.25)*(this.lostT>0?(Math.abs(angDiff(Math.atan2(b.x-this.x,b.z-this.z),this.lostA||0))<.3?.55:.85):1)*(this.holding?(this.team.side==="T"&&G.R.planted?.78:.88):1)/* v265: antes do plant os dois lados reagem igual */*this.paFac(b)*(this.tradeT>0?(this.roleKey==='support'?.6:.78):1)*((G.R.clock-(this.team.flashPop||-99)<2.5)&&(this.roleKey==='entry'||this.roleKey==='support')?.75:1)*(1-.02*this.team.iglK)*(this.cluV>0?1-(this.prof.c-.5)*.3:1);
-      {const of_=Math.abs(angDiff(this.face,Math.atan2(b.x-this.x,b.z-this.z)));this.reactT+=Math.min(of_,1.6)*0.15*(1.15-.3*Math.min(1,this.aim));if(this.ptE===b)this.reactT+=.09*clamp(1.9-.9*this.aim,.7,1.2);} // puxar a mira: quem já mira no ângulo atira antes; v278: só um pedaço do corpo à mostra demora um instante a mais para ser reconhecido (senão quem segura o ângulo ganhava de graça)
+      {const of_=Math.abs(angDiff(this.face,Math.atan2(b.x-this.x,b.z-this.z)));this.reactT*=.5+.5*clamp((of_-.1)/.25,0,1);this.reactT+=Math.min(of_,1.6)*0.15*(1.15-.3*Math.min(1,this.aim));if(this.ptE===b)this.reactT+=.09*clamp(1.9-.9*this.aim,.7,1.2);} // puxar a mira: quem já mira no ângulo atira antes; v278: só um pedaço do corpo à mostra demora um instante a mais para ser reconhecido (senão quem segura o ângulo ganhava de graça)
     }else if(t&&this.vis.length>1){
       const dt0=Math.hypot(t.x-this.x,t.z-this.z);
       for(const e of this.vis){const d=Math.hypot(e.x-this.x,e.z-this.z);if(d<dt0*.55){t=e;this.reactT=this.react*.5;break;}}
@@ -3758,6 +3760,8 @@ function dvMatch(C,fix){
     for(let j=0;j<m;j++){if(used.has(j)||(fix!=null&&(i===fix)!==(j===fix)))continue;used.add(j);cur[i]=j;f(i+1,s+C[i][j]);used.delete(j);}};
   f(0,0);return best&&{m:best,s:bs};}
 const DANGER=MC.danger;
+/* v287: onde cada lado mais aparece para o inimigo (6 demos de pro): [x, z, % das aparições] */
+const APARECE=({dust2:{CT:[[50.9,-43.6,6],[-38.6,-58.0,5],[52.3,-54.8,3],[52.3,-35.7,3],[22.6,-37.3,3],[-55.2,-51.2,2],[7.0,-35.9,2],[61.2,-26.4,2],[28.4,-39.7,2],[5.1,-15.6,2],[-38.2,-41.0,2],[40.8,-46.4,2],[-53.6,-29.9,2],[52.4,-8.8,2],[-32.4,-39.3,2],[18.7,-21.3,2],[58.8,-53.1,2],[-3.9,-41.4,2],[59.1,-32.9,1],[30.1,-47.1,1],[18.7,-45.1,1],[58.3,-14.5,1],[-59.2,-13.0,1],[-10.0,-31.7,1],[16.5,-36.9,1],[41.8,-37.8,1]],T:[[-59.5,-27.7,6],[19.9,-35.2,5],[-11.3,-34.5,4],[-59.4,-17.6,4],[28.4,9.8,3],[18.3,-43.0,3],[50.7,-7.7,3],[-3.6,-12.1,3],[26.0,-38.1,2],[14.8,-13.3,2],[-3.6,-35.3,2],[-57.5,-49.2,2],[45.2,5.2,2],[19.8,-51.1,2],[52.4,-23.9,2],[31.9,0.4,2],[-8.5,-27.2,2],[-6.1,-18.6,2],[52.1,-32.9,2],[52.5,-48.0,2],[-27.2,-49.1,2],[26.9,-57.2,1],[60.8,-32.2,1],[40.5,-53.9,1],[-31.6,-4.4,1],[4.5,20.4,1]]},mirage:{CT:[[-15.1,-5.6,6],[-2.6,14.6,5],[-8.0,46.3,5],[3.6,17.9,4],[-4.9,-16.7,4],[-0.0,0.9,4],[-16.0,14.2,3],[-2.3,39.4,3],[-3.4,-26.9,3],[-44.4,-48.3,3],[-11.1,50.2,3],[12.1,39.6,3],[-2.3,26.1,2],[2.4,8.6,2],[-48.4,-31.8,2],[-16.4,-33.3,2],[19.1,28.0,2],[25.7,21.8,2],[-38.3,-24.8,2],[23.8,34.8,1],[24.6,43.9,1],[-8.2,15.9,1],[-48.4,-18.2,1],[-19.5,5.5,1],[5.0,22.7,1],[6.8,-38.9,1]],T:[[29.3,21.4,5],[20.7,39.0,5],[-0.7,0.5,4],[16.4,20.5,4],[-34.9,-45.9,3],[32.7,-18.9,3],[14.7,37.6,3],[4.0,34.2,3],[9.1,25.5,2],[4.2,17.4,2],[3.0,-13.9,2],[-2.5,13.4,2],[-28.4,-48.6,2],[-14.2,-45.9,2],[-11.1,-11.5,2],[24.0,19.7,2],[24.2,44.0,2],[-8.2,-3.0,2],[-21.3,-36.7,1],[23.0,-7.7,1],[18.6,26.6,1],[36.3,20.8,1],[-42.9,-45.2,1],[-4.4,-16.1,1],[-6.4,-42.1,1],[-38.4,-40.4,1]]}})[IS_MIR?'mirage':'dust2'];
 const LANES=MC.lanes;
 Object.assign(Player.prototype,{
   /* ---- munição (CS2): pente, reserva, recarga, troca para pistola ---- */
