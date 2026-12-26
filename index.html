@@ -3308,7 +3308,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(TAC.pe&&!this.ord()&&s.mode!=='save'&&!this.hurry)this.preEntry(dt);
         this.say='Indo: '+(typeof s.to==='string'?s.to:nearestPlace(this.path&&this.path.length?this.path[this.path.length-1].x:this.x,this.path&&this.path.length?this.path[this.path.length-1].z:this.z));
         {const nx_=this.steps[this.si+1],via=!this.manual&&s.mode!=='rush'&&typeof s.to==='string'&&nx_&&(nx_.t==='go'||nx_.t==='hold');
-        if(this.followPath(dt,stop,s.mode,via?(TAC.fl?8:5):(TAC.fl&&s.mode==='rush'&&nx_&&nx_.t==='go'&&!this.manual?3:0))){
+        if(this.followPath(dt,stop,this.team.prep?this.team.prepPasso(this,s.mode):s.mode,via?(TAC.fl?8:5):(TAC.fl&&s.mode==='rush'&&nx_&&nx_.t==='go'&&!this.manual?3:0))){
           if(s.look)this.lookBase=this.lookAt(s.look);
           this.next();
         }}
@@ -3387,7 +3387,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(bb.state!=='planted'||bb.t<=(s.at||Math.hypot(bb.x-this.x,bb.z-this.z)/8+(this.kit?5:10)+s.m)){this.next();break;}
         this.stand&&this.stand();break;}
       case 'sync':{
-        this.say='Alinhando o time';
+        this.say=this.team.prep&&!this.team.prep.go?'Pronto':'Alinhando o time';
         if(this.team.side==='CT'&&G.R.planted&&G.R.bomb.state==='planted'&&G.R.bomb.t<Math.hypot(G.R.bomb.x-this.x,G.R.bomb.z-this.z)/7+(this.kit?5:10)+9){this.next();break;}
         const pS=this.team.pbSync(st,s);if((pS===null?this.team.syncReady(s.tag)||st.t>=s.to:pS)||(this.team.push&&this.team.side==='T'&&this.team.execd&&!G.R.planted&&!this.manual)){if((this.team.side==='T')&&this.team.execd&&this.team.execT==null){this.team.execT=G.R.clock;this.team.execAlive=this.team.alive().length;}this.next();}
         break;}
@@ -4695,7 +4695,7 @@ class Team{
         return nx&&nx.t==='go'?[...L.slice(0,si+1),wait(rnd(1.6,2.4)),...L.slice(si+1)]:L;});
     this.execd=site;this.execT=G.R.clock;this.execAlive=this.alive().length;
     if(G.R&&!G.R.execSnap)G.R.execSnap={site,t:G.R.clock,tA:this.execAlive,ctN:this.enemy.alive().filter(p=>zoneOf(p.x,p.z)===site).length};
-    this.applyLists(lists,'executando '+site,{manual:!!o.manual,ack:o.ack,forcePlant:true,site,delay:o.delay});
+    this.applyLists(lists,(o.lab||'executando ')+site,{manual:!!o.manual,ack:o.ack,forcePlant:true,site,delay:o.delay});
   }
   rotateTo(site,count,o){
     o=o||{};
@@ -5063,6 +5063,38 @@ class Team{
 
     return true;
   }
+  /* v299: Exec em dois toques. O 1º prepara (o time vai para a entrada, em silêncio perto do bomb, e espera no sinal); o 2º, "Vai!", entra.
+     Sem o 2º, entra sozinho no último momento seguro. go: 0 esperando, 1 valendo, 2 já com dois ou mais no ponto (não espera atrasado) */
+  prepA(){const P=this.prep;return P&&P.R===G.R&&!P.R.planted&&!P.R.over?P:null;}
+  prepFim(){const P=this.prepA();if(P&&!P.go)this.execd=null;this.prep=null;}
+  prepNo(q){const s=q.steps[q.si];return !!s&&s.t==='sync';} // já está no ponto, esperando o sinal
+  prepVai(q){return q.alive&&(q.steps.some((x,i)=>i>=q.si&&x.t==='sync')||!!q.pending&&q.pending.steps.some(x=>x.t==='sync'));}
+  /* até quando dá para esperar. Do sinal ao plant são uns 27 s (um em cada dez passa de 36), e nas demos só 5 a 8% dos plants saem com menos de 10 s no relógio */
+  prepLim(s){const c=this.players.find(p=>p.hasBomb&&p.alive);return Math.max(50,(c?dvLen(c,PLANT_SPOT[s],c)/6.5:12)+30);}
+  prepara(s){
+    const R=G.R,P=this.prepA(),B=this.pbk;if(this.side!=='T'||!this.isHuman||this.ai||G.autoplay||G.demo||R.planted||R.over)return false;
+    if(P&&!P.go&&P.site===s){this.vai();return true;}
+    if(P&&P.go&&P.site===s||this.execd===s&&B&&B.R===R&&B.t0!=null||R.live&&R.timeLeft<this.prepLim(s)+8)return false; // já entrando, ou sem tempo de preparar
+    const sn=R.execSnap;comm(this,'IGL','Prepara o '+s+'!','you','ordem');this.prep=null;this.execSite(s,s==='A'?'split':'tunnel',{manual:true,ack:true,lab:'preparando o '});
+    if(!sn)R.execSnap=null;this.execd=null;this.execT=undefined;this.prep={R,site:s,go:0,t:R.clock,w:0,tk:0};return true;
+  }
+  vai(auto){
+    const R=G.R,P=this.prepA();if(!P||P.go)return;const s=P.site,al=this.alive(),n=al.filter(q=>this.prepNo(q)).length;P.go=n>=2||n&&n===al.length?2:1;P.tg=R.clock;
+    if(!auto)comm(this,'IGL','Vai, vai! Entra no '+s+'!','you','exec'+s);
+    this.execd=s;this.execT=R.clock;this.execAlive=al.length;if(!R.execSnap)R.execSnap={site:s,t:R.clock,tA:al.length,ctN:this.enemy.alive().filter(p=>zoneOf(p.x,p.z)===s).length};
+  }
+  prepTick(dt){
+    const R=G.R,P=this.prepA();if(!P||P.go||!R.live||(P.tk-=dt)>0)return;P.tk=.5;
+    const L=this.alive().filter(q=>this.prepVai(q)),no=L.filter(q=>this.prepNo(q)),fa=L.filter(q=>!no.includes(q)),lim=this.prepLim(P.site);
+    if(!P.ok&&L.length&&!fa.length){P.ok=1;comm(this,(no.find(q=>q.roleKey==='entry')||no[0]).name,'Prontos no '+P.site+', é só falar.','you','ordem');}
+    else if(!P.ok&&!P.fl&&fa.length===1&&no.length>1&&(P.w+=.5)>=2){P.fl=1;comm(this,no[0].name,'Falta o '+fa[0].name+' chegar.','you','ordem');}
+    if(R.timeLeft<=lim){comm(this,'IGL',lim>50.5?'Tempo curto, tem que ir!':'Cinquenta segundos, tem que ir!','warn','ataca');this.vai(1);}
+  }
+  /* perto do bomb, ou de inimigo que o time acabou de ver, anda sem fazer barulho; com o tempo curto, corre */
+  prepPasso(p,m){
+    const R=G.R,P=this.prepA();if(!P||P.go||m!=='run'||R.timeLeft<62)return m;const b=PLANT_SPOT[P.site];
+    if(Math.hypot(p.x-b.x,p.z-b.z)<52)return 'walk';for(const v of this.intel.values())if(R.clock-v.t<8&&v.src!=='kill'&&Math.hypot(v.x-p.x,v.z-p.z)<40)return 'walk';return m;
+  }
   miniTick(dt){
     const R=G.R;if(!R||!R.live||R.over||!R.first)return;const v=R.first.v;
     const m=R.mn||(R.mn={t:R.clock,x:v.x,z:v.z,on:R.first.by.team===this?0:2}); // 0 espera o duelo acabar, 1 na tela, 2 acabou
@@ -5083,11 +5115,11 @@ class Team{
     const ate=(p,n)=>{dvLen(p,at,p);let a=p,l=0;for(const w of dvLen.P){const d=D(w,a);if(l+d>=n){const f=(n-l)/d;return {x:a.x+(w.x-a.x)*f,z:a.z+(w.z-a.z)*f};}l+=d;a=w;}return at;};
     const dupla=(n,no)=>this.alive().filter(p=>p!==no&&!p.planting).sort((a,b)=>D(a,at)-D(b,at)).slice(0,n);
     if(k==='ace'){
-      let s=this.execd;if(!s){s=zoneOf(m.x,m.z);if(s==='M'){let a=0,b=0;for(const p of this.alive())if(p===C||zoneOf(p.x,p.z)!=='M')D(p,PLANT_SPOT.A)<D(p,PLANT_SPOT.B)?a++:b++;s=b>a?'B':'A';}}
+      const P=this.prepA();let s=P?P.site:this.execd;if(!s){s=zoneOf(m.x,m.z);if(s==='M'){let a=0,b=0;for(const p of this.alive())if(p===C||zoneOf(p.x,p.z)!=='M')D(p,PLANT_SPOT.A)<D(p,PLANT_SPOT.B)?a++:b++;s=b>a?'B':'A';}}
       comm(this,'IGL','Acelera, vamos no '+s+'!','you');if(this.pbk)this.pbk.sus=0;
-      if(!this.execd)this.execSite(s,s==='A'?'split':'tunnel',{delay:rnd(.1,.4)});this.push=true;
+      if(P)this.vai(1);else if(!this.execd)this.execSite(s,s==='A'?'split':'tunnel',{delay:rnd(.1,.4)});this.push=true;
     }else if(k==='seg'){
-      comm(this,'IGL','Segura o mapa, sem pressa!','you','segura');this.execd=null;if(this.pbk)this.pbk.sus=1;this.segM=R;const d=dupla(2,C);
+      comm(this,'IGL','Segura o mapa, sem pressa!','you','segura');this.prep=null;this.execd=null;if(this.pbk)this.pbk.sus=1;this.segM=R;const d=dupla(2,C);
       for(const p of this.alive()){const q=d.includes(p)?ate(p,20):null;this.give(p,[...(q?[go(q,'run')]:[]),hold(null,null)],{...o,ack:q&&p===d[0]?'tomando o espaço':''});}
     }else if(k==='ava'){
       const by=R.first.by,e=[by,...this.alive().filter(p=>p!==by&&D(p,by)<60).sort((a,b)=>D(a,by)-D(b,by))].slice(0,2),n=e.length>1?18:10;m.rel=[]; // nas demos quem mais avança anda 8 a 19 u e o segundo cola atrás
@@ -5107,10 +5139,11 @@ class Team{
     if(g>l)comm(this,'IGL',n+' valeu: '+(g===1?'mais um':'mais '+g)+'!','you');else if(l>g)comm(this,'IGL',n+' custou '+(l===1?'um':l)+'.','warn');
   }
   quick(key,raw){ // raw: a ordem já veio do que estava escrito no botão
-    const R=G.R;this.ordR=R;this.ordS=/^(exec|fake|plant)/.test(key)?null:{R,s:''};this.segM=null;if(R&&R.mn){if(R.mn.on===1)R.mn.on=2;R.mn.rel=null;}
+    const R=G.R;this.ordR=R;this.ordS=/^(exec|vai|fake|plant)/.test(key)?null:{R,s:''};this.segM=null;if(R&&R.mn){if(R.mn.on===1)R.mn.on=2;R.mn.rel=null;}
     const ack=true;if(key!=='save'&&this.mode==='save')this.mode='';
     if(!raw){const c=callNow(this,key);if(c.off)return;key=c.k;}const far=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
-    if(this.pbk&&!/^exec/.test(key)){if(key==='fake'||key==='save')this.pbk=null;else this.pbk.sus=1;} // outra ordem: a jogada fica guardada para quando você mandar executar
+    if(key!=='vai'&&!/^exec/.test(key))this.prepFim();
+    if(this.pbk&&!/^(exec|vai)/.test(key)){if(key==='fake'||key==='save')this.pbk=null;else this.pbk.sus=1;} // outra ordem: a jogada fica guardada para quando você mandar executar
     switch(key){
       case 'pdef':{comm(this,'IGL','Ataca o defuse!','you','ataca');const bp={x:R.bomb.x,z:R.bomb.z};
         for(const p of this.alive())if(!p.planting){p.atkR=R;this.give(p,[go(bp,'rush'),hold(null,{x:bp.x,z:bp.z})],{manual:true,ack:'atacando o defuse'});}break;}
@@ -5118,8 +5151,9 @@ class Team{
         this.alive().forEach(p=>{const sp=spots[p.slot%spots.length];this.give(p,[go(sp,'run'),hold(sp,{x:bp.x,z:bp.z})],{manual:true,ack:'segurando a C4'});});break;}
       case 'pflee':{comm(this,'IGL','Sai do raio da C4!','you','sai');const bx=R.bomb.x,bz=R.bomb.z;
         this.alive().forEach(p=>{const sp=this.blastSafeSpot(p,bx,bz,Math.max(2,R.bomb.t),true);if(sp)this.give(p,[go(sp,'rush'),hold(sp,{x:bx,z:bz})],{manual:true,ack:'saindo do raio'});});break;}
-      case 'execA':comm(this,'IGL','Executar A!','you','execA');this.execSite('A','split',{manual:true,ack});break;
-      case 'execB':comm(this,'IGL','Executar B!','you','execB');this.execSite('B','tunnel',{manual:true,ack});break;
+      case 'execA':case 'execB':{const s=key[4];if(this.prepara(s))break;this.prep=null;
+        comm(this,'IGL','Executar '+s+'!','you',key);this.execSite(s,s==='A'?'split':'tunnel',{manual:true,ack});break;}
+      case 'vai':this.vai();break;
       case 'fake':{const fd=fakeDir(this);
         if(fd==='A'){comm(this,'IGL','Fake A, bate B!','you','execB');this.applyLists(this.fakeFit(fakeA(),true),'fake A',{manual:true,ack});this.execd='B';}
         else{comm(this,'IGL','Fake B, bate A!','you','execA');this.applyLists(this.fakeFit(fakeB(),true),'fake B',{manual:true,ack});this.execd='A';}
@@ -5134,7 +5168,7 @@ class Team{
           this.give(p,this.cerca(p,bp,i,L.length-1),{manual:true,ack:i===1?'cobrindo':''});});break;}
       case 'plant':if(!this.alive().some(p=>p.hasBomb))break;comm(this,'IGL','Planta onde estiver!','you');
         for(const p of this.alive())if(p.hasBomb)this.give(p,[{t:'plant'}],{manual:true,ack:'plantando'});break;
-      case 'hold':comm(this,'IGL','Segura a posição!','you','segura');
+      case 'hold':comm(this,'IGL','Segura a posição!','you','segura');if(this.side==='T'&&!R.planted)this.execd=null; // no fim do tempo o time entra sozinho
         for(const p of this.alive())this.give(p,[hold(null,null)],{manual:true,ack:'segurando'});this.mode='';break;
       case 'save':comm(this,'IGL','Salva! Salva!','you','guarda');this.save({manual:true,ack});break;
       case 'rotA':comm(this,'IGL','Rotaciona todo mundo pro A!','you','rotate');this.rotateTo('A',5,{manual:true,ack});break;
@@ -5160,6 +5194,7 @@ class Team{
     if((this.side==='CT')&&(this.fbT_=(this.fbT_||0)-dt)<=0){this.fbT_=.4;this.ctFallback();}
     if(this.proU)this.proUtilTick();
     if(this.pbk)this.pbTick(dt);
+    if(this.prep)this.prepTick(dt);
     this.peekFlash(dt);
     if(TAC.du)this.duoTick(dt);
     this.dvPlant();
@@ -5870,13 +5905,16 @@ class Team{
   }
   autopilot(dt){
     const R=G.R;
-    if(this.side!=='T'||R.planted||this.execd||this.mode==='save')return; // mandou salvar: não executa sozinho no fim do tempo
+    if(this.side!=='T'||R.planted||this.execd||this.mode==='save'||this.prepA())return; // mandou salvar: não executa sozinho no fim do tempo
     /* v252: no 'Padrão com info', sem ordem sua, o time entra faltando um minuto (pros plantam aos 70 a 87 s); com ordem sua no round, só no fim do tempo */
     const df=T_STRATS[this.stratKey],own=this.segM!==R&&(!this.isHuman||!df||!df.auto||this.ordR===R); // 'segura o mapa': entra com 1:20 no relógio
-    if(R.timeLeft<=(this.segM===R?80:own?36:60)){
+    const cedo=own&&this.isHuman&&!this.ai&&R.timeLeft>36; // com ordem sua: o mesmo limite do Exec em dois toques, contado da distância da C4 até o bomb
+    if(cedo&&(R.timeLeft>80||(this.apT=(this.apT||0)-dt)>0))return;this.apT=.5;
+    if(R.timeLeft<=(this.segM===R?80:cedo?80:own?36:60)){
       const al=this.alive();if(!al.length)return;
       let a=0,b=0;for(const p of al){if(zoneOf(p.x,p.z)==='B')b++;else a++;}
       if(this.segM===R&&this.pbk&&this.pbk.site){a=b=0;this.pbk.site==='B'?b++:a++;} // continua a jogada que estava combinada
+      if(cedo&&R.timeLeft>this.prepLim(b>a?'B':'A'))return;
       comm(this,'',(own?'Tempo acabando, vamos no ':'Mapa controlado, vamos no ')+(b>a?'B':'A')+'!',own?'warn':'you',own?'ataca':'ordem');
       this.execSite(b>a?'B':'A',b>a?'mid':'split',{manual:false});
     }
@@ -6534,7 +6572,7 @@ Object.assign(Team.prototype,{
     R.play={team:this,site,n:pl.n};if(!same)comm(this,'IGL','Jogada: '+pl.n+'.','you','leitura');
     this.execd=site;this.execT=R.clock;this.execAlive=this.alive().length;
     if(!R.execSnap)R.execSnap={site,t:R.clock,tA:this.execAlive,ctN:this.enemy.alive().filter(p=>zoneOf(p.x,p.z)===site).length};
-    this.applyLists(lists,'executando '+site,{manual:!!o.manual,ack:o.ack,forcePlant:true,site,delay:o.delay,pb:1});
+    this.applyLists(lists,(o.lab||'executando ')+site,{manual:!!o.manual,ack:o.ack,forcePlant:true,site,delay:o.delay,pb:1});
     return true;
   },
   /* granada da jogada: não sai por iniciativa própria enquanto a jogada precisar dela */
@@ -6547,6 +6585,7 @@ Object.assign(Team.prototype,{
   pbOpen(u){return !!u.st&&(u.st!=='done'||!G.R.projs.includes(u.pr)&&G.R.clock-u.t>u.T+(u.k==='smoke'?.5:0));},
   /* o sinal da jogada é um só: sai quando quem tem granada está no ponto (o resto tem uns segundos para encostar), não cada um no seu relógio */
   pbSync(st,s){
+    const P=this.prepA();if(P){if(!P.go)return false;if(P.go===2){if(this.pbk&&this.pbk.R===G.R&&this.pbk.t0==null)this.pbk.t0=G.R.clock;return true;}if(!P.z)P.z=new Set();if(!P.z.has(st)){P.z.add(st);st.t=0;}}
     const B=this.pbk,R=G.R;if(!B||B.R!==R||!B.pl||B.sus||R.planted||!/^[ab]1$/.test(s.tag))return null;if(B.t0!=null)return true;if(B.off)return null;
     const way=q=>q.alive&&(q.steps.some((x,i)=>i>q.si&&x.t==='sync'&&x.tag===s.tag)||!!q.pending&&!q.pending.insert&&q.pending.steps.some(x=>x.t==='sync'&&x.tag===s.tag));
     if(this.players.some(way)&&(st.t<3.5||B.items.some(u=>!u.st&&!u.f&&u.by&&way(u.by)))&&st.t<20&&R.timeLeft>38)return false;
@@ -6557,7 +6596,7 @@ Object.assign(Team.prototype,{
   /* v290: nas demos o exec é encaixado, não em fila: quem entra chega ao bomb uns 2,4 s depois de a última smoke abrir, com a flash estourando meio segundo antes.
      Quem joga a flash (fl) solta quando a smoke está abrindo. Quem entra sai pela própria distância: longe, já corre com a smoke no ar; perto, espera a flash sair */
   pbGate(fl,p,st){
-    const B=this.pbk,R=G.R;if(!B||B.R!==R||B.off||B.sus||R.planted||this.push)return true;
+    const B=this.pbk,R=G.R;if(!B||B.R!==R||B.off||B.sus||R.planted||this.push)return true;const P=this.prepA();if(P&&!P.go)return false; // a ordem velha ainda andando não dá o sinal da nova
     if(B.t0==null)B.t0=R.clock;if(R.clock-B.t0>12)return true;
     let f=0,sem=false,atr=false;for(const u of B.items){if(u.f)continue;if(u.k==='flash'){if(!u.st){sem=true;const z=u.by&&u.by.alive&&u.by.steps[u.by.si];if(!z||z.t!=='pbw'&&z.pu!==u)atr=true;}}else f=Math.max(f,this.pbFalta(u));}
     if(fl)return f<=1.4;
@@ -10240,6 +10279,7 @@ function callNow(tm,k){
   const R=G.R,q=QUICK[tm.side].find(c=>c.k===k),o={k,l:q?q.l:'',c:CURTO[k]};if(!q||!R||!R.live||R.over)return o;
   const b=R.bomb,F=fone();
   if(tm.side==='T'){
+    const pr=tm.prepA();if(pr&&!pr.go&&k==='exec'+pr.site)return {k:'vai',l:'Vai!',t:'Entra agora: smokes, flash e todos juntos',hot:!(R.mn&&R.mn.on===1)};
     if(R.planted){const d=b.defuser&&b.defuser.alive&&b.defuser.defusing&&tm.alive().length;
       if(k==='execA')return {k:'pdef',l:d?'Atacar defuse!':'Atacar defuse',c:d?'':'Atacar',t:'Todos correm para a bomba e atacam quem defusa',hot:d};
       if(k==='execB')return {k:'phold',l:'Segurar C4',c:'Cruzar',t:'Cada um segura um ângulo cruzado da bomba'};
@@ -10407,7 +10447,7 @@ function updateHUD(){
   if(fone()&&(G.ord||document.body.classList.contains('tls'))){const L=me.players.filter(p=>p.alive&&G.sel.has(p.slot));for(const k of UTOOLS.slice(0,4)){const b=document.querySelector('#tools [data-tool="'+k+'"]');if(b&&!L.some(p=>p.nades[k]>0))b.disabled=true;}} // só as granadas que ele tem
   document.querySelectorAll('#quick [data-q]').forEach(b=>{const c=callNow(me,b.dataset.q),g=c.k+c.l+(c.c||'');if(c.off)b.disabled=true;if(b._g===g)return;
     b._o=b._k||c.k;b._k=c.k;b._t=performance.now();b._g=g;b._hot=!!c.hot;b.classList.toggle('hot',b._hot);b.title=c.t||'';b.innerHTML=callL(c.l,c.c)+' <span class="kbd">'+QUICK[me.side].find(q=>q.k===b.dataset.q).h+'</span>';});
-  {const hot=[...document.querySelectorAll('#quick [data-q]')].some(b=>b._hot);$('bOrd').disabled=!live||hot; // call urgente nunca fica escondida: o "+" fecha
+  {const hot=[...document.querySelectorAll('#quick [data-q]')].some(b=>b._hot&&b._k!=='vai');$('bOrd').disabled=!live||hot; // call urgente nunca fica escondida: o "+" fecha
     if(G.ord&&(G.ord!==R||!live||hot||!fone())){ordens(false);G.trocaQ=performance.now()+600;}}
   const pq=document.querySelector('#quick [data-q="retake"]');if(pq)pq.disabled=!live||!R.planted;
 
