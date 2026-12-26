@@ -138,12 +138,13 @@ body.mn #comms{bottom:236px}
 .pc .hp b{position:absolute;inset:0 auto 0 0;background:#8fb8ff;height:1px;top:4px}
 .pc .ut{font:600 10px var(--mono);color:var(--mute);text-align:right;display:flex;gap:4px;justify-content:flex-end;align-items:center;min-height:11px}
 .pc .ut .ui{display:flex;gap:2px}
-.u{display:inline-block;width:9px;height:9px;border-radius:50%;box-sizing:border-box}
-.us{background:#4fd06f;box-shadow:inset -2px -2px 0 #2c8f46}
-.uf{background:#fff;border-radius:2px;box-shadow:0 0 3px #fff}
-.uh{background:#e5392b;border-radius:3px 3px 5px 5px}
-.um{background:#ffd21f;border-radius:50% 50% 50% 50%/65% 65% 35% 35%}
-.uk{background:#5aa9ff;border-radius:1px;transform:rotate(45deg) scale(.8)}
+/* mini ícones do que cada um carrega: smoke, flash, HE, molotov e kit */
+.u{display:inline-block;width:11px;height:12px;background:center/contain no-repeat}
+.us{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 22'%3E%3Cpath d='M7 1.5h6v4H7z' fill='%23dfe5ee'/%3E%3Cpath d='M13 3.2h3.2l1.6 2.6v7' fill='none' stroke='%23dfe5ee' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='4' y='6' width='11.4' height='15' rx='2' fill='%234fd06f'/%3E%3Cpath d='M4 10.5h11.4M4 16h11.4' stroke='%231f6b35' stroke-width='1.8'/%3E%3C/svg%3E")}
+.uf{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 22'%3E%3Cpath d='M7 1.5h6v4H7z' fill='%23aab4c2'/%3E%3Cpath d='M13 3.2h3.2l1.6 2.6v7' fill='none' stroke='%23aab4c2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='5' y='6' width='9.4' height='15' rx='1.6' fill='%23fff'/%3E%3Cpath d='M8 9.2v8.6M11.4 9.2v8.6' stroke='%234c586a' stroke-width='1.8' stroke-dasharray='1.9 1.4'/%3E%3C/svg%3E")}
+.uh{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 22'%3E%3Cpath d='M7 1.5h6v4H7z' fill='%23dfe5ee'/%3E%3Cpath d='M13 3.2h3.2l1.6 2.6v7' fill='none' stroke='%23dfe5ee' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cellipse cx='9.7' cy='13.8' rx='7' ry='7.4' fill='%23e5392b'/%3E%3Cpath d='M3.4 11.6h12.6M3.4 16.2h12.6M9.7 6.8v14' stroke='%237d1710' stroke-width='1.3'/%3E%3C/svg%3E")}
+.um{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 22'%3E%3Cpath d='M10.4 .6c3 2.4 2.6 4.4 1 5.6h-2.6c-1.6-1.6-.4-2.8 1.6-5.6z' fill='%23ff7a2b'/%3E%3Cpath d='M8 6.4h4v3.4c2.6 1 3.4 2.4 3.4 4.4v5a2 2 0 0 1-2 2H6.600a2 2 0 0 1-2-2v-5c0-2 .8-3.4 3.400-4.400z' fill='%23ffd21f'/%3E%3Cpath d='M4.600 14.600h10.800v3.400H4.600z' fill='%23a86a00'/%3E%3C/svg%3E")}
+.uk{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 22'%3E%3Cpath d='M5.400 1.800 11 11.400M14.600 1.800 9 11.400' stroke='%23dfe5ee' stroke-width='2.600' stroke-linecap='round'/%3E%3Cpath d='M10.600 11 5.600 20M9.400 11l5 9' stroke='%235aa9ff' stroke-width='3.400' stroke-linecap='round'/%3E%3C/svg%3E")}
 #radarWrap.mini:not(.big) canvas,#radarWrap.mini:not(.big) .rh .lbl{display:none}
 #radarWrap.mini:not(.big){padding:3px}
 #cards.mini{display:none}
@@ -286,7 +287,7 @@ body.nogl #nogl-note{display:block}
 #mais{display:contents}
 @media (max-width:1100px),(max-height:520px) and (orientation:landscape){
   #hud{--pn:rgba(12,15,20,.85);--bt:#222a36;--L:calc(env(safe-area-inset-left,0px) + 6px);--R:calc(env(safe-area-inset-right,0px) + 6px);--T:calc(env(safe-area-inset-top,0px) + 6px);--B:max(6px,env(safe-area-inset-bottom,0px))}
-  .kbd,.lo,#hint,#econ,#rinfo,#top .sd,body:not(.tls):not(.ord) #callbar #tools,#bMinMap,#bMinCards,#bMinCalls,#hud .lbl,#radarWrap .rh,.pc .nm small,.pc .st,.pc .ut,.pc .hp b,.cm .ci{display:none}
+  .kbd,.lo,#hint,#econ,#rinfo,#top .sd,body:not(.tls):not(.ord) #callbar #tools,#bMinMap,#bMinCards,#bMinCalls,#hud .lbl,#radarWrap .rh,.pc .nm small,.pc .st,.pc .ut .mo,.pc .hp b,.cm .ci{display:none}
   .cu{display:inline}
   #hud .btn{border:0;border-radius:8px;background:var(--bt);color:var(--ink);justify-content:center;padding:0 2px;font-size:12.5px;position:relative}
   #hud #dock .btn:not(.on),#hud #mais .btn:not(.on){background:var(--bt)}
@@ -316,10 +317,11 @@ body.nogl #nogl-note{display:block}
   #mais .btn{height:36px}#mais .btn::after{inset:-4px}#mais .btn:not([data-spd]){grid-column:1/-1}
   /* jogadores */
   #cards{display:flex;position:absolute;left:var(--L);width:auto}
-  .pc{flex:1 1 0;min-width:0;border:0;border-radius:7px;position:relative;overflow:hidden;background:rgba(20,25,34,.9);padding:3px 5px 5px 6px;grid-template-columns:auto auto 1fr;grid-template-rows:auto 1fr auto;gap:0 2px;align-items:center}
+  .pc{flex:1 1 0;min-width:0;border:0;border-radius:7px;position:relative;overflow:hidden;background:rgba(20,25,34,.9);padding:15px 5px 5px 6px;grid-template-columns:auto auto 1fr;grid-template-rows:auto 1fr auto;gap:0 2px;align-items:center}
   .pc.sel{background:rgba(20,25,34,.9)}body.tls .pc.sel{box-shadow:inset 0 0 0 1.5px #fff}
   .pc .n{font:600 10.5px/13px var(--ui);color:var(--me)}
   .pc>div:nth-child(2){grid-column:2/4}
+  .pc .ut{position:absolute;left:5px;top:2px;min-height:0}.pc .ut .ui{gap:1px}.pc.dead .ut{visibility:hidden} /* utilitárias em cima do nome */
   .pc .nm{display:block;font:500 10.5px/13px var(--ui);text-shadow:none}
   .pc .pv,.pc.hurt .pv,.pc.crit .pv{grid-row:2;grid-column:1/3;font:600 13px/1 var(--ui);color:var(--ink);text-align:left;min-width:0}
   .pc>div:nth-child(3){grid-row:2;grid-column:3}
@@ -356,19 +358,19 @@ body.nogl #nogl-note{display:block}
 body.tls #mini,body.ord #mini{display:none}
 @media (max-width:1100px),(max-height:520px) and (orientation:landscape){#bOrd{display:inline-flex}}
 @media (max-width:1100px) and (orientation:portrait){
-  #cards{right:var(--R);bottom:calc(var(--B) + 34px);height:36px;flex-direction:row;gap:4px}
+  #cards{right:var(--R);bottom:calc(var(--B) + 34px);height:48px;flex-direction:row;gap:4px}
   #callbar #quick{left:var(--L);right:var(--R);bottom:var(--B);flex-wrap:nowrap;gap:4px}
   #quick .btn{flex:1 1 0;min-width:0}#quick .btn::after{inset:-3px -2px -6px}
   #quick #bOrd{flex:0 0 30px}#quick #bOrd::after{inset:-3px -6px -6px -2px}
-  body.ord #tools{left:var(--L);right:calc(var(--R) + 34px);bottom:var(--B);grid-template-columns:repeat(20,1fr);grid-template-rows:30px 30px;gap:46px 0;margin:0 -2px}
+  body.ord #tools{left:var(--L);right:calc(var(--R) + 34px);bottom:var(--B);grid-template-columns:repeat(20,1fr);grid-template-rows:30px 30px;gap:58px 0;margin:0 -2px}
   body.ord #tools .btn{grid-row:2;grid-column:span 4;margin:0 2px}body.ord #tools .btn::after{inset:-3px -2px -6px}
   body.ord #tools .gr{grid-row:1;grid-column:span 5}body.ord #tools .gr::after{inset:-10px -2px -3px}
-  body.tls #tools{left:var(--L);right:var(--R);bottom:calc(var(--B) + 78px);grid-template-columns:repeat(5,1fr)}
+  body.tls #tools{left:var(--L);right:var(--R);bottom:calc(var(--B) + 90px);grid-template-columns:repeat(5,1fr)}
   #radarWrap{left:var(--L);top:calc(var(--T) + 36px)}
   #radarWrap.big{top:calc(var(--T) + 55px)}
   #radarWrap.big canvas{width:min(calc(100vw - 32px),calc(100dvh - 320px));height:min(calc(100vw - 32px),calc(100dvh - 320px))}
-  #comms{bottom:calc(var(--B) + 75px)}body.tls #comms{bottom:calc(var(--B) + 163px)}body.ord #comms{bottom:calc(var(--B) + 111px)}
-  #mini{position:absolute;left:var(--L);right:var(--R);bottom:calc(var(--B) + 76px)}body.mn #comms{bottom:calc(var(--B) + 134px)}
+  #comms{bottom:calc(var(--B) + 87px)}body.tls #comms{bottom:calc(var(--B) + 175px)}body.ord #comms{bottom:calc(var(--B) + 123px)}
+  #mini{position:absolute;left:var(--L);right:var(--R);bottom:calc(var(--B) + 88px)}body.mn #comms{bottom:calc(var(--B) + 146px)}
   #kf{top:calc(var(--T) + 53px)}
   #scope{top:calc(var(--T) + 123px);right:6px;width:38vw}
   #banner{top:30%}#banner .b1{font-size:40px}#banner .b2{font-size:12px}
@@ -376,7 +378,7 @@ body.tls #mini,body.ord #mini{display:none}
 }
 @media (max-width:1100px) and (orientation:landscape),(max-height:520px) and (orientation:landscape){
   #cards{top:auto;bottom:var(--B);width:86px;flex-direction:column;gap:4px}
-  .pc{flex:0 0 36px}
+  .pc{flex:0 0 48px}
   #callbar #quick{right:var(--R);bottom:var(--B);flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:12px;width:62px}
   #quick .btn::after{inset:-6px -6px -6px -12px}
   #quick #bOrd{order:-1}
@@ -389,13 +391,14 @@ body.tls #mini,body.ord #mini{display:none}
   #radarWrap canvas{width:76px;height:76px}
   #radarWrap.big{left:50%;top:4px}
   #radarWrap.big canvas{width:calc(100dvh - 56px);height:calc(100dvh - 56px)}
-  #comms{bottom:calc(var(--B) + 202px);}body.mn #comms{bottom:calc(var(--B) + 202px)}body.tls #comms{left:calc(var(--L) + 222px)}
+  #comms,body.mn #comms{bottom:calc(var(--B) + 262px)}body.tls #comms{left:calc(var(--L) + 222px)}
   body.ord #scope{right:calc(var(--R) + 148px)}
   #mini{position:absolute;transform:translateX(-50%);left:calc(50% + 46px);width:min(250px,calc(100vw - 390px - 2*env(safe-area-inset-left,0px)));bottom:var(--B)}
   #kf{top:calc(var(--T) + 36px)}
   #scope{top:calc(var(--T) + 88px);right:calc(var(--R) + 80px);width:38vh}
   #banner{top:26%}#banner .b1{font-size:34px}#banner .b2{font-size:11px}
 }
+@media (max-height:360px) and (orientation:landscape){#cards{gap:2px}.pc{flex-basis:46px}#comms,body.mn #comms{bottom:calc(var(--B) + 242px)}} /* tela bem baixa: a fala cabe entre o placar e os cartões */
 @media (max-width:724px) and (orientation:landscape){
   body.tls #tools{top:calc(var(--T) + 53px);bottom:var(--B);width:122px}body.tls #radarWrap:not(.big){display:none}
 }
@@ -4971,7 +4974,7 @@ class Team{
     if(m.on===1){if((m.left-=dt/(G.speed||1))<=0)m.on=2;return;}
     if(R.clock-m.t<2.5||L.some(p=>(p.target||p.vis.length)&&(p===by||D(p,m)<45))||document.body.classList.contains('tls')||G.ord)return; // nas demos quase metade é trocada logo em seguida
     m.on=1;m.left=5;comm(this,'IGL',(['','Um','Dois','Três','Quatro'][L.length-this.enemy.alive().length]||'Um')+' a mais, abate em '+nearestPlace(m.x,m.z)+'. '+(T?'Acelera ou segura?':'Avança ou recua?'),'you');
-    if(cam.mode==='auto'&&!FIGHT.c)camFocus(m.x,m.z,95,1.6);
+    CENA.D.push({x:m.x,z:m.z,cw:4,t:G.now+3});
   }
   miniGo(k){
     const R=G.R,m=R&&R.mn;if(!m||m.on!==1)return;m.on=2;m.k=k;m.t=R.clock;m.a=this.alive().length;m.b=this.enemy.alive().length;m.rel=null;
@@ -9174,59 +9177,39 @@ function kcPick(K,kx,kz,gy,vx,vz,sx,cz,rx,rz){
 }
 /* câmera */
 const cam={tx:0,tz:0,dist:150,az:0,pitch:1.08,mode:'auto',zoom:1,shake:0,cx:0,cz:0,cd:150};
-/* v200: COMBATE EM FOCO. A câmera escolhe um combate (visto pelo time de quem joga)
-   e fica nele até acabar: sem tiro por 2,2 s e pelo menos 3 s de foco. Combates em
-   outro lugar esperam a vez; antes a câmera pulava a cada contato ou morte do mapa. */
-const FIGHT={c:null,R_:26};
-function fightUpdate(){
-  if(G.demo||!G.human||!G.R||!G.teams)return FIGHT.c=null;
-  const now=G.now,R_=FIGHT.R_;let F=FIGHT.c;
-  if(F&&F.r!==G.R)F=FIGHT.c=null;
-  const fighters=G.teams.flatMap(t=>t.alive()).filter(p=>p.target&&p.target.alive&&seenByMe(p));
-  if(F){
-    const mem=fighters.filter(p=>F.ids.has(p.id)||Math.hypot(p.x-F.x,p.z-F.z)<R_);
-    if(mem.length){
-      for(const p of mem)F.ids.add(p.id);
-      let x=0,z=0;for(const p of mem){x+=p.x+p.target.x;z+=p.z+p.target.z;}x/=mem.length*2;z/=mem.length*2;
-      F.x+=(x-F.x)*.15;F.z+=(z-F.z)*.15;F.last=now;
-      F.ex=F.ez=0;for(const p of mem)for(const q of [p,p.target]){F.ex=Math.max(F.ex,Math.abs(q.x-F.x));F.ez=Math.max(F.ez,Math.abs(q.z-F.z));}
-    }
-    if(now-F.last>2.2&&now-F.t0>3)F=FIGHT.c=null;
-  }
-  if(!F&&fighters.length){
-    let best=null,bs=-1;
-    for(const p of fighters){const n=fighters.filter(q=>Math.hypot(q.x-p.x,q.z-p.z)<R_).length+(p.team===G.human?2:0)+(p.target.team===G.human?1:0);if(n>bs){bs=n;best=p;}}
-    const mem=fighters.filter(q=>Math.hypot(q.x-best.x,q.z-best.z)<R_);
-    let x=0,z=0;for(const p of mem){x+=p.x+p.target.x;z+=p.z+p.target.z;}x/=mem.length*2;z/=mem.length*2;
-    F=FIGHT.c={x,z,ids:new Set(mem.map(p=>p.id)),t0:now,last:now,r:G.R,ex:Math.abs(best.x-best.target.x)/2,ez:Math.abs(best.z-best.target.z)/2};
-  }
-  return F;
+/* v289: a câmera mostra a AÇÃO DO TIME, não uma pessoa. Cada colega vivo pesa 1; em ação (vê inimigo, troca tiro, apanha, planta, desarma: vale por mais 2 s) pesa 4
+   e o inimigo que o time vê, 3, como a bomba plantada ou no chão: isso é o crucial. Começa no grupo mais pesado, põe no quadro tudo o que é crucial e depois o resto do time, do mais perto ao mais longe, enquanto couber. Com luta aproxima até onde tudo isso cabe. Só troca de
+   grupo quando o outro pesa bem mais, para a câmera não pular a cada contato */
+const CENA={R:null,s:null,t:0,M:[],D:[],d:118};
+function cenaPontos(){
+  const R=G.R,H=G.human,P=[],V=new Set(),B=R.bomb;
+  for(const p of H.players){if(!p.alive)continue;
+    const k=p.target&&p.target.alive?[p.target]:p.vis;if(k.length||p.hurtT>0||p.planting||p.defusing)p.acT=G.now;
+    p.cw=G.now-(p.acT||-9)<2?4:p.hasBomb?2:1;P.push(p);for(const e of k)V.add(e);}
+  for(const e of H.enemy.players)if(e.alive&&(V.has(e)||seenByMe(e))){e.cw=3;P.push(e);}
+  if(B.state==='planted'||B.state==='dropped'){B.cw=3;P.push(B);}
+  CENA.D=CENA.D.filter(d=>d.t>G.now);return P.concat(CENA.D); // onde alguém acabou de cair ainda interessa por um instante
 }
-/* um evento (contato, morte) só puxa a câmera se for do combate em foco, ou se não há combate e ele foi visto */
-function fightOwns(x,z,ids){
-  const F=FIGHT.c;if(F)return Math.hypot(x-F.x,z-F.z)<FIGHT.R_;
-  if(!G.teams)return false;const all=G.teams.flatMap(t=>t.players);
-  return (ids||[]).some(id=>{const p=all.find(q=>q.id===id);return p&&seenByMe(p);});
+function cena(){
+  if(CENA.R!==G.R){CENA.R=G.R;CENA.s=null;CENA.t=0;CENA.M=[];CENA.D=[];}
+  const M=CENA.M;
+  if(G.now>=CENA.t){CENA.t=G.now+.12;
+    const P=cenaPontos(),far=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);let g=null,gs=0;
+    for(const p of P){let w=0;for(const q of P)if(far(p,q)<34)w+=q.cw;if(M.includes(p)&&CENA.s&&far(p,CENA.s)<34)w*=1.35;if(w>gs){gs=w;g=p;}}
+    CENA.s=g&&{x:g.x,z:g.z};const L=[g],H=G.human;let n=g&&g.team===H?1:0; // n: colegas no quadro. Com um só, abre mais para mostrar quem está com ele
+    for(const q of P.filter(q=>q!==g).sort((a,b)=>(b.cw>2)-(a.cw>2)||far(a,g)-far(b,g)))if(quadroD([...L,q],0)<=(q.cw>2||n<2&&q.team===H?205:M.includes(q)?158:146)){L.push(q);if(q.team===H)n++;}
+    CENA.M=g?L:[];CENA.d=L.some(q=>q&&q.cw>2)?112:n<2&&H.alive().length>1?165:camera.aspect<1?138:150; // sem luta fica mais longe: quem aparece já cai dentro da tela
+  }
+  return CENA.M;
 }
 function camTargetAuto(){
-  fightUpdate();
   if(cam.focus&&cam.focus.t>0&&!G.demo)return {x:cam.focus.x,z:cam.focus.z,d:cam.focus.d,az:0};
   if(G.demo)return {x:-30,z:4,d:200,az:Math.sin(G.now*.05)*.3};
   if(G.phase==='buy'||!G.human)return {x:0,z:-2,d:190,az:0};
   const R=G.R,al=G.human.alive();
   if(!R||G.phase==='matchend'||!al.length){const ev=G.teams.flatMap(t=>t.alive());if(!ev.length)return {x:0,z:0,d:140,az:0};
     let x=0,z=0;ev.forEach(p=>{x+=p.x;z+=p.z;});return {x:x/ev.length,z:z/ev.length,d:120,az:0};}
-  const F=FIGHT.c,B=R.planted&&R.bomb.state==='planted'?R.bomb:null,far=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-  // 1) o duelo que o time vê, até acabar; a bomba só entra no quadro se a luta é em volta dela
-  if(F){const P=[{x:F.x-F.ex,z:F.z-F.ez},{x:F.x+F.ex,z:F.z+F.ez}];if(B&&far(B,F)<22)P.push(B);return quadro(P,84);}
-  // 2) quem planta ou desarma, se o time vê
-  const w=G.teams.flatMap(t=>t.alive()).find(p=>(p.planting||p.defusing)&&seenByMe(p));
-  if(w)return quadro([w,...al.filter(q=>far(q,w)<18)],80);
-  // 3) o grupo principal: de TR, quem anda com a bomba; plantada, quem está mais perto dela; senão, o maior. Quem está longe não puxa o quadro
-  const n=p=>al.filter(q=>far(p,q)<30).length;let g=B?al.reduce((a,b)=>far(b,B)<far(a,B)?b:a):al.find(p=>p.hasBomb);
-  if(!g){const m=al.reduce((a,b)=>n(b)>n(a)?b:a);g=cam.gp;if(!g||!al.includes(g)||n(g)<n(m)&&G.now-cam.gt>1.5)g=m;if(n(g)>=n(m))cam.gt=G.now;}
-  cam.gp=g;const P=al.filter(q=>far(g,q)<30);if(B&&far(B,g)<45)P.push(B);
-  return quadro(P,80);
+  const P=cena();return quadro(P.length?P:al,CENA.d);
 }
 /* parte da tela sem botões: onde fica o centro dela (fração da meia tela) e quanto ela ocupa. No computador vale a tela toda */
 const LIVRE={x:0,y:0,w:.9,h:.8};
@@ -9236,11 +9219,17 @@ function livre(){
   LIVRE.x=(l+r)/W-1;LIVRE.y=(t+b)/H-1;LIVRE.w=(r-l)/W;LIVRE.h=(b-t)/H;
 }
 /* põe os pontos no meio da parte livre, na menor distância em que todos cabem (com 7 u de folga). A câmera é inclinada: embaixo cabe menos chão que em cima */
-function quadro(P,min){
-  let a=1e9,b=-1e9,c=1e9,e=-1e9;for(const p of P){a=Math.min(a,p.x);b=Math.max(b,p.x);c=Math.min(c,p.z);e=Math.max(e,p.z);}
+const QD={};
+function quadroD(P,min){
   const k=Math.tan(camera.fov*Math.PI/360),kx=k*camera.aspect,sn=Math.sin(cam.pitch),cs=Math.cos(cam.pitch),chao=y=>y*k/(sn+y*k*cs), // chão visto até a altura y da tela, por unidade de distância
-    zt=chao(LIVRE.y-LIVRE.h),zb=chao(LIVRE.y+LIVRE.h),m=(zt+zb)/2,h=(e-c)/2+7;
-  const d=clamp(Math.max(h*2/(zb-zt),(((b-a)/2+7)/(kx*LIVRE.w)+cs*h)/(1-cs*m)),min,175),D=d*cam.zoom;
+    zt=chao(LIVRE.y-LIVRE.h),zb=chao(LIVRE.y+LIVRE.h),m=(zt+zb)/2;
+  let a=1e9,b=-1e9,c=1e9,e=-1e9;for(const p of P){const z=p.z-(hAtPlayer(p,p.x,p.z)-(cam.ly||0))*cs/sn;a=Math.min(a,p.x);b=Math.max(b,p.x);c=Math.min(c,z-1.5);e=Math.max(e,z);} // quem está no alto aparece mais acima na tela
+  const h=(e-c)/2+7;
+  Object.assign(QD,{a,b,c,e,kx,cs,zt,zb,m});
+  return Math.max(h*2/(zb-zt),(((b-a)/2+7)/(kx*LIVRE.w)+cs*h)/(1-cs*m),min);
+}
+function quadro(P,min){
+  const d=Math.min(quadroD(P,min),205),D=d*cam.zoom,{a,b,c,e,kx,cs,zt,zb,m}=QD;
   let x=(a+b)/2-LIVRE.x*kx*D*(1-cs*m),z=(c+e)/2-m*D;
   if(REAL.bz){ // o quadro encosta na beirada do cenário em vez de mostrar o vazio, sem tirar ninguém da parte livre
     const w=kx*LIVRE.w*D,o=LIVRE.x*kx*D,wm=w*(1-cs*m),wb=w*(1-cs*zb),t=beira(REAL.bx,z+zt*D,z+zb*D);
@@ -9252,9 +9241,9 @@ function quadro(P,min){
 function beira(L,a,b){let p=0,q=0,n=0;for(let i=clamp((a+76.8)/2.4|0,0,63),j=clamp((b+76.8)/2.4|0,0,63);i<=j;i++)if(L[i][1]>-99){p+=L[i][0];q+=L[i][1];n++;}return n?[p/n,q/n]:[-76.8,76.8];}
 function updateCamera(dt){
   const A=camTargetAuto();
-  if(cam.mode==='auto'){ // mola sem balanço: sai e chega devagar. Longe do alvo ela abre o quadro, para ele já aparecer no caminho, e só aproxima quando chega
+  if(cam.mode==='auto'){ // mola sem balanço: sai e chega devagar. Longe do alvo ela abre o quadro, para ele já aparecer no caminho, e só aproxima quando chega. Abre mais depressa do que fecha
     const h=Math.min(dt,.05),go=(k,v,t,w)=>{cam[v]=(cam[v]||0)+((t-cam[k])*w*w-2*w*(cam[v]||0))*h;cam[k]+=cam[v]*h;},far=Math.hypot(A.x-cam.tx,A.z-cam.tz);
-    go('tx','vx',A.x,3.6);go('tz','vz',A.z,3.6);go('dist','vd',Math.min(Math.max(A.d,175),A.d+Math.max(0,far-6)*1.6)*cam.zoom,3.2);cam.az+=(A.az-cam.az)*Math.min(1,dt*1.5);
+    go('tx','vx',A.x,4.4);go('tz','vz',A.z,4.4);const ab=Math.min(Math.max(A.d,175),A.d+Math.max(0,far-6)*1.6)*cam.zoom;go('dist','vd',ab,ab>cam.dist?6:2.6);cam.az+=(A.az-cam.az)*Math.min(1,dt*1.5);
   }else cam.vx=cam.vz=cam.vd=0;
   if(cam.focus)cam.focus.t-=dt;
   cam.tx=clamp(cam.tx,-70,70);cam.tz=clamp(cam.tz,-70,70);
@@ -9672,8 +9661,8 @@ function renderWorld(dt){
           if(!f.hit){spawnPuff(f.bx,.5,f.bz,0xcfb78e,.25,1.2,.5,1.3,.5);if(Math.random()<.5)spawnSparks(f.bx,f.bz,2,0xffd9a0,5,.6);}
         }break;
       case 'hit':if(f.armor)spawnSparks(f.x,f.z,2,0xffc07a,5);bloodAt(f.x,f.z,f.x-(f.bx!==undefined?f.bx:f.x-1),f.z-(f.bz!==undefined?f.bz:f.z),f.armor?4:f.head?9:6,f.head,false,f.part==='perna');SFX.hit(f.x,f.z,f.armor);break;
-      case 'contact':if(!G.demo){SFX.contact(f.x,f.z);if(cam.mode==='auto'&&!FIGHT.c&&fightOwns(f.x,f.z,[f.a,f.b]))camFocus(f.x,f.z,clamp(78+(f.sep||0)*1.3,88,150),1.4);if(G.teams&&G.teams.flatMap(t=>t.players).some(q=>(q.id===f.a||q.id===f.b)&&q.team!==G.human&&seenByMe(q)))ringFx.push({x:f.x,z:f.z,t:0});}break;
-      case 'die':if(!G.demo&&(f.head||f.awp))G.slowT=.55;if(!G.demo&&cam.mode==='auto'&&FIGHT.c&&fightOwns(f.x,f.z))camFocus(f.x,f.z,78,1.1);bloodAt(f.x,f.z,f.x-(f.bx!==undefined?f.bx:f.x-1),f.z-(f.bz!==undefined?f.bz:f.z),f.head?15:11,f.head,true);SFX.die(f.x,f.z);if(f.head)SFX.headshot(f.x,f.z);break;
+      case 'contact':if(!G.demo){SFX.contact(f.x,f.z);if(G.teams&&G.teams.flatMap(t=>t.players).some(q=>(q.id===f.a||q.id===f.b)&&q.team!==G.human&&seenByMe(q)))ringFx.push({x:f.x,z:f.z,t:0});}break;
+      case 'die':if(!G.demo&&(f.head||f.awp))G.slowT=.55;if(!G.demo&&CENA.M.some(p=>Math.hypot(p.x-f.x,p.z-f.z)<26))CENA.D.push({x:f.x,z:f.z,cw:2,t:G.now+1.5});bloodAt(f.x,f.z,f.x-(f.bx!==undefined?f.bx:f.x-1),f.z-(f.bz!==undefined?f.bz:f.z),f.head?15:11,f.head,true);SFX.die(f.x,f.z);if(f.head)SFX.headshot(f.x,f.z);break;
       case 'nbounce':SFX.clink(f.x,f.z,f.w);if(!f.w){if((f.s||0)>10)spawnPuff(f.x,.3,f.z,0xc9b48c,.3,1.1,.45,.8,.45);SFX.thud(f.x,f.z,Math.min(1,(f.s||8)/22));spawnSparks(f.x,f.z,4+Math.round((f.s||8)/4),0xb9a889,2.2+(f.s||8)*.08,.25);if(!G.demo&&(f.s||0)>16)cam.shake=Math.max(cam.shake,.25);}break;
       case 'smoke':for(let i=0;i<4;i++)spawnPuff(f.x+rnd(-1,1),.6,f.z+rnd(-1,1),0xcfc6b4,.8,3,1,.6,.5,rnd(-2,2),rnd(-2,2));SFX.smoke(f.x,f.z);spawnPop(f.x,f.z,0x7fe39a,2.4,.5);break;
       case 'pickup':SFX.pick(f.x,f.z,f.v);break;
