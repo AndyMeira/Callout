@@ -26,5 +26,5 @@ Playwright e Chromium já vêm no ambiente. Cada medição roda bots contra bots
 | Já olhava para o lugar certo, TR / CT | 77 / 88% | 74 / 85% |
 | Da linha limpa ao tiro, mira no lugar | 0,31 a 0,41 s | 0,31 a 0,41 s |
 | Flash que cega um inimigo 1 s ou mais, TR / CT | 54 / 33% | 48 / 48% |
-| TR entra na smoke do CT ainda fechada | 14% | |
+| TR atravessa a smoke do CT antes do plant | 10% (6 a 15) | 10% (6 a 15) |
 | CT morre primeiro (765 mapas, 16.105 rounds) | 44% (43 a 45) | 43% (42 a 44) |

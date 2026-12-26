@@ -2514,7 +2514,7 @@ class Player{
        recarregar e enquanto puxa o ferrolho depois do tiro. Sem scope a bala não tem precisão, e de longe ele nem atira */
     if(this.apz>0)this.apz-=dt;
     if(TAC.zm&&this.wpn===WEAPONS.awp){const c=this.steps[this.si];
-      if(!this.knife&&!(this.swapT>0)&&!(this.relT>0)&&!this.flashT&&!(this.airT>0)&&this.cd<=.45&&!this.planting&&!this.defusing&&(!this.moving||this.walking)&&(this.target||this.alert||this.holding||this.apz>0||c&&(c.t==='until'||c.t==='cover'&&this.st&&this.st.done)))this.zT=Math.min(9,(this.zT||0)+dt);else this.zT=0;}
+      if(!this.knife&&!(this.swapT>0)&&!(this.relT>0)&&!this.flashT&&!(this.airT>0)&&this.cd<=.45&&!this.planting&&!this.defusing&&(!this.moving||this.walking)&&(this.target||this.alert||!(this.st&&R.clock-this.st.skC<.3)&&(this.holding||this.apz>0||c&&(c.t==='until'||c.t==='cover'&&this.st&&this.st.done))))this.zT=Math.min(9,(this.zT||0)+dt);else this.zT=0;}
     else this.zT=0;
     if(mic==='strafe'){this.moving=true;this.walking=false;}
     if(!this.planting)this.plantP=0;
@@ -3064,6 +3064,25 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
   }
   /* v269: pelo relógio, o inimigo ainda não teve tempo de chegar perto dali (correndo de faca pelo caminho mais reto) */
   tooSoon(x,z){if(G.R.planted)return false;const e=(this.team.side==='T'?CT_SPAWNS:T_SPAWNS)[2];return Math.hypot(e.x-x,e.z-z)-7.5*G.R.clock>24;}
+  /* tudo no CS é tempo: smoke do CT fechada no caminho do TR. Se há outra entrada sem perder mais tempo do que a fumaça dura, vai por ela;
+     se não há e sobra relógio (esperar abrir, chegar, brigar e plantar), espera do lado de cá; se não sobra, entra */
+  smkWait(dt){
+    const R=G.R,st=this.st;if(!st||R.planted||this.manual||this.saving||this.target||this.hurtT>0||R.bomb.state==='dropped')return false; // C4 no chão: ninguém espera
+    if((st.skT=(st.skT||0)-dt)>0){if(st.skW)st.skC=R.clock;return !!st.skW;}st.skT=.25;st.skW=0;
+    const y=hAtPlayer(this,this.x,this.z),S=R.smokes.filter(m=>m.side==='CT'&&!m.cut&&m.life-m.t>.6&&(m.y==null||Math.abs(m.y-y)<4)&&Math.hypot(m.x-this.x,m.z-this.z)<22);
+    if(!S.length||S.some(m=>Math.hypot(m.x-this.x,m.z-this.z)<SMK_R-.8))return false; // já está dentro: segue
+    const hit=(P,i,mx)=>{let x=this.x,z=this.z,r=0;for(;i<P.length&&r<mx;i++){const w=P[i],d=Math.hypot(w.x-x,w.z-z),n=Math.max(1,Math.ceil(d/.8));
+      for(let j=1;j<=n;j++){const qx=x+(w.x-x)*j/n,qz=z+(w.z-z)*j/n,m=S.find(m=>Math.hypot(m.x-qx,m.z-qz)<SMK_R-.8);if(m)return {m,r:r+d*j/n};}r+=d;x=w.x;z=w.z;}return null;};
+    const h=hit(this.path,this.pi,13);if(!h)return false;
+    const len=(P,i)=>{let x=this.x,z=this.z,L=0;for(;i<P.length;i++){L+=Math.hypot(P[i].x-x,P[i].z-z);x=P[i].x;z=P[i].z;}return L;},rem=h.m.life-h.m.t,e=this.path[this.path.length-1],L0=len(this.path,this.pi);
+    if(st.skM!==h.m&&PF.used<=PF.budget){st.skM=h.m;const g=PF_EX=new Float32Array(N*N),k=Math.ceil(SMK_R/CELL),t0=performance.now();
+      for(const m of S){const c0=x2c(m.x),r0=z2r(m.z);for(let r=Math.max(0,r0-k);r<=Math.min(N-1,r0+k);r++)for(let c=Math.max(0,c0-k);c<=Math.min(N-1,c0+k);c++)if(Math.hypot(c-c0,r-r0)<=k)g[r*N+c]=15;}
+      const P=findPath(this.x,this.z,e.x,e.z,this.slot+1,false,this.pathUpper);PF_EX=null;PF.used+=performance.now()-t0;
+      const q=P[P.length-1];if(P.length>1&&Math.hypot(q.x-e.x,q.z-e.z)<2&&!hit(P,0,1e3)&&len(P,0)-L0<Math.min(30,rem*5)){this.path=P;this.pi=0;return false;}}
+    const s=['A','B'].map(k=>Math.hypot(SITE_CENTER[k].x-this.x,SITE_CENTER[k].z-this.z)),need=Math.min(...s)*1.3/6.5+PLANT_T+SMK_FOLGA;
+    if(R.timeLeft-rem<need||h.r>3.2)return false;
+    st.skW=1;this.apz=0;this.lookBase=Math.atan2(h.m.x-this.x,h.m.z-this.z);return true; // espera olhando para a boca da fumaça
+  }
   followPath(dt,stop,mode,tol){
     if(this.xg||this.vj)return false; // saindo de um canto (freeTick) ou no ar
     if(this.pfDefer){const a=this.pfDefer;if(PF.used<=PF.budget)this.setPath(a[0],a[1],a[2]);if(this.pfDefer){this.moving=false;return false;}}
@@ -3091,6 +3110,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       if(last||!nx2||walkable(this.x,this.z,nx2.x,nx2.z,this.pathUpper)||d<(!IS_MIR&&tg.x>-7&&tg.x<1&&tg.z>-20&&tg.z<8?.2:.55)){this.pi++;return this.pi>=this.path.length;}
     }
     if(stop)return false;
+    if(this.team.side==='T'&&G.R.smokes.length){const P=this.path;if(this.smkWait(dt)){this.moving=false;this.say='Esperando a smoke sumir';return false;}if(this.path!==P)return false;} // rota trocada: o próximo passo já anda por ela
     // retake com o relógio apertado: sem checar, vasculhar nem esperar em porta (cada segundo conta)
     const _R=G.R,hurry=_R.planted&&this.team.side==='CT'&&_R.bomb.state==='planted'&&_R.bomb.t<Math.hypot(_R.bomb.x-this.x,_R.bomb.z-this.z)/7+(this.kit?5:10)+16;
     const cedo=this.tooSoon(this.x,this.z);
@@ -3509,7 +3529,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           clamp(d/20,s.kind==='he'?.9:.7,2);
           if(s.kind==='flash')this.team.flashWarn(this,pl_.x,pl_.z,pl_.T,pl_.y);R.projs.push({kind:s.kind,x0:this.x,z0:this.z,x1:pl_.x,z1:pl_.z,y1:pl_.y,t:0,T:pl_.T,path:pl_.path,bn:pl_.bn,bi:0,side:this.team.side,by:this,src:s.src||'script'});
           G.fx.push({k:'throw',x:this.x,z:this.z,kind:s.kind,side:this.team.side,who:this.name});this.utilCool=R.clock+(1.2);
-          if(s.kind==='flash'&&((this.team.side==='T'&&this.team.execd)||(this.team.side==='CT'&&R.planted))){if(this.team.isHuman&&Math.random()<.85)comm(this.team,this.name,pick(['Flash saindo, entrem!','Flash! Vai vai vai!','Flash no '+(typeof s.at==='string'?s.at:'site')+', entra!']),'you');}
+          if(s.kind==='flash'&&((this.team.side==='T'&&this.team.execd)||(this.team.side==='CT'&&R.planted))){if(this.team.isHuman&&Math.random()<.85)comm(this.team,this.name,pick(this.team.vaiEntrar(this)?['Flash saindo, entrem!','Flash! Vai vai vai!','Flash no '+(typeof s.at==='string'?s.at:'site')+', entra!']:['Flash saindo!','Flash estourando!','Flash no '+(typeof s.at==='string'?s.at:'site')+'!']),'you');}
         }
         if(st.thrown&&!st.proj){st.proj=R.projs[R.projs.length-1];}
         if(st.thrown&&st.t-st.wind>.7&&!((s.kind==='he'||s.kind==='molly')&&st.proj&&st.proj.by===this&&R.projs.includes(st.proj)&&st.t-st.wind<1.3))this.next();
@@ -4537,6 +4557,12 @@ class Team{
     }
     if(kind==='molly'&&G.R.fires.some(f=>f.by&&f.by.team===this&&Math.hypot(f.x-lx,f.z-lz)<5))return true;
     return false;
+  }
+  /* só se pede "entra" quando há colega a menos de 30 do bomb (ou da C4 plantada) indo para lá agora ou no próximo passo; senão a fala avisa só o estouro */
+  vaiEntrar(p){
+    const R=G.R,B=R.planted?R.bomb:this.execd&&SITE_CENTER[this.execd];if(!B)return false;
+    return this.players.some(q=>{if(q===p||!q.alive)return false;const s=q.steps&&q.steps[q.si],n=q.steps&&q.steps[q.si+1],d=Math.hypot(q.x-B.x,q.z-B.z);
+      return d>12&&d<30&&!!(s&&s.t==='go'||n&&n.t==='go');});
   }
   /* "flash saindo": colegas com visão do estouro desviam o olhar (não ficam cegos), exceto quem se enfiar a menos de 6 do estouro */
   flashWarn(p,lx,lz,T,y){
@@ -6601,7 +6627,7 @@ Player.prototype.pbUtil=function(dt,stop,s,st){
   u.pr={kind:u.k,x0:this.x,z0:this.z,x1:q.x,z1:q.z,y1:q.y,t:0,T:q.T,path:q.path,bn:q.bn,bi:0,side:T.side,by:this,src:'pb'};
   R.projs.push(u.pr);u.st='done';u.t=R.clock;u.T=q.T;u.why='';
   G.fx.push({k:'throw',x:this.x,z:this.z,kind:u.k,side:T.side,who:this.name});this.utilCool=R.clock+1.2;
-  if(u.k==='flash'&&!u.f&&Math.random()<.85)comm(T,this.name,pick(['Flash saindo, entrem!','Flash! Vai vai vai!']),'you');
+  if(u.k==='flash'&&!u.f&&Math.random()<.85)comm(T,this.name,pick(T.vaiEntrar(this)?['Flash saindo, entrem!','Flash! Vai vai vai!']:['Flash saindo!','Flash estourando!']),'you');
 };
 Object.assign(Team.prototype,{
   swInit(){if(this._swR!==G.roundNo||!this.sw){this._swR=G.roundNo;this.sw=new Float32Array(SWN*SWN).fill(-999);}},
@@ -7654,7 +7680,7 @@ if(ML)for(const k of Object.getOwnPropertyNames(Player.prototype)){
   const f=ds.value;Player.prototype[k]=function(...a){const o=CURL;setLayer(this.L|0);try{return f.apply(this,a);}finally{setLayer(o);}};
 }
 /* v200b: orçamento de rota por passo (evita engasgo quando vários bots pedem rota no mesmo frame) */
-const PF={used:0,budget:6};
+const PF={used:0,budget:6},SMK_FOLGA=62;
 function stepSim(dt){
   G.now+=dt;PF.used=0;
   const R=G.R;if(!R)return;
