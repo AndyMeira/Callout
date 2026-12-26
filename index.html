@@ -3092,7 +3092,8 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       else{this.cnWait-=dt;this.moving=false;this.say='Fatiando o ângulo';this.cnLook=this.cnAng;
         this.face+=clamp(angDiff(this.face,this.cnAng),-7*dt,7*dt);return false;}
     }
-    if((mode==='run')&&!this.manual&&!this.hasBomb){
+    const pkC=(this.steps[this.si]||{}).t==='pickup'; // buscando a C4: corre e abre a quina em arco, olhando, sem parar para checar (nas demos, 5 s até pegar)
+    if((mode==='run')&&!this.manual&&!this.hasBomb&&!pkC){
       this.sdT=(this.sdT||0)-dt;
       if(this.sdT<=0){this.sdT=.4;const R=G.R;let q=false;
         for(const v of this.team.intel.values())if(R.clock-v.t<7&&Math.hypot(v.x-this.x,v.z-this.z)<20){q=true;break;}
@@ -3114,9 +3115,9 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     // retake com o relógio apertado: sem checar, vasculhar nem esperar em porta (cada segundo conta)
     const _R=G.R,hurry=_R.planted&&this.team.side==='CT'&&_R.bomb.state==='planted'&&_R.bomb.t<Math.hypot(_R.bomb.x-this.x,_R.bomb.z-this.z)/7+(this.kit?5:10)+16;
     const cedo=this.tooSoon(this.x,this.z);
-    if(!hurry&&!cedo&&this.infoCheck(dt,mode))return false;
+    if(!hurry&&!cedo&&!pkC&&this.infoCheck(dt,mode))return false;
     if(!hurry&&!cedo&&this.maybeExplore(dt,mode))return false;
-    if(TAC.az&&!hurry&&this.wpn===WEAPONS.awp&&this.awpPre(dt,mode))return false;
+    if(TAC.az&&!hurry&&!pkC&&this.wpn===WEAPONS.awp&&this.awpPre(dt,mode))return false;
     if(this.apz>0&&mode==='run'&&this.wpn===WEAPONS.awp)mode='walk';
     let ux=dx/d,uz=dz/d;
     // disciplina de quina: ao dobrar uma esquina que ainda não vejo, desacelera, abre em arco (fatia a torta) e olha para dentro
@@ -3131,7 +3132,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           act=Math.random()<(hot?.9:dgN?.75:unsw?.55:.25)||TAC.az&&this.wpn===WEAPONS.awp&&(hot||dgN);
         }
         const exec=tm.execd&&tm.side==='T'&&R_.clock-(tm.execT||0)<18;
-        this.cn={pi:this.pi,rd:G.roundNo,act,soft:!!exec,pause:rnd(.28,.5),paused:false,ang:Math.atan2(nx3.x-tg.x,nx3.z-tg.z)};
+        this.cn={pi:this.pi,rd:G.roundNo,act,soft:!!exec||pkC,pause:rnd(.28,.5),paused:false,ang:Math.atan2(nx3.x-tg.x,nx3.z-tg.z)};
 
       }
       const cn=this.cn;
@@ -5171,12 +5172,17 @@ class Team{
       if(this.pickT<=0){
         this.pickT=1;
         const ready=this.alive().filter(p=>!p.target&&!(p.saving&&p.manual)&&!p.steps.slice(p.si).some(s=>s.t==='pickup'));
-        /* v207b: bomba caída no ângulo de quem matou o portador: não manda ninguém buscar enquanto o inimigo foi visto ali há pouco (com tempo sobrando) */
-        const hotB=R.timeLeft>25&&[...this.intel.values()].some(v=>R.clock-v.t<5&&Math.hypot(v.x-R.bomb.x,v.z-R.bomb.z)<24);
+        /* v207b: bomba caída no ângulo de quem matou o portador: não manda ninguém buscar enquanto o inimigo foi visto ali há pouco (com tempo sobrando).
+           Só vale em inferioridade: com gente igual ou sobrando vai na hora, e o segundo mais perto cobre (e assume se o primeiro cair) */
+        const hotB=R.timeLeft>25&&this.alive().length<this.enemy.alive().length&&[...this.intel.values()].some(v=>R.clock-v.t<5&&Math.hypot(v.x-R.bomb.x,v.z-R.bomb.z)<24);
 
         if(!hotB&&ready.length&&!this.alive().some(p=>p.steps[p.si]&&p.steps[p.si].t==='pickup')){
           ready.sort((a,b)=>Math.hypot(a.x-R.bomb.x,a.z-R.bomb.z)-Math.hypot(b.x-R.bomb.x,b.z-R.bomb.z));
-          const p=ready[0];p.steps.splice(p.si,0,{t:'pickup'},{t:'plant'});p.st=null;p.path=null;
+          const p=ready[0],B=R.bomb,c=ready[1];p.steps.splice(p.si,0,{t:'pickup'},{t:'plant'});p.st=null;p.path=null;
+          if(c&&!c.manual&&!c.saving&&!c.pending&&!c.vis.length&&Math.hypot(c.x-B.x,c.z-B.z)<45&&!/^(util|cover|grab)$/.test((c.steps[c.si]||{}).t)){
+            let b=null,bs=1e9;for(let j=0;j<20;j++){const a=Math.random()*6.283,r=4+Math.random()*7,x=B.x+Math.cos(a)*r,z=B.z+Math.sin(a)*r,s=Math.hypot(x-c.x,z-c.z);if(s<bs&&clearAt(x,z,.95)&&!climbAt(x,z)&&gridLOS(x,z,B.x,B.z)){bs=s;b={x,z};}}
+            const v=[...this.intel.values()].filter(v=>R.clock-v.t<8&&Math.hypot(v.x-B.x,v.z-B.z)<40).sort((a,b)=>b.t-a.t)[0];
+            if(b)this.give(c,[go(b,'run'),hold(null,v?{x:v.x,z:v.z}:null,3.5)],{insert:true,delay:rnd(.1,.35)});}
         }
       }
     }
