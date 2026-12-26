@@ -49,7 +49,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-s
 .tunRow input{flex:0 0 150px;accent-color:var(--t)}
 .tunRow b{font-family:var(--mono);font-size:11px;min-width:40px}
 #vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 58%,rgba(14,8,2,.34) 100%)}
-body.qlow #vig{display:none}
 #hud.semtoque,#hud.semtoque *{pointer-events:none!important}
 #flashfx{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 
@@ -7961,12 +7960,12 @@ try{
 if(NOGL)document.body.classList.add('nogl');
 const IS_TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 let QUAL='high';try{QUAL=localStorage.getItem('callout.q')||(window.matchMedia&&matchMedia('(pointer:coarse)').matches?'low':'high');}catch(e){}
-/* v274: nitidez do celular. Começa no meio, só sobe depois de 6 s fluidos, desce se o ritmo cair (e aí não tenta subir de novo) e lembra o ponto certo.
+/* v274: nitidez do celular. Começa no máximo, desce um degrau se o ritmo cair (e aí não tenta subir de novo) e lembra o ponto certo.
    Se descer não ajudar (economia de bateria limita os quadros), volta ao que era */
-const RESO=[.8,1.15,1.5];let resI=1,resMax=2,resN=0,resT=0,resF=0,resB=0;
-try{const v=localStorage.getItem('callout.res');if(v!==null){resI=Math.max(0,Math.min(2,+v||0));resMax=resI;}}catch(e){}
+const RESO=[.8,1.15,1.5];let resI=2,resMax=2,resN=0,resT=0,resF=0,resB=0;
+try{const v=localStorage.getItem('callout.res2');if(v!==null){resI=Math.max(0,Math.min(2,+v||0));resMax=resI;}}catch(e){}
 const lowPR=()=>IS_TOUCH?Math.min(window.devicePixelRatio||1,RESO[resI]):Math.min(window.devicePixelRatio||1,1)*.8;
-function resSet(i){resI=i;resN=resT=resB=0;renderer.setPixelRatio(lowPR());resize();try{localStorage.setItem('callout.res',i);}catch(e){}}
+function resSet(i){resI=i;resN=resT=resB=0;renderer.setPixelRatio(lowPR());resize();try{localStorage.setItem('callout.res2',i);}catch(e){}}
 function resTick(dt){
   if(!IS_TOUCH||QUAL!=='low')return;resN++;resT+=dt;if(resT<3)return;const f=resN/resT;resN=resT=0;
   if(resF){const f0=resF;resF=0;if(f<f0*1.12){resMax=-1;resSet(resI+1);return;}}
@@ -8009,7 +8008,6 @@ sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-92,right:92,top:92,bottom:-92,near:20,far:320});
 sun.shadow.bias=-.0006;
 scene.add(sun);scene.add(sun.target);
-setQuality(QUAL,false);
 // clarão dinâmico (flash/HE/molotov): uma luz fixa, para não recompilar shaders
 const mzPool=[0,1].map(()=>{const l=new THREE.PointLight(0xffd080,0,16);scene.add(l);return l;}),_mzV=new THREE.Vector3();
 /* v222: o número de luzes da cena nunca muda. Criar/esconder uma luz obriga a placa a recompilar todos os materiais do mapa
@@ -8020,7 +8018,7 @@ function envLights(used){const free=[envL,...mzPool.slice(used)];envL.intensity=
 const fxL=new THREE.PointLight(0xffffff,0,70);fxL.position.set(0,4,0);scene.add(fxL);const fxLs={t:9,dur:.3,peak:0};
 // qualidade baixa: sem luzes pontuais (clarões de tiro, explosões, bomba) — são o custo por pixel mais alto no celular
 function lightsQ(){const on=QUAL!=='low';for(const l of mzPool)l.visible=on;fxL.visible=on;envL.visible=on;}
-lightsQ();
+setQuality(QUAL,false); // depois das luzes: antes delas quebrava em silêncio e o celular ficava com o mapa de sombras ligado
 function fxLight(col,peak,dur,x,z){if(QUAL==='low')return;fxL.color.setHex(col);fxL.position.set(x,4,z);fxLs.t=0;fxLs.dur=dur;fxLs.peak=peak;}
 // poeira suspensa na luz do sol
 if(!NOGL){try{
