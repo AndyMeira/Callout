@@ -107,6 +107,11 @@ body.qlow #vig{display:none}
 #radarWrap .rh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 #radarWrap.big{z-index:5}
 
+#mini{position:relative;display:flex;gap:8px;padding:9px 0 0}
+#mini[hidden]{display:none}
+#mini i{position:absolute;left:0;top:0;width:100%;height:4px;border-radius:2px;background:var(--me);transform-origin:left;transition:transform .15s linear}
+#hud #dock #mini .btn{flex:1 1 0;min-width:0;height:44px;padding:0 4px;font-size:15px;font-weight:600;justify-content:center;background:var(--me);color:#0a0d12;border:0;border-radius:9px}
+body.mn #comms{bottom:236px}
 #callbar{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;width:min(720px,calc(100vw - 640px));min-width:430px;background:var(--panel);border:1px solid var(--line);padding:8px 10px;display:flex;flex-direction:column;gap:7px}
 #callbar .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #callbar .row .lbl{min-width:58px}
@@ -349,6 +354,7 @@ body.nogl #nogl-note{display:block}
   #buy .card{grid-template-columns:minmax(0,1fr)}#buy .card>div{min-width:0;overflow-x:auto}
 }
 #bOrd{display:none}
+body.tls #mini,body.ord #mini{display:none}
 @media (max-width:1100px),(max-height:520px) and (orientation:landscape){#bOrd{display:inline-flex}}
 @media (max-width:1100px) and (orientation:portrait){
   #cards{right:var(--R);bottom:calc(var(--B) + 40px);height:47px;flex-direction:row;gap:6px}
@@ -363,6 +369,7 @@ body.nogl #nogl-note{display:block}
   #radarWrap.big{top:calc(var(--T) + 70px)}
   #radarWrap.big canvas{width:min(calc(100vw - 32px),calc(100dvh - 320px));height:min(calc(100vw - 32px),calc(100dvh - 320px))}
   #comms{bottom:calc(var(--B) + 100px)}body.tls #comms{bottom:calc(var(--B) + 186px)}body.ord #comms{bottom:calc(var(--B) + 136px)}
+  #mini{position:absolute;left:var(--L);right:var(--R);bottom:calc(var(--B) + 95px)}body.mn #comms{bottom:calc(var(--B) + 156px)}
   #kf{top:calc(var(--T) + 70px)}
   #scope{top:calc(var(--T) + 140px);right:6px;width:38vw}
   #banner{top:30%}#banner .b1{font-size:40px}#banner .b2{font-size:12px}
@@ -385,6 +392,7 @@ body.nogl #nogl-note{display:block}
   #radarWrap.big canvas{width:calc(100dvh - 56px);height:calc(100dvh - 56px)}
   #comms{left:calc(50% + 46px);bottom:14px;max-width:min(440px,calc(100vw - 340px - 2*env(safe-area-inset-left,0px)))}
   body.ord #comms{left:calc(50% + 27px);max-width:min(440px,calc(100vw - 390px - 2*env(safe-area-inset-left,0px)))}body.ord #scope{right:calc(var(--R) + 156px)}
+  #mini{position:absolute;transform:translateX(-50%);left:calc(50% + 46px);width:min(250px,calc(100vw - 390px - 2*env(safe-area-inset-left,0px)));bottom:14px}body.mn #comms{bottom:76px}
   #kf{top:calc(var(--T) + 40px)}
   #scope{top:calc(var(--T) + 92px);right:calc(var(--R) + 80px);width:38vh}
   #banner{top:26%}#banner .b1{font-size:34px}#banner .b2{font-size:11px}
@@ -437,6 +445,7 @@ body.nogl #nogl-note{display:block}
     <div id="cards"></div>
     </div>
     <div id="callbar">
+      <div id="mini" hidden><i></i></div>
       <div class="row" id="tools"></div>
       <div class="row" id="quick"></div>
       <div id="hint"></div>
@@ -4948,8 +4957,51 @@ class Team{
 
     return true;
   }
+  miniTick(dt){
+    const R=G.R;if(!R||!R.live||R.over||!R.first)return;const v=R.first.v;
+    const m=R.mn||(R.mn={t:R.clock,x:v.x,z:v.z,on:R.first.by.team===this?0:2}); // 0 espera o duelo acabar, 1 na tela, 2 acabou
+    if(m.on===2){this.miniFim(m);return;}
+    const L=this.alive(),T=this.side==='T',by=R.first.by,D=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
+    const no=R.planted||this.mode==='save'||L.length<=this.enemy.alive().length||R.timeLeft<25||(T?R.bomb.state!=='carried'||this.push||this.execd&&this.ordR===R||L.some(p=>p.planting||D(p,PLANT_SPOT.A)<22||D(p,PLANT_SPOT.B)<22)
+      :!by.alive||plantHeard(this)||['A','B'].some(s=>[...this.intel.values()].filter(v=>R.clock-v.t<4&&v.src!=='kill'&&D(v,PLANT_SPOT[s])<36).length>2));
+    if(no||m.on===0&&R.clock-m.t>8){m.on=2;return;}
+    if(m.on===1){if((m.left-=dt/(G.speed||1))<=0)m.on=2;return;}
+    if(R.clock-m.t<2.5||L.some(p=>(p.target||p.vis.length)&&(p===by||D(p,m)<45))||document.body.classList.contains('tls')||G.ord)return; // nas demos quase metade é trocada logo em seguida
+    m.on=1;m.left=5;comm(this,'IGL',(['','Um','Dois','Três','Quatro'][L.length-this.enemy.alive().length]||'Um')+' a mais, abate em '+nearestPlace(m.x,m.z)+'. '+(T?'Acelera ou segura?':'Avança ou recua?'),'you');
+    if(cam.mode==='auto'&&!FIGHT.c)camFocus(m.x,m.z,95,1.6);
+  }
+  miniGo(k){
+    const R=G.R,m=R&&R.mn;if(!m||m.on!==1)return;m.on=2;m.k=k;m.t=R.clock;m.a=this.alive().length;m.b=this.enemy.alive().length;m.rel=null;
+    const o={manual:true},D=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z),at={x:m.x,z:m.z},C=this.players.find(p=>p.hasBomb);
+    /* até o lugar do abate, no máximo n u de caminho */
+    const ate=(p,n)=>{dvLen(p,at,p);let a=p,l=0;for(const w of dvLen.P){const d=D(w,a);if(l+d>=n){const f=(n-l)/d;return {x:a.x+(w.x-a.x)*f,z:a.z+(w.z-a.z)*f};}l+=d;a=w;}return at;};
+    const dupla=(n,no)=>this.alive().filter(p=>p!==no&&!p.planting).sort((a,b)=>D(a,at)-D(b,at)).slice(0,n);
+    if(k==='ace'){
+      let s=this.execd;if(!s){s=zoneOf(m.x,m.z);if(s==='M'){let a=0,b=0;for(const p of this.alive())if(p===C||zoneOf(p.x,p.z)!=='M')D(p,PLANT_SPOT.A)<D(p,PLANT_SPOT.B)?a++:b++;s=b>a?'B':'A';}}
+      comm(this,'IGL','Acelera, vamos no '+s+'!','you');if(this.pbk)this.pbk.sus=0;
+      if(!this.execd)this.execSite(s,s==='A'?'split':'tunnel',{delay:rnd(.1,.4)});this.push=true;
+    }else if(k==='seg'){
+      comm(this,'IGL','Segura o mapa, sem pressa!','you');this.execd=null;if(this.pbk)this.pbk.sus=1;this.segM=R;const d=dupla(2,C);
+      for(const p of this.alive()){const q=d.includes(p)?ate(p,20):null;this.give(p,[...(q?[go(q,'run')]:[]),hold(null,null)],{...o,ack:q&&p===d[0]?'tomando o espaço':''});}
+    }else if(k==='ava'){
+      const by=R.first.by,e=[by,...this.alive().filter(p=>p!==by&&D(p,by)<60).sort((a,b)=>D(a,by)-D(b,by))].slice(0,2),n=e.length>1?18:10;m.rel=[]; // nas demos quem mais avança anda 8 a 19 u e o segundo cola atrás
+      comm(this,'IGL',e.length>1?'Avança em dupla!':'Avança com calma, sem apoio.','you');
+      e.forEach((p,i)=>{const h=p.steps[p.si],q=ate(p,n-i*4),S=[go(q,'run'),hold(null,null,5),go({x:p.x,z:p.z},'run'),hold(null,h&&h.t==='hold'?h.look:null)];this.give(p,S,{...o,delay:.1+i*.25,ack:i?'tô colado':'avançando'});m.rel.push([p,S]);});
+    }else{
+      comm(this,'IGL','Recua, joga no bomb!','you');const by=R.first.by,tk=[];m.rel=[];
+      for(const p of this.alive()){const s=D(p,PLANT_SPOT.A)<D(p,PLANT_SPOT.B)?'A':'B';if(p!==by&&D(p,PLANT_SPOT[s])<34)continue;
+        const q=this.ctSpot(p,s,[...tk,{x:p.x,z:p.z}]);if(!q)continue;tk.push(q);const S=[go({x:q.x,z:q.z},'run'),hold({x:q.x,z:q.z},q.look)];this.give(p,S,{...o,ack:p===by?'trocando de lugar':'voltando pro '+s});m.rel.push([p,S]);}
+    }
+  }
+  /* cumprida a ordem curta, o jogador volta a pensar por conta própria; e o time diz no que deu */
+  miniFim(m){
+    const R=G.R;if(!m.k||m.fim)return;const t=R.clock-m.t;
+    if(m.rel&&t>14){for(const [p,S] of m.rel)if(p.steps===S)p.manual=false;m.rel=null;}
+    if(t<15)return;m.fim=1;const g=m.b-this.enemy.alive().length,l=m.a-this.alive().length,n={ace:'Acelerar',seg:'Segurar',ava:'Avançar',rec:'Recuar'}[m.k];
+    if(g>l)comm(this,'IGL',n+' valeu: '+(g===1?'mais um':'mais '+g)+'!','you');else if(l>g)comm(this,'IGL',n+' custou '+(l===1?'um':l)+'.','warn');
+  }
   quick(key,raw){ // raw: a ordem já veio do que estava escrito no botão
-    const R=G.R;this.ordR=R;
+    const R=G.R;this.ordR=R;this.segM=null;if(R&&R.mn){if(R.mn.on===1)R.mn.on=2;R.mn.rel=null;}
     const ack=true;if(key!=='save'&&this.mode==='save')this.mode='';
     if(!raw){const c=callNow(this,key);if(c.off)return;key=c.k;}const far=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
     if(this.pbk&&!/^exec/.test(key)){if(key==='fake'||key==='save')this.pbk=null;else this.pbk.sus=1;} // outra ordem: a jogada fica guardada para quando você mandar executar
@@ -4995,7 +5047,7 @@ class Team{
   update(dt){
     const R=G.R;
     if(this.ai)this.ai.think(dt);
-    else if(this.isHuman){this.autopilot(dt);this.humanPost(dt);if(TAC.br)this.brain(dt);}
+    else if(this.isHuman){this.miniTick(dt);this.autopilot(dt);this.humanPost(dt);if(TAC.br)this.brain(dt);}
     this.blastTick(dt);
     if((this.side==='T')&&G.R.planted&&(this.ppT=(this.ppT||0)-dt)<=0){this.ppT=.3;this.ppHold();}
     this.flushCalls();
@@ -5701,10 +5753,11 @@ class Team{
     const R=G.R;
     if(this.side!=='T'||R.planted||this.execd||this.mode==='save')return; // mandou salvar: não executa sozinho no fim do tempo
     /* v252: no 'Padrão com info', sem ordem sua, o time entra faltando um minuto (pros plantam aos 70 a 87 s); com ordem sua no round, só no fim do tempo */
-    const df=T_STRATS[this.stratKey],own=!this.isHuman||!df||!df.auto||this.ordR===R;
-    if(R.timeLeft<=(own?36:60)){
+    const df=T_STRATS[this.stratKey],own=this.segM!==R&&(!this.isHuman||!df||!df.auto||this.ordR===R); // 'segura o mapa': entra com 1:20 no relógio
+    if(R.timeLeft<=(this.segM===R?80:own?36:60)){
       const al=this.alive();if(!al.length)return;
       let a=0,b=0;for(const p of al){if(zoneOf(p.x,p.z)==='B')b++;else a++;}
+      if(this.segM===R&&this.pbk&&this.pbk.site){a=b=0;this.pbk.site==='B'?b++:a++;} // continua a jogada que estava combinada
       comm(this,'',(own?'Tempo acabando. O time vai executar ':'Mapa controlado. Vamos entrar no ')+(b>a?'B':'A')+(own?' sozinho.':'!'),own?'warn':'you');
       this.execSite(b>a?'B':'A',b>a?'mid':'split',{manual:false});
     }
@@ -9172,7 +9225,7 @@ function camTargetAuto(){
 const LIVRE={x:0,y:0,w:.9,h:.8};
 function livre(){
   const W=innerWidth,H=innerHeight;LIVRE.x=LIVRE.y=0;LIVRE.w=.9;LIVRE.h=.8;if(!fone()||!cardEls.length)return;
-  const q=i=>$(i).getBoundingClientRect(),c=q('cards'),t=q('top').bottom,p=H>W,l=p?0:c.right,r=p?W:q('quick').left,b=p?c.top-36:H;if(!c.width)return;
+  const q=i=>$(i).getBoundingClientRect(),c=q('cards'),t=q('top').bottom,p=H>W,l=p?0:c.right,r=p?W:q('quick').left,b=p?c.top-(document.body.classList.contains('mn')?92:36):H;if(!c.width)return;
   LIVRE.x=(l+r)/W-1;LIVRE.y=(t+b)/H-1;LIVRE.w=(r-l)/W;LIVRE.h=(b-t)/H;
 }
 /* põe os pontos no meio da parte livre, na menor distância em que todos cabem (com 7 u de folga). A câmera é inclinada: embaixo cabe menos chão que em cima */
@@ -10011,6 +10064,10 @@ const CURTO={execA:'Exec A',execB:'Exec B',rotA:'Roda A',rotB:'Roda B',mid:'Meio
 /* v282: o que cada call faz AGORA. O botão fica no mesmo lugar e muda só quando o momento muda, pelo que o time viu ou ouviu.
    k: a ordem de verdade; l: nome; c: nome curto do celular; t: explicação no computador; hot: em destaque (um por vez) */
 const plantHeard=tm=>tm.enemy.alive().find(e=>e.planting&&tm.alive().some(p=>p.vis.includes(e)||Math.hypot(p.x-e.x,p.z-e.z)<38)); // o som do plant chega a uns 38 u
+/* mini call: o seu time fez o primeiro abate e está com um a mais. Duas opções por 5 s; sem resposta, vale o que já estava combinado */
+const MINI={T:[{k:'ace',l:'Acelera',t:'Entra já, no lado que abriu'},{k:'seg',l:'Segura o mapa',t:'Dois tomam o lugar do abate e o resto segura'}],
+  CT:[{k:'ava',l:'Avança',t:'Uma dupla avança no lugar do abate e volta'},{k:'rec',l:'Recua',t:'Quem abateu troca de lugar e quem está fora volta para o bomb'}]};
+const live0=()=>G.phase==='live'&&!G.demo;
 function callNow(tm,k){
   const R=G.R,q=QUICK[tm.side].find(c=>c.k===k),o={k,l:q?q.l:'',c:CURTO[k]};if(!q||!R||!R.live||R.over)return o;
   const b=R.bomb,F=fone();
@@ -10061,6 +10118,7 @@ function buildHud(){
   const all=document.createElement('button');all.className='btn';all.innerHTML='Todos <span class="kbd">A</span>';all.onclick=()=>selectAll();tl.appendChild(all);
   const q=$('quick');q.innerHTML='<span class="lbl">Calls</span>';
   QUICK[G.human.side].forEach(c=>{const b=document.createElement('button');b.className='btn';b.dataset.q=c.k;b.innerHTML=callL(c.l,CURTO[c.k])+' <span class="kbd">'+c.h+'</span>';b.onclick=()=>{const t=performance.now();if(b._hot||t>(G.trocaQ||0))quickCall(!b._hot&&t-b._t<300?b._o:b._k||c.k,true);};q.appendChild(b);});
+  $('mini').onclick=e=>{const b=e.target.closest('[data-m]');if(b&&G.human&&live0()){SFX.click();G.human.miniGo(b.dataset.m);updateHUD();}};
   {const b=document.createElement('button');b.className='btn';b.id='bOrd';b.textContent='+';b.setAttribute('aria-label','Ordens para o time todo');b.onclick=()=>{SFX.click();ordens(!G.ord);};q.appendChild(b);}
   // cards
   const cd=$('cards');cd.innerHTML='';cardEls.length=0;
@@ -10172,6 +10230,9 @@ function updateHUD(){
     if(ic){const i=document.createElement('i');i.className='ci';i.textContent=ic;d.appendChild(i);}
     if(c.who){const b=document.createElement('b');b.className='cw';b.textContent=(pl&&!fone()?(pl.slot+1)+' ':'')+c.who;if(pl)b.style.color=COLCSS[me.side];d.appendChild(b);}
     d.appendChild(document.createTextNode(' '+c.text));cm.appendChild(d);});}
+  {const m=R&&R.mn,on=!!m&&m.on===1&&live0(),el=$('mini');if(el.hidden===on){el.hidden=!on;document.body.classList.toggle('mn',on);
+    if(on)el.innerHTML='<i></i>'+MINI[me.side].map(c=>'<button class="btn" data-m="'+c.k+'" title="'+c.t+'">'+c.l+'</button>').join('');}
+    if(on)el.firstChild.style.transform='scaleX('+Math.max(0,m.left/5).toFixed(3)+')';}
   // barra de calls
   const live=G.phase==='live'||G.phase==='freeze';
   $('callbar').classList.toggle('off',!live);
