@@ -78,7 +78,7 @@ body.qlow #vig{display:none}
 #clock.bomb{color:var(--bomb)}
 #rinfo{white-space:nowrap;font:600 10px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-top:3px}
 #econ{position:absolute;top:76px;left:50%;transform:translateX(-50%);font:600 11px var(--mono);color:var(--mute);background:var(--panel);padding:2px 10px;border:1px solid var(--line);pointer-events:none;white-space:nowrap}
-#ctrl{position:absolute;top:10px;left:max(10px,env(safe-area-inset-left,0px));display:flex;gap:6px;flex-wrap:wrap;max-width:max(150px,calc(50vw - 300px))}
+#ctrl{position:absolute;top:10px;left:max(10px,env(safe-area-inset-left,0px));display:flex;gap:6px;flex-wrap:wrap;max-width:max(150px,calc(50vw - 330px))}
 #scope{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:118px;width:min(270px,38vh);aspect-ratio:1;pointer-events:none;background:radial-gradient(circle,transparent 68%,#0b0c0e 69%);animation:scp .14s ease-out}
 #scope i,#scope b{position:absolute;background:#050505}#scope i{left:0;right:0;top:50%;height:1px}#scope b{top:0;bottom:0;left:50%;width:1px}
 #scope span{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:11px;font-weight:700;color:#e8e6df;text-shadow:0 1px 2px #000}
@@ -278,7 +278,7 @@ body.nogl #nogl-note{display:block}
 /* ---- celular: tela limpa (em pé e deitado) ---- */
 #viv,#bMais,.cu{display:none}
 #mais{display:contents}
-@media (max-width:700px) and (orientation:portrait),(max-height:520px) and (orientation:landscape){
+@media (max-width:1100px),(max-height:520px) and (orientation:landscape){
   #hud{--pn:rgba(12,15,20,.85);--bt:#222a36;--L:calc(env(safe-area-inset-left,0px) + 10px);--R:calc(env(safe-area-inset-right,0px) + 10px);--T:calc(env(safe-area-inset-top,0px) + 10px);--B:max(14px,env(safe-area-inset-bottom,0px))}
   .kbd,.lo,#hint,#econ,#rinfo,#top .sd,body:not(.tls) #callbar #tools,#bMinMap,#bMinCards,#bMinCalls,#hud .lbl,#radarWrap .rh,.pc .nm small,.pc .st,.pc .ut,.pc .hp b,.cm .ci{display:none}
   .cu{display:inline}
@@ -287,7 +287,7 @@ body.nogl #nogl-note{display:block}
   #hud .btn::after{content:"";position:absolute;inset:-7px}
   #hud .btn.on{background:var(--me);color:#0a0d12}
   #hud .btn:disabled{opacity:.4}
-  #dock,#dockMid,#callbar,#callbar.mini,#ctrl{display:contents}
+  #dock,#dockMid,#callbar,#ctrl{display:contents}
   /* marcador: tempo, vivos e placar */
   #top{top:var(--T);min-width:212px;max-width:calc(100vw - 104px);height:62px;grid-template-columns:minmax(58px,1fr) auto minmax(58px,1fr);background:var(--pn);border:0;border-radius:12px}
   #top .side,#top .side.r{flex-direction:column-reverse;justify-content:center;gap:2px;padding:0 6px;text-align:center}
@@ -309,7 +309,7 @@ body.nogl #nogl-note{display:block}
   #mais.on{display:grid}
   #mais .btn{height:36px}#mais .btn::after{inset:-4px}#mais .btn:not([data-spd]){grid-column:1/-1}
   /* jogadores */
-  #cards,#cards.mini{display:flex;position:absolute;left:var(--L);width:auto}
+  #cards{display:flex;position:absolute;left:var(--L);width:auto}
   .pc{flex:1 1 0;min-width:0;border:0;border-radius:9px;background:rgba(20,25,34,.9);padding:5px 5px 6px 6px;grid-template-columns:auto auto 1fr;grid-template-rows:auto 1fr auto;gap:0 2px;align-items:center}
   .pc.sel{background:rgba(20,25,34,.9)}body.tls .pc.sel{box-shadow:inset 0 0 0 1.5px #fff}
   .pc .n{font:600 10.5px/13px var(--ui);color:var(--me)}
@@ -329,8 +329,8 @@ body.nogl #nogl-note{display:block}
   body.tls #tools{position:absolute;display:grid;gap:8px;padding:0}
   #tools .btn{height:36px;font-size:12px}#tools .btn::after{inset:-4px}
   /* mapa pequeno: sem nomes; tocar amplia */
-  #radarWrap,#radarWrap.mini:not(.big){position:absolute;right:auto;bottom:auto;padding:0;border:0;background:none}
-  #radarWrap canvas,#radarWrap.mini:not(.big) canvas{display:block;width:100px;height:100px;border-radius:10px}
+  #radarWrap{position:absolute;right:auto;bottom:auto;padding:0;border:0;background:none}
+  #radarWrap canvas{display:block;width:100px;height:100px;border-radius:10px}
   #radarWrap.big{z-index:5;padding:6px;background:var(--pn);border-radius:12px;left:50%;transform:translateX(-50%)}
   #radarWrap.big .rh{display:flex;justify-content:flex-end}#radarWrap.big .rh .btn{width:72px;height:30px}
   /* rádio: uma fala por vez */
@@ -341,12 +341,12 @@ body.nogl #nogl-note{display:block}
   .tag{font-size:7px}
   #buy .card{grid-template-columns:minmax(0,1fr)}#buy .card>div{min-width:0;overflow-x:auto}
 }
-@media (max-width:700px) and (orientation:portrait){
+@media (max-width:1100px) and (orientation:portrait){
   #cards{right:var(--R);bottom:calc(var(--B) + 40px);height:47px;flex-direction:row;gap:6px}
   #callbar #quick{left:var(--L);right:var(--R);bottom:var(--B);flex-wrap:nowrap;gap:6px}
   #quick .btn{flex:1 1 0;min-width:0}#quick .btn::after{inset:-5px -3px -14px}
   body.tls #tools{left:var(--L);right:var(--R);bottom:calc(var(--B) + 95px);grid-template-columns:repeat(5,1fr)}
-  #radarWrap,#radarWrap.mini:not(.big){left:var(--L);top:calc(var(--T) + 70px)}
+  #radarWrap{left:var(--L);top:calc(var(--T) + 70px)}
   #radarWrap.big{top:calc(var(--T) + 70px)}
   #radarWrap.big canvas{width:min(calc(100vw - 32px),calc(100dvh - 320px));height:min(calc(100vw - 32px),calc(100dvh - 320px))}
   #comms{bottom:calc(var(--B) + 100px)}body.tls #comms{bottom:calc(var(--B) + 186px)}
@@ -355,20 +355,24 @@ body.nogl #nogl-note{display:block}
   #banner{top:30%}#banner .b1{font-size:40px}#banner .b2{font-size:12px}
   .tag .hpb,.tag .prog{width:17px}
 }
-@media (max-height:520px) and (orientation:landscape){
+@media (max-width:1100px) and (orientation:landscape),(max-height:520px) and (orientation:landscape){
   #cards{top:calc(var(--T) + 48px);bottom:12px;width:104px;flex-direction:column;gap:5px}
   .pc{max-height:50px}
   #callbar #quick{right:var(--R);bottom:max(16px,env(safe-area-inset-bottom,0px));flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:14px;width:66px}
   #quick .btn::after{inset:-7px -10px}
-  body.tls #tools{left:calc(var(--L) + 112px);bottom:104px;width:122px;grid-template-columns:repeat(2,1fr)}
-  #radarWrap,#radarWrap.mini:not(.big){left:calc(var(--L) + 112px);bottom:12px}
-  #radarWrap canvas,#radarWrap.mini:not(.big) canvas{width:84px;height:84px}
+  body.tls #tools{left:calc(var(--L) + 112px);top:var(--T);bottom:104px;width:min(122px,calc(50vw - 240px - env(safe-area-inset-left,0px)));grid-template-columns:repeat(2,1fr);grid-auto-rows:minmax(0,36px);align-content:end;align-items:stretch}
+  body.tls #tools .btn{height:auto;min-height:0}
+  #radarWrap{left:calc(var(--L) + 112px);bottom:12px}
+  #radarWrap canvas{width:84px;height:84px}
   #radarWrap.big{left:50%;top:4px}
   #radarWrap.big canvas{width:calc(100dvh - 56px);height:calc(100dvh - 56px)}
   #comms{left:calc(50% + 46px);bottom:14px;max-width:min(440px,calc(100vw - 340px - 2*env(safe-area-inset-left,0px)))}
   #kf{top:calc(var(--T) + 40px)}
   #scope{top:calc(var(--T) + 92px);right:calc(var(--R) + 80px);width:38vh}
   #banner{top:26%}#banner .b1{font-size:34px}#banner .b2{font-size:11px}
+}
+@media (max-width:724px) and (orientation:landscape){
+  body.tls #tools{top:calc(var(--T) + 68px);bottom:12px;width:122px}body.tls #radarWrap:not(.big){display:none}
 }
 </style>
 
@@ -9927,7 +9931,7 @@ const QUICK={
   CT:[{k:'rotA',l:'Rotacionar A',h:'Z'},{k:'rotB',l:'Rotacionar B',h:'X'},{k:'mid',l:'Pegar meio',h:'C'},{k:'retake',l:'Retake',h:'V'},{k:'hold',l:'Segurar',h:'B'},{k:'save',l:'Salvar',h:'N'}]};
 const CURTO={execA:'Exec A',execB:'Exec B',rotA:'Roda A',rotB:'Roda B',mid:'Meio'}; // nome da call no botão do celular
 const callL=(l,c)=>c&&c!==l?'<span class="lo">'+l+'</span><span class="cu">'+c+'</span>':l;
-const mqF=matchMedia('(max-width:700px) and (orientation:portrait),(max-height:520px) and (orientation:landscape)'),fone=()=>mqF.matches;
+const mqF=matchMedia('(max-width:1100px),(max-height:520px) and (orientation:landscape)'),fone=()=>mqF.matches;
 /* nome comprido diminui a letra até caber: nunca é cortado */
 function cabe(el){el.style.fontSize=el.style.letterSpacing='';if(!fone())return;let t=parseFloat(getComputedStyle(el).fontSize);if(el.scrollWidth>el.clientWidth)el.style.letterSpacing='-.03em';while(el.scrollWidth>el.clientWidth&&t>6){t-=.5;el.style.fontSize=t+'px';}}
 const sideName=s=>s==='T'?'TR':'CT';
@@ -10454,10 +10458,10 @@ requestAnimationFrame(frame);
 /* minimizar mapa e resumo de vida */
 (function(){const mm=$('bMinMap'),mc=$('bMinCards'),mk=$('bMinCalls');if(!mm||!mc)return;
   const st=(()=>{try{return JSON.parse(localStorage.getItem('calloutMin')||'{}')}catch(e){return{}}})();
-  const ap=()=>{$('radarWrap').classList.toggle('mini',!!st.map);$('cards').classList.toggle('mini',!!st.cards);$('callbar').classList.toggle('mini',!!st.calls);
+  const ap=()=>{const pc=!fone();$('radarWrap').classList.toggle('mini',pc&&!!st.map);$('cards').classList.toggle('mini',pc&&!!st.cards);$('callbar').classList.toggle('mini',pc&&!!st.calls);
     mm.textContent='Mapa '+(st.map?'▸':'▾');mc.textContent='Jogadores '+(st.cards?'▸':'▾');if(mk)mk.textContent='Calls '+(st.calls?'▸':'▾');
     try{localStorage.setItem('calloutMin',JSON.stringify(st))}catch(e){}};
-  mm.onclick=()=>{SFX.click();st.map=!st.map;ap();};mc.onclick=()=>{SFX.click();st.cards=!st.cards;ap();};if(mk)mk.onclick=()=>{SFX.click();st.calls=!st.calls;ap();};ap();})();
+  mm.onclick=()=>{SFX.click();st.map=!st.map;ap();};mc.onclick=()=>{SFX.click();st.cards=!st.cards;ap();};if(mk)mk.onclick=()=>{SFX.click();st.calls=!st.calls;ap();};mqF.addEventListener('change',ap);ap();})();
 
 /* ---- sons/avisos de plant e defuse (todos os jogadores) ---- */
 function bombAudio(dt){
