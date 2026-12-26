@@ -56,6 +56,7 @@ body.qlow #vig{display:none}
 .btn:hover{border-color:#4a5b72;background:#1b2431}
 .btn:focus-visible,.seg button:focus-visible,.opt:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .btn.on{background:var(--me);border-color:var(--me);color:#0a0d12}
+#callbar .btn.hot{background:var(--bomb);border-color:var(--bomb);color:#0a0d12}#callbar .btn.hot .kbd{color:#0a0d12;border-color:rgba(0,0,0,.4)}
 .btn.primary{background:#e9eef4;color:#0a0d12;border-color:#e9eef4;font-size:15px;padding:10px 20px}
 .btn.primary:hover{background:#fff}
 .btn:disabled{opacity:.35;cursor:not-allowed}
@@ -324,8 +325,8 @@ body.nogl #nogl-note{display:block}
   #quick{position:absolute;display:flex}
   #quick .btn{height:30px}
   #callbar.off #quick{opacity:.55}
-  #quick [data-q=plant],#hud:not(.pl) [data-q=retake],#hud.pl [data-q=mid]{display:none}
-  #hud.pl [data-q=hold]{order:-1}#hud.pl.ct [data-q=retake]{order:-2}
+  #quick [data-q=plant],#quick [data-q=retake]{display:none} /* no celular, Plantar e Retake entram no lugar do Fake e do Meio, na hora deles */
+  #hud #quick .btn.hot{background:var(--bomb);white-space:normal;text-align:center;line-height:13px}
   body.tls #tools{position:absolute;display:grid;gap:8px;padding:0}
   #tools .btn{height:36px;font-size:12px}#tools .btn::after{inset:-4px}
   /* mapa pequeno: sem nomes; tocar amplia */
@@ -4906,14 +4907,14 @@ class Team{
 
     return true;
   }
-  quick(key){
+  quick(key,raw){ // raw: a ordem já veio do que estava escrito no botão
     const R=G.R;this.ordR=R;
     const ack=true;if(key!=='save'&&this.mode==='save')this.mode='';
-    if(R.planted&&this.side==='T'&&R.bomb.site&&({execA:1,execB:1,fake:1})[key])key=({execA:'pdef',execB:'phold',fake:'pflee'})[key];
+    if(!raw)key=callNow(this,key).k;const far=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
     if(this.pbk&&!/^exec/.test(key)){if(key==='fake'||key==='save')this.pbk=null;else this.pbk.sus=1;} // outra ordem: a jogada fica guardada para quando você mandar executar
     switch(key){
       case 'pdef':{comm(this,'IGL','Ataca o defuse!','you');const bp={x:R.bomb.x,z:R.bomb.z};
-        for(const p of this.alive())if(!p.planting)this.give(p,[go(bp,'rush'),hold(null,{x:bp.x,z:bp.z})],{manual:true,ack:'atacando o defuse'});break;}
+        for(const p of this.alive())if(!p.planting){p.atkR=R;this.give(p,[go(bp,'rush'),hold(null,{x:bp.x,z:bp.z})],{manual:true,ack:'atacando o defuse'});}break;}
       case 'phold':{comm(this,'IGL','Segura a C4 em cruzado!','you');const site=R.bomb.site,spots=POST_PLANT[site],bp=PLANT_SPOT[site];
         this.alive().forEach(p=>{const sp=spots[p.slot%spots.length];this.give(p,[go(sp,'run'),hold(sp,{x:bp.x,z:bp.z})],{manual:true,ack:'segurando a C4'});});break;}
       case 'pflee':{comm(this,'IGL','Sai do raio da C4!','you');const bx=R.bomb.x,bz=R.bomb.z;
@@ -4924,7 +4925,15 @@ class Team{
         if(fd==='A'){comm(this,'IGL','Fake A, bate B!','you');this.applyLists(this.fakeFit(fakeA(),true),'fake A',{manual:true,ack});this.execd='B';}
         else{comm(this,'IGL','Fake B, bate A!','you');this.applyLists(this.fakeFit(fakeB(),true),'fake B',{manual:true,ack});this.execd='A';}
         this.execT=R.clock;break;}
-      case 'plant':comm(this,'IGL','Planta onde estiver!','you');
+      case 'c4':{if(R.bomb.state!=='dropped')break;comm(this,'IGL','Pega a C4!','you');const bp={x:R.bomb.x,z:R.bomb.z}; // um pega, os dois mais perto cobrem
+        this.alive().sort((a,b)=>far(a,bp)-far(b,bp)).slice(0,3).forEach((p,i)=>{if(i&&far(p,bp)>40)return;const c={x:bp.x+(i===1?3:-3),z:bp.z+2};
+          this.give(p,i?[go(clearAt(c.x,c.z,.7)?c:bp,'run'),hold(null,null)]:[{t:'pickup'},hold(null,null)],{manual:true,ack:i===0?'pegando a C4':i===1?'dando cobertura':''});});break;}
+      case 'pplant':{const e=plantHeard(this);if(!e)break;comm(this,'IGL','Para o plant!','you');const at={x:e.x,z:e.z};
+        for(const p of this.alive())this.give(p,[go(at,far(p,at)<40?'rush':'run'),hold(null,at)],{manual:true,ack:'indo parar o plant'});break;}
+      case 'desarma':{if(!R.planted)break;comm(this,'IGL','Desarma a bomba!','you');const bp={x:R.bomb.x,z:R.bomb.z},t=p=>far(p,bp)/8+(p.kit?5:10)-(p.defusing?p.defP:0),L=this.alive().sort((a,b)=>t(a)-t(b));
+        L.forEach((p,i)=>{if(!i){if(!p.defusing)this.give(p,[go(bp,'rush'),{t:'defuse'}],{manual:true,delay:.1,ack:'desarmando'});return;} // os outros fecham em volta, olhando para fora
+          const a=i*6.283/Math.max(1,L.length-1),q={x:bp.x+Math.sin(a)*6,z:bp.z+Math.cos(a)*6},o=far(p,bp)<12||!clearAt(q.x,q.z,.7)?p:q;this.give(p,[...(o===p?[]:[go(q,'run')]),hold(null,{x:bp.x+(o.x-bp.x)*3,z:bp.z+(o.z-bp.z)*3})],{manual:true,ack:i===1?'cobrindo':''});});break;}
+      case 'plant':if(!this.alive().some(p=>p.hasBomb))break;comm(this,'IGL','Planta onde estiver!','you');
         for(const p of this.alive())if(p.hasBomb)this.give(p,[{t:'plant'}],{manual:true,ack:'plantando'});break;
       case 'hold':comm(this,'IGL','Segura a posição!','you');
         for(const p of this.alive())this.give(p,[hold(null,null)],{manual:true,ack:'segurando'});this.mode='';break;
@@ -5633,10 +5642,12 @@ class Team{
         const rem=(d.kit?5:10)-d.defP;
         if(b.t>rem+.4){
           const bpp={x:b.x,z:b.z};
-          const cand=alive.filter(p=>!p.manual&&!p.planting&&!p.pending&&p.flashT<=0&&!p.saving&&!(p.target&&p.target!==d)).map(p=>({p,t:Math.hypot(p.x-bpp.x,p.z-bpp.z)/8.2})).filter(c=>c.t<rem-.2).sort((x,y)=>x.t-y.t);
-          if(cand.length){
-            const c=cand[0].p;
-            if((!c.dgo||R.clock-c.dgo>2)&&!(c.vis&&c.vis.includes(d))){c.dgo=R.clock;const pk=this.defPeek(c,bpp);this.give(c,[go(pk||bpp,pk?'run':'rush'),hold(pk||bpp,bpp,3)],{insert:true,delay:.05});comm(this,c.name,'Defuse! Vou dar o peek!','you');}
+          /* v282: ordem sua (Segurar, Cruzar, Exec) não segura quem pode parar o defuse: é para isso que ele estava ali. Vão dois ao mesmo tempo, de ângulos diferentes.
+             Só não vai quem está salvando ou quem já corre para a bomba por ordem sua. Depois a ordem continua valendo */
+          const cand=this.mode==='save'?[]:alive.filter(p=>!p.planting&&!p.pending&&p.flashT<=0&&!p.saving&&!(p.target&&p.target!==d)&&!(p.atkR===R&&p.steps[p.si]&&p.steps[p.si].t==='go')).map(p=>({p,t:Math.hypot(p.x-bpp.x,p.z-bpp.z)/8.2})).filter(c=>c.t<rem-.2).sort((x,y)=>x.t-y.t);
+          const tk=[];for(const {p:c} of cand.slice(0,2)){
+            if(c.dgo&&R.clock-c.dgo<=2||c.vis&&c.vis.includes(d))continue;
+            c.dgo=R.clock;const pk=this.defPeek(c,bpp,tk);if(pk)tk.push(pk);this.give(c,[go(pk||bpp,pk?'run':'rush'),hold(pk||bpp,bpp,3)],{insert:true,delay:.05,manual:c.manual});comm(this,c.name,tk.length>1?'Vou junto, cruzado!':'Defuse! Vou dar o peek!','you');
           }
         }
       }
@@ -9930,6 +9941,27 @@ const QUICK={
   T:[{k:'execA',l:'Executar A',h:'Z'},{k:'execB',l:'Executar B',h:'X'},{k:'fake',l:'Fake',h:'C'},{k:'plant',l:'Plantar',h:'V'},{k:'hold',l:'Segurar',h:'B'},{k:'save',l:'Salvar',h:'N'}],
   CT:[{k:'rotA',l:'Rotacionar A',h:'Z'},{k:'rotB',l:'Rotacionar B',h:'X'},{k:'mid',l:'Pegar meio',h:'C'},{k:'retake',l:'Retake',h:'V'},{k:'hold',l:'Segurar',h:'B'},{k:'save',l:'Salvar',h:'N'}]};
 const CURTO={execA:'Exec A',execB:'Exec B',rotA:'Roda A',rotB:'Roda B',mid:'Meio'}; // nome da call no botão do celular
+/* v282: o que cada call faz AGORA. O botão fica no mesmo lugar e muda só quando o momento muda, pelo que o time viu ou ouviu.
+   k: a ordem de verdade; l: nome; c: nome curto do celular; t: explicação no computador; hot: em destaque (um por vez) */
+const plantHeard=tm=>tm.enemy.alive().find(e=>e.planting&&tm.alive().some(p=>p.vis.includes(e)||Math.hypot(p.x-e.x,p.z-e.z)<38)); // o som do plant chega a uns 38 u
+function callNow(tm,k){
+  const R=G.R,q=QUICK[tm.side].find(c=>c.k===k),o={k,l:q?q.l:'',c:CURTO[k]};if(!q||!R||!R.live||R.over)return o;
+  const b=R.bomb,F=fone();
+  if(tm.side==='T'){
+    if(R.planted){const d=b.defuser&&b.defuser.alive&&b.defuser.defusing;
+      if(k==='execA')return {k:'pdef',l:d?'Atacar defuse!':'Atacar defuse',c:d?'':'Atacar',t:'Todos correm para a bomba e atacam quem defusa',hot:d};
+      if(k==='execB')return {k:'phold',l:'Segurar C4',c:'Cruzar',t:'Cada um segura um ângulo cruzado da bomba'};
+      if(k==='fake')return {k:'pflee',l:'Sair do raio',c:'Recuar',t:'Sai da área onde a explosão mata (e vê a bomba de longe)'};
+    }else if(k==='fake'){
+      if(b.state==='dropped')return {k:'c4',l:'Pegar C4',t:'Um pega a bomba e os dois mais perto cobrem'};
+      if(F&&tm.alive().some(p=>p.hasBomb&&siteAt(p.x,p.z)))return {k:'plant',l:'Plantar'};}
+  }else if(R.planted){
+    if(k==='retake'||F&&k==='mid'){const L=tm.alive(); // área limpa: alguém do time já está na bomba e ninguém viu nem ouviu inimigo por ali
+      const ok=L.some(p=>Math.hypot(p.x-b.x,p.z-b.z)<12)&&!L.some(p=>p.vis.length||p.hurtT>0)&&![...tm.intel.values()].some(v=>v.src!=='kill'&&R.clock-v.t<6&&Math.hypot(v.x-b.x,v.z-b.z)<35);
+      return ok?{k:'desarma',l:'Desarmar',t:'Quem chega antes desarma e os outros cobrem'}:{k:'retake',l:'Retake'};}
+  }else if(k==='mid'&&plantHeard(tm))return {k:'pplant',l:'Parar plant!',t:'Todos vão em quem está plantando',hot:true};
+  return o;
+}
 const callL=(l,c)=>c&&c!==l?'<span class="lo">'+l+'</span><span class="cu">'+c+'</span>':l;
 const mqF=matchMedia('(max-width:1100px),(max-height:520px) and (orientation:landscape)'),fone=()=>mqF.matches;
 /* nome comprido diminui a letra até caber: nunca é cortado */
@@ -9956,7 +9988,7 @@ function buildHud(){
   TOOLS.forEach(t=>{const b=document.createElement('button');b.className='btn';b.dataset.tool=t.k;b.innerHTML=t.l+' <span class="kbd">'+t.h+'</span>';b.onclick=()=>{SFX.click();setTool(t.k);};tl.appendChild(b);});
   const all=document.createElement('button');all.className='btn';all.innerHTML='Todos <span class="kbd">A</span>';all.onclick=()=>selectAll();tl.appendChild(all);
   const q=$('quick');q.innerHTML='<span class="lbl">Calls</span>';
-  QUICK[G.human.side].forEach(c=>{const b=document.createElement('button');b.className='btn';b.dataset.q=c.k;b.innerHTML=callL(c.l,CURTO[c.k])+' <span class="kbd">'+c.h+'</span>';b.onclick=()=>{if(performance.now()>(G.trocaQ||0))quickCall(c.k);};q.appendChild(b);});
+  QUICK[G.human.side].forEach(c=>{const b=document.createElement('button');b.className='btn';b.dataset.q=c.k;b.innerHTML=callL(c.l,CURTO[c.k])+' <span class="kbd">'+c.h+'</span>';b.onclick=()=>{const t=performance.now();if(b._hot||t>(G.trocaQ||0))quickCall(!b._hot&&t-b._t<300?b._o:b._k||c.k,true);};q.appendChild(b);});
   // cards
   const cd=$('cards');cd.innerHTML='';cardEls.length=0;
   G.human.players.forEach((p,i)=>{
@@ -9986,9 +10018,9 @@ function updateHint(){
   const tn={move:'correr até o ponto',walk:'andar em silêncio até o ponto',rush:'avançar sem parar para atirar',smoke:'jogar smoke no ponto',flash:'jogar flash no ponto',molly:'jogar molotov no ponto',he:'jogar HE no ponto',save:'esconder o jogador num canto perto do ponto e guardar a arma',hunt:'caçar jogadores escondidos nos esconderijos perto do ponto'}[G.tool];
   $('hint').textContent=(names.length?(names.length===5?'Todos':names.join(', '))+': ':'Nenhum jogador selecionado. ')+'clique no mapa ou no radar para '+tn+'.';
 }
-function quickCall(k){
+function quickCall(k,raw){
   if(!G.human||(G.phase!=='live'&&G.phase!=='freeze'))return;
-  SFX.click();G.human.quick(k);
+  SFX.click();G.human.quick(k,raw);
 }
 function issueTool(pt){
   if(!G.human||G.demo||(G.phase!=='live'&&G.phase!=='freeze'))return;
@@ -10017,7 +10049,7 @@ function updateHUD(){
   const viv=t=>{const n=t.alive().length;return sideName(t.side)+' · '+n+(n===1?' vivo':' vivos');};$('sdL').textContent=viv(me);$('sdR').textContent=viv(fo);
   $('vL').textContent=me.alive().length;$('vR').textContent=fo.alive().length;$('vL').style.color=COLCSS[me.side];$('vR').style.color=COLCSS[fo.side];
   if(document.body.classList.contains('tls')&&G.armR!==G.R){selAll_();refreshSel();} // round novo: ferramentas fecham
-  {const h=$('hud').classList;if(h.contains('pl')!==!!R.planted){h.toggle('pl',!!R.planted);G.trocaQ=performance.now()+600;}h.toggle('ct',me.side==='CT');} // os botões trocam no plant: o toque dado na hora da troca não vale
+  if(G.plQ!==!!R.planted){G.plQ=!!R.planted;G.trocaQ=performance.now()+600;} // os botões trocam no plant: o toque dado na hora da troca não vale
   const ck=$('clock');
   let tx,bomb=false;
   if(G.phase==='buy'){tx=fmtTime(G.phaseT);}
@@ -10069,11 +10101,8 @@ function updateHUD(){
   $('callbar').classList.toggle('off',!live);
   document.querySelectorAll('#quick [data-q],#tools [data-tool]').forEach(b=>b.disabled=!live);
   if(fone()&&document.body.classList.contains('tls')){const L=me.players.filter(p=>p.alive&&G.sel.has(p.slot));for(const k of UTOOLS.slice(0,4)){const b=document.querySelector('#tools [data-tool="'+k+'"]');if(b&&!L.some(p=>p.nades[k]>0))b.disabled=true;}} // só as granadas que ele tem
-  if(me.side==='T'){ // depois do plant os 3 botões de execução viram calls de pós-plant
-    const m={execA:['Atacar defuse','Z','Todos correm para a bomba e atacam quem defusa','Avançar'],execB:['Segurar C4','X','Cada um segura um ângulo cruzado da bomba','Cruzar'],fake:['Sair do raio','C','Sai da área onde a explosão mata (e vê a bomba de longe)','Recuar']};
-    for(const k in m){const b=document.querySelector('#quick [data-q="'+k+'"]');if(!b)continue;const f=R.planted?'1':'0';if(b.dataset.pl===f)continue;b.dataset.pl=f;
-      delete b.dataset.fd;      b.innerHTML=callL(R.planted?m[k][0]:QUICK.T.find(c=>c.k===k).l,R.planted?m[k][3]:CURTO[k])+' <span class="kbd">'+m[k][1]+'</span>';b.title=R.planted?m[k][2]:'';}
-  }
+  document.querySelectorAll('#quick [data-q]').forEach(b=>{const c=callNow(me,b.dataset.q),g=c.k+c.l+(c.c||'');if(b._g===g)return;
+    b._o=b._k||c.k;b._k=c.k;b._t=performance.now();b._g=g;b._hot=!!c.hot;b.classList.toggle('hot',b._hot);b.title=c.t||'';b.innerHTML=callL(c.l,c.c)+' <span class="kbd">'+QUICK[me.side].find(q=>q.k===b.dataset.q).h+'</span>';});
   const pq=document.querySelector('#quick [data-q="retake"]');if(pq)pq.disabled=!live||!R.planted;
 
   const pp=document.querySelector('#quick [data-q="plant"]');if(pp)pp.disabled=!live||R.planted||!me.alive().some(p=>p.hasBomb);
