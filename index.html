@@ -3459,6 +3459,11 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if((!st.thrown&&s.kind!=='smoke'&&!this.manual&&s.src!=='auto')&&this.team.swept(tg.x,tg.z,12,6)&&!this.team.hotNear(tg.x,tg.z)){
           this.say='Área já varrida, guardo a '+UNAME[s.kind];this.next();break;
         }
+        if(st.sl&&st.sl.length){const l=nadeAcha(st.sl,s.kind,tg);this.say='Procurando ângulo p/ '+UNAME[s.kind];this.stand();
+          if(l){st.sl=[];st.lp=l;this.setPath(l.x,l.z,true);st.spot=st.t+1.5+l.r/5;comm(this.team,this.name,'Daqui não passa, vou até '+nearestPlace(l.x,l.z)+' jogar a '+UNAME[s.kind].toLowerCase()+'.','you','ordem');}
+          break;}
+        if(st.lp&&!st.thrown){const l=st.lp,q=Math.hypot(l.x-this.x,l.z-this.z),k=Math.min(1,this.speed('walk')*dt/(q||1)),nx=this.x+(l.x-this.x)*k,nz=this.z+(l.z-this.z)*k; // acerta os pés no ponto que a busca achou
+          if(q>1.8||q<.05||(st.la=(st.la||0)+dt)>1.2||!walkable(this.x,this.z,nx,nz,this.pathUpper))st.lp=null;else{this.x=nx;this.z=nz;this.moving=this.walking=true;this.moveAng=Math.atan2(l.x-nx,l.z-nz);st.wind=st.t;break;}}
         if(st.t-st.wind>.4&&!st.thrown){
           // trajetória prevista (com quique): só sai se o ponto de queda não pegar o próprio jogador nem colegas; senão tenta outra mira
           let pl_=null;
@@ -3486,6 +3491,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
             if(!pl_||pl_.err>NADE_TOL[s.kind]||(lgNear(this.x,this.z,tg.x,tg.z)&&lgWrongFloor(pl_,tg,this))){
               const q=st.sp?null:nadeSpot(s.kind,this,tg);st.sp=1; // sem ângulo daqui: anda até onde tem; se não houver, guarda a granada em vez de jogar errado
               if(q){this.setPath(q.x,q.z,true);st.spot=st.t+2.5;break;}
+              if(man&&this.team.isHuman&&!st.sl){st.sl=nadeLonge(this,tg);if(st.sl.length)break;} // pedido seu: procura mais longe antes de desistir
               this.say='Sem ângulo para a '+UNAME[s.kind];
               if(this.manual&&this.team.isHuman)comm(this.team,this.name,'Não joguei a '+UNAME[s.kind].toLowerCase()+': daqui não tem ângulo.','warn','ordem',s.ped?2:0);
               this.next();break;
@@ -7848,6 +7854,17 @@ function nadeSpot(kind,p,tg){
   C.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));
   for(const c of C){if(!clearAt(c.x,c.z,.8)||climbAt(c.x,c.z)||!gridLOSsolid(p.x,p.z,c.x,c.z)||Math.abs(hAt(c.x,c.z)-hAt(p.x,p.z))>1.5)continue;
     const d=Math.hypot(tg.x-c.x,tg.z-c.z);if(!arcOK(c.x,c.z,tg.x,tg.z,kind))continue;const q=planNade(kind,c.x,c.z,tg.x,tg.z,nadeT0(kind,d),null,true);if(q&&q.err<NADE_TOL[kind]*.7)return c;}
+  return null;
+}
+/* pedido da pessoa: pontos do caminho até o alvo e lugares do mapa a até ~30 u de corrida, do mais perto ao mais longe */
+function nadeLonge(p,tg){
+  const C=[],put=(x,z,r)=>{const d=Math.hypot(tg.x-x,tg.z-z);if(r>=2&&r<=30&&d>=6&&d<=66&&clearAt(x,z,.8)&&!climbAt(x,z)&&!C.some(c=>Math.hypot(c.x-x,c.z-z)<1.5))C.push({x,z,r});};
+  let px=p.x,pz=p.z,run=0;for(const w of findPath(p.x,p.z,tg.x,tg.z,0,false)||[]){const L=Math.hypot(w.x-px,w.z-pz),n=Math.ceil(L/2);for(let i=1;i<=n;i++)put(px+(w.x-px)*i/n,pz+(w.z-pz)*i/n,run+L*i/n);run+=L;px=w.x;pz=w.z;if(run>30)break;}
+  for(const k of LABELED){const o=PLACES[k];if(Math.hypot(o.x-p.x,o.z-p.z)<30)put(o.x,o.z,dvLen({x:p.x,z:p.z},{x:o.x,z:o.z}));}
+  return C.sort((a,b)=>a.r-b.r);
+}
+function nadeAcha(C,kind,tg){ // um ponto por passo, para não engasgar
+  if(C.length){const c=C.shift(),d=Math.hypot(tg.x-c.x,tg.z-c.z),q=planNade(kind,c.x,c.z,tg.x,tg.z,nadeT0(kind,d),nadeEye(kind,c.x,c.z,d));if(q&&q.err<NADE_TOL[kind]*.7)return c;}
   return null;
 }
 const nadeT0=(k,d)=>k==='smoke'||k==='molly'?clamp(d/19,.65,2.3):clamp(d/18,k==='he'?.8:.6,1.55); // tempo de voo do CS2 (1,6-2 s até o 1º impacto num arremesso médio)
