@@ -5064,22 +5064,52 @@ class Team{
   /* v276: TR que fica vivo até o fim do tempo sem plantar não recebe o bônus de derrota: só guarda quem carrega mais do que ele (nas demos, só AK e AWP) */
   worthSave(p){return this.side!=='T'||G.R.planted||loadoutValue(p)>LOSS_BONUS[Math.min(this.lossStreak,4)];}
   save(o){
-    this.mode='save';
-    const fresh=[...this.intel.values()].filter(v=>G.R.clock-v.t<15),used=[];
-    const pool=HIDE[this.side].filter(n=>PLACES[n]);
+    this.mode='save';const taken=[];
     for(const p of this.alive()){
       if(p.defusing&&G.R.planted&&G.R.bomb.t>(p.kit?5:10)-(p.defP||0)+.1)continue; // v200: não larga defuse que termina
-      let best=null,bs=-1e9;
-      for(const n of pool){
-        const h=PLACES[n];if(used.includes(n))continue;
-        let sc=-Math.hypot(p.x-h.x,p.z-h.z)*.45+Math.random()*10;
-        if(fresh.length)sc+=Math.min(...fresh.map(v=>Math.hypot(v.x-h.x,v.z-h.z)))*.6;
-        if(sc>bs){bs=sc;best=n;}
-      }
-      if(!best)best=pool[0];used.push(best);
-      p.saving=true;
-      this.give(p,[go(best,'save'),hold(best,null)],{manual:!!(o&&o.manual),ack:o&&o.ack?'guardando a arma':'',flag:'saving'});
+      this.vaiGuardar(p,taken,{manual:!!(o&&o.manual),ack:o&&o.ack?'guardando a arma':''});
     }
+  }
+  vaiGuardar(p,taken,o){
+    const h=this.esconde(p,taken);taken.push(h);p.saving=true;p.saveAt=h;p.gdT=G.R.clock+4;
+    this.give(p,[go({x:h.x,z:h.z},'save'),{t:'hold',at:null,look:h.look,dur:Infinity}],{flag:'saving',...o});
+  }
+  /* v309: guardar é sumir. Nas demos, quem guarda a mais de 25 u do inimigo sobrevive em 90 a 100% das vezes: canto fechado, longe de onde o time viu inimigo e de onde ele
+     vai estar (os bombs, ou a bomba e a explosão dela), por um caminho que não passa por ele, olhando a passagem por onde alguém pode aparecer */
+  /* corredores do rival: da base dele a cada bomb e de um bomb ao outro (um ponto a cada 5 u). Quem guarda ali é achado por quem só está passando */
+  corredor(){
+    if(this.crS===this.side&&this.crL)return this.crL;const L=[],E=this.side==='T'?'Spawn CT':'Spawn TR',S=['Site A','Site B'].filter(n=>PLACES[n]);
+    for(const [a,b] of [[E,S[0]],[E,S[1]],[S[0],S[1]]]){if(!PLACES[a]||!PLACES[b])continue;const P=[];dvLen(a,b);for(const w of DVP.get(a+'>'+b)||dvLen.P||[])P.push(w);let x=PLACES[a].x,z=PLACES[a].z,f=0;
+      for(const w of P){const d=Math.hypot(w.x-x,w.z-z);let u=0;while(d-u>=5-f){u+=5-f;f=0;const X=x+(w.x-x)*u/d,Z=z+(w.z-z)*u/d;if(!L.some(q=>Math.hypot(q.x-X,q.z-Z)<4))L.push({x:X,z:Z});}f+=d-u;x=w.x;z=w.z;}}
+    this.crS=this.side;return this.crL=L;
+  }
+  esconde(p,taken){
+    const R=G.R,hy=Math.hypot,D=[],T=this.side==='T',g=pasFor(this).g,L=pasFor(this).L,mx=g[L[0]]||1;
+    for(const v of this.intel.values())if(v.src!=='kill'&&R.clock-v.t<20)D.push([v.x,v.z,1]);
+    const K=this.corredor(),A=R.planted?[[R.bomb.x,R.bomb.z,62]]:[[SITE_CENTER.A.x,SITE_CENTER.A.z,46],[SITE_CENTER.B.x,SITE_CENTER.B.z,46]];if(T)A.push([CT_SPAWNS[2].x,CT_SPAWNS[2].z,45]);
+    const uso=(x,z)=>{let u=0;for(let a=-4;a<=4;a+=2)for(let b=-4;b<=4;b+=2)u+=g[pasI(x+a,z+b)]||0;return Math.min(1,u/(mx*4));};
+    const nota=(x,z)=>{let q=-hy(p.x-x,p.z-z)*.4-uso(x,z)*40;for(const d of D)q-=Math.max(0,75-hy(d[0]-x,d[1]-z))*.8;for(const d of A)q-=Math.max(0,d[2]-hy(d[0]-x,d[1]-z))*.9;let c=99;for(const k of K)c=Math.min(c,hy(k.x-x,k.z-z));q-=Math.max(0,20-c)*1.5;for(const t of taken||[])if(hy(t.x-x,t.z-z)<5)q-=30;return q;};
+    const C=LABELED.map(n=>PLACES[n]).filter(h=>h&&!climbAt(h.x,h.z)).map(h=>[nota(h.x,h.z),h]).sort((a,b)=>b[0]-a[0]).slice(0,6),F=[];
+    for(const [,h] of C){let m=null;for(let i=0;i<16;i++){const a=Math.random()*6.283,q=i?1.5+Math.random()*9:0,x=h.x+Math.cos(a)*q,z=h.z+Math.sin(a)*q;if(!clearAt(x,z,.7)||climbAt(x,z)||i&&!gridLOS(h.x,h.z,x,z))continue;
+        const y=hAtGround(x,z)+1.62;let ab=0;for(let k=0;k<16;k++){const w=k*.3927;ab+=Math.min(16,rayBlock(x,z,y,x+Math.sin(w)*16,z+Math.cos(w)*16,y));}
+        let vk=0;for(const k of K)if(hy(k.x-x,k.z-z)<34&&rayBlock(x,z,y,k.x,k.z,hAtGround(k.x,k.z)+1.5)>=hy(k.x-x,k.z-z)-.3)vk++;
+        const n=nota(x,z)-ab/16*3.2-Math.min(24,vk*5);if(!m||n>m.n)m={n,x,z,y};}if(m)F.push(m);}
+    F.sort((a,b)=>b.n-a.n);let best=null;
+    for(const f of F.slice(0,3)){const l=dvLen(p,f,p),P=l<900&&dvLen.P||[];f.n-=l>=900?200:Math.max(0,l-hy(p.x-f.x,p.z-f.z))*.4;
+      for(const d of D){const d0=hy(d[0]-p.x,d[1]-p.z);let m=99;for(const w of P)m=Math.min(m,hy(w.x-d[0],w.z-d[1]));if(m<Math.min(22,d0-3)){f.n-=35;f.risco=1;}}
+      if(!best||f.n>best.n)best=f;}
+    if(!best)best={x:p.x,z:p.z,y:hAtGround(p.x,p.z)+1.62};
+    for(const i of L.slice(0,160)){const x=pasX(i),z=pasZ(i),d=hy(x-best.x,z-best.z);if(d>3&&d<45&&rayBlock(best.x,best.z,best.y,x,z,hAtGround(x,z)+1.4)>=d-.3){best.look={x,z};break;}}
+    if(!best.look){let o=-1;for(let k=0;k<16;k++){const w=k*.3927,x=best.x+Math.sin(w)*40,z=best.z+Math.cos(w)*40,d=rayBlock(best.x,best.z,best.y,x,z,best.y);if(d>o){o=d;best.look={x,z};}}}
+    return best;
+  }
+  /* escondido e o time soube de inimigo chegando perto: troca de canto antes de ser visto */
+  guardaTick(){
+    const R=G.R;for(const p of this.alive()){const s=p.steps[p.si];if(!p.saving||!p.saveAt||p.pending||p.target||p.vis.length||p.hurtT>0||!s||s.t!=='hold'||R.clock<(p.gdT||0))continue;
+      let d=26;for(const v of this.intel.values())if(v.src!=='kill'&&R.clock-v.t<2.5)d=Math.min(d,Math.hypot(v.x-p.x,v.z-p.z));
+      const c4=R.planted&&p.gdB!==R&&Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)<52;if(d>=26&&!c4)continue;if(c4)p.gdB=R; // plantaram perto daqui: o time deles vem e a explosão alcança
+      p.gdT=R.clock+5;const h=this.esconde(p,this.players.filter(q=>q!==p&&q.alive&&q.saving&&q.saveAt).map(q=>q.saveAt));if(h.risco||Math.hypot(h.x-p.x,h.z-p.z)<12)continue;
+      p.saveAt=h;this.give(p,[go({x:h.x,z:h.z},'save'),{t:'hold',at:null,look:h.look,dur:Infinity}],{manual:p.manual,flag:'saving',delay:.1});}
   }
   /* esconderijo perto de um ponto: canto com pouca exposição (poucas linhas de visão longas) */
   hideNear(pt,taken){
@@ -5093,6 +5123,9 @@ class Team{
     }
     return best||{x:pt.x,z:pt.z};
   }
+  /* o rival está guardando a arma? Só pelo que o time sabe: ele está em menor número e ninguém o vê nem ouve há 9 s, com o relógio pedindo jogada */
+  sumiram(){const R=G.R,e=this.enemy.alive().length;if(!e||e>=this.alive().length)return false;for(const v of this.intel.values())if(v.src!=='kill'&&R.clock-v.t<9)return false;return true;}
+  ultimoVisto(){const R=G.R;let b=null;for(const v of this.intel.values())if(v.src!=='kill'&&R.clock-v.t<35&&(!b||v.t>b.t))b=v;return b&&{x:b.x,z:b.z};}
   /* caçar escondidos: varre os esconderijos do lado inimigo (perto do ponto clicado, ou todos) para matar quem está guardando arma */
   hunt(pt,ids,o){
     const sel=this.players.filter(p=>p.alive&&ids.has(p.slot));if(!sel.length)return false;
@@ -5136,7 +5169,7 @@ class Team{
     if(tool==='save'){
       const taken=[];
       sel.forEach((p,i)=>{const h=this.hideNear(pt,taken);taken.push(h);p.saving=true;
-        this.give(p,[go(h,'save'),{t:'hold',at:null,look:{x:h.x+(h.x-p.x)*.5,z:h.z+(h.z-p.z)*.5},dur:Infinity}],{manual:true,flag:'saving',ack:i===0?'guardando a arma em '+nearestPlace(pt.x,pt.z):''});});
+        p.saveAt=null;this.give(p,[go(h,'save'),{t:'hold',at:null,look:{x:h.x+(h.x-p.x)*.5,z:h.z+(h.z-p.z)*.5},dur:Infinity}],{manual:true,flag:'saving',ack:i===0?'guardando a arma em '+nearestPlace(pt.x,pt.z):''});});
       if(this.isHuman)comm(this,'IGL','Guardar '+(sel.length>1?sel.length+' jogadores':sel[0].name)+' em '+nearestPlace(pt.x,pt.z)+'.','you','guarda');
       return true;
     }
@@ -6317,8 +6350,8 @@ class IGL{
     team.sitTick();if(R.planted&&team.side==='CT'&&R.clock-(this.rsT||0)>1.2){this.rsT=R.clock;team.retakeSave();}
     if(team.side==='T'){
       // T com o time salvando a arma depois do plant: manda 2 caçarem os escondidos (dano financeiro) enquanto o resto fica na bomba
-      if(R.planted&&team.enemy.mode==='save'&&R.bomb.t>18&&!this.hunted&&alive.length>=3){
-        this.hunted=true;const ids=new Set(alive.filter(p=>!p.planting).slice(0,2).map(p=>p.slot));team.hunt(null,ids,{});
+      if(R.planted&&R.bomb.t<24&&R.bomb.t>13&&!this.hunted&&alive.length>=3&&team.sumiram()&&team.ultimoVisto()){
+        this.hunted=true;const ids=new Set(alive.filter(p=>!p.planting).slice(0,2).map(p=>p.slot));team.hunt(team.ultimoVisto(),ids,{});
       }
       if(R.planted)return;
       // ritmo do round pela economia (compra cheia joga o default mais tempo; eco/force aceleram)
@@ -6367,8 +6400,8 @@ class IGL{
       if(!R.planted&&R.timeLeft<35&&alive.length===1&&en>=3&&!this.saved&&team.worthSave(alive[0])){this.saved=true;team.save();}
     }else{
       // CT: o T está guardando arma e o relógio dá tempo -> caça os escondidos para tirar as armas deles
-      if((!R.planted)&&team.enemy.mode==='save'&&R.timeLeft>16&&!this.hunted&&alive.length>=2){
-        this.hunted=true;team.hunt(null,new Set(alive.slice(0,Math.min(3,alive.length)).map(p=>p.slot)),{});
+      if((!R.planted)&&R.timeLeft<24&&R.timeLeft>10&&!this.hunted&&alive.length>=2&&team.sumiram()&&team.ultimoVisto()){
+        this.hunted=true;team.hunt(team.ultimoVisto(),new Set(alive.slice(0,Math.min(2,alive.length-1)).map(p=>p.slot)),{});
       }
       if(!this.snap&&R.clock>=26&&G.human&&G.human.side==='T'){this.snap=true;}
       // leitura de hábito: onde o T humano costuma aparecer primeiro nos últimos rounds -> um CT antecipa esse ponto (e usa molotov nele)
@@ -7081,7 +7114,7 @@ Object.assign(Team.prototype,{
 Object.assign(Team.prototype,{
   reorg(){
 
-    const R=G.R;if(!R||!R.live||R.over)return;
+    const R=G.R;if(!R||!R.live||R.over)return;this.guardaTick();
     if(this.roR!==G.roundNo){this.roR=G.roundNo;this.push=false;this.ppCat=null;this.ppT=0;this.ppTime=false;this.diT=0;}
     const alive=this.alive(),ta=this.side==='T'?alive.length:this.enemy.alive().length,ca=this.side==='T'?this.enemy.alive().length:alive.length;
     if(!alive.length)return;
@@ -7310,19 +7343,7 @@ Object.assign(Team.prototype,{
     }
   },
   saveOne(p,pl){
-    const R=G.R,fresh=[...this.intel.values()].filter(v=>R.clock-v.t<15);
-    const pool=HIDE[this.side].filter(n=>PLACES[n]);let best=null,bs=-1e9;
-    const taken=this.players.filter(q=>q!==p&&q.saving&&q.saveAt).map(q=>q.saveAt);
-    for(const n of pool){
-      const h=PLACES[n];if(taken.includes(n))continue;
-      let sc=-Math.hypot(p.x-h.x,p.z-h.z)*.45+Math.random()*8;
-      if(fresh.length)sc+=Math.min(...fresh.map(v=>Math.hypot(v.x-h.x,v.z-h.z)))*.6;
-      if(sc>bs){bs=sc;best=n;}
-    }
-    if(!best)return;
-    p.saving=true;p.saveAt=best;
-
-    this.give(p,[go(best,'save'),hold(best,null)],{flag:'saving'});
+    this.vaiGuardar(p,this.players.filter(q=>q!==p&&q.alive&&q.saving&&q.saveAt).map(q=>q.saveAt),{});
     if(this.isHuman)comm(this,p.name,'Não vale arriscar, guardando '+(WEAPONS[p.primary]?WEAPONS[p.primary].n:'a arma')+'.','warn','guardando');
   }
 });
