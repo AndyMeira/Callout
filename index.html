@@ -4483,7 +4483,7 @@ class Team{
      não varrido) recebe a flash antes, do colega de trás ou dele mesmo, e só abre no estouro */
   peekFlash(dt){
     this.pkT=(this.pkT||0)-dt;if(this.pkT>0)return;this.pkT=.25;
-    const R=G.R;if(!R||!R.live||R.over||R.clock<6||(this.isHuman&&G.autoUtil===false))return;
+    const R=G.R;if(!R||!R.live||R.over||R.clock<6||!this.enemy.alive().length||(this.isHuman&&G.autoUtil===false))return;
     if(this.pkR!==R){this.pkR=R;this.pkL=[];this.pkCd=0;}
     if(R.clock<this.pkCd)return;
     const al=this.alive();if(!al.some(p=>p.nades.flash>0))return;
@@ -5289,6 +5289,7 @@ class Team{
       if(th){this.mollyAt=G.now;this.give(th,[util('molly',{x:R.bomb.x,z:R.bomb.z})],{insert:true,delay:.15});comm(this,th.name,'Molotov na bomba!','warn');}
     }
     if(R.planted&&this.side==='CT'&&R.bomb.state==='planted')this.rtPrep();
+    if(R.planted&&this.side==='CT'&&!this.enemy.alive().length)this.limpo(dt);
     if(R.planted&&this.side==='CT'&&!this.retaken&&R.clock>=this.retakeAt){this.retaken=true;if(this.isHuman&&!G.autoplay)comm(this,'','Retake ou guarda? Só vamos na sua ordem.','warn','plantaCT');else if(!this.rsvSave)this.retake({});}
   }
   /* ---- utilitárias por iniciativa dos jogadores (ligado nos dois times; o seu time pode desligar no botão) ---- */
@@ -6716,6 +6717,7 @@ Player.prototype.pbUtil=function(dt,stop,s,st){
   this.stand();
   if(u.fr&&!st.al){const d=D(u.fr),k=Math.min(1,this.speed('walk')*dt/(d||1)),nx=this.x+(u.fr.x-this.x)*k,nz=this.z+(u.fr.z-this.z)*k; // acerta os pés no ponto exato do arremesso
     if(d>1.8||d<.02||(st.at=(st.at||0)+dt)>1.2||!walkable(this.x,this.z,nx,nz,this.pathUpper))st.al=1;else{this.x=nx;this.z=nz;this.moving=this.walking=true;this.moveAng=Math.atan2(u.fr.x-nx,u.fr.z-nz);return;}}
+  if(u.k==='smoke'&&R.smokes.some(m=>m.side===T.side&&m.life-m.t>8&&Math.hypot(m.x-u.x,m.z-u.z)<4)){u.st='done';u.t=R.clock;u.T=-1;this.next();return;} // a do time ainda cobre o ponto por mais 8 s: conta como aberta e guarda a granada
   const w=T.pbHold(u);
   if(w){this.say=w;if((st.hw=(st.hw||0)+dt)<(u.k==='flash'&&R.clock-B.t0>10?0:9)){st.wd=0;return;}if(w==='Esperando a smoke sumir'){u.st='fail';u.why='fumaça ou fogo no alvo';this.next();return;}}
   if(st.q===undefined||Math.hypot(st.qx-this.x,st.qz-this.z)>.25){ // o arco daqui chega?
@@ -7145,9 +7147,16 @@ Object.assign(Team.prototype,{
     this.reorg();
     if(this.side!=='CT'||!R.planted||R.bomb.state!=='planted')return;
     const al=this.alive(),en=this.enemy.alive().length;if(!al.length)return;
-    if(!en){ // ninguém mais para defender a bomba: não precisa esperar ordem
-      if(!(R.bomb.defuser&&R.bomb.defuser.alive)&&!al.some(p=>p.steps.slice(p.si).some(x=>x.t==='defuse')||p.pending&&p.pending.steps.some(x=>x.t==='defuse'))){this.retaken=true;this.retake({force:true});}
-    }else if(en-al.length>=2)this.sitFact('salva',al.length+' contra '+en+'. Vale guardar as armas, você decide.','ordem');
+    if(en-al.length>=2)this.sitFact('salva',al.length+' contra '+en+'. Vale guardar as armas, você decide.','ordem');
+  },
+  /* ninguém mais para defender a bomba (o placar mostra): quem termina antes larga o que fazia e desarma. Sem esperar ordem, grupo nem hora certa */
+  limpo(dt){
+    this.lpT=(this.lpT||0)-dt;if(this.lpT>0)return;this.lpT=.4;
+    const R=G.R,b=R.bomb;if(R.over||b.state!=='planted'||b.defuser&&b.defuser.alive)return;
+    const al=this.alive(),vai=p=>(p.steps[p.si]||{}).t==='defuse'||p.lpS&&(p.steps===p.lpS&&p.si<p.lpS.length||p.pending&&p.pending.steps===p.lpS);if(al.some(vai))return;
+    const t=p=>Math.hypot(b.x-p.x,b.z-p.z)/6.8+(p.kit?5:10)-(p.defP||0),p=al.sort((x,y)=>t(x)-t(y))[0];if(!p||t(p)+.6>b.t)return;
+    this.retaken=true;this.rsvSave=false;if(this.mode==='save')this.mode='';p.saving=false;p.fleeB=0;p.pending=null;p.pkF=null;
+    this.give(p,p.lpS=[go({x:b.x,z:b.z},'rush'),{t:'defuse'}],{delay:rnd(.3,.6),manual:p.manual});
   },
   /* contagem: quem abateu avisa quantos faltam e onde o último foi visto */
   count(by,v0){
@@ -7220,7 +7229,7 @@ Object.assign(Team.prototype,{
   retakeSave(){
     const R=G.R;if(!R.planted||this.side!=='CT')return;
     const alive=this.alive();if(!alive.length)return;
-    const en=this.enemy.alive().length;
+    const en=this.enemy.alive().length;if(!en&&alive.some(p=>p.lpS&&(p.steps===p.lpS||p.pending&&p.pending.steps===p.lpS)))return; // alguém já está indo desarmar (limpo)
     const need=Math.min(...alive.map(p=>Math.hypot(R.bomb.x-p.x,R.bomb.z-p.z)*1.3/6.8+(p.kit?5:10)-(p.defP||0)));
     if(R.bomb.defuser&&R.bomb.defuser.alive&&R.bomb.defuser.defusing&&R.bomb.t>(R.bomb.defuser.kit?5:10)-R.bomb.defuser.defP)return;
     /* v209: o IGL decide retake ou save logo depois do plant (e de novo quando o número muda), pesando a desvantagem,
