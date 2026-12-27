@@ -2287,6 +2287,23 @@ function foeRoutes(side){
   for(const s of S)for(const t of K){if(s===t)continue;const o=foeTrail(s,t);if(o)L.push(o);}
   return FOE_R[side]=L;
 }
+/* v303: POR ONDE O INIMIGO PASSA. Casas de 2 u que cada lado cruza antes do plant nas 6 demos (fração dos rounds, em raiz; letra minúscula = casas vazias).
+   O que o time vê e ouve em cada round soma por cima (H.pas, guardado por mapa): o AWP mira a passagem mais usada, e ela muda conforme o rival joga */
+const PAS_SEED=IS_MIR?{"CT":"z09418A9b7a66z00648KQSFD79DDBB69DBAA6l67AA9A9AAAAAB7z00316EDSVIJJJFEFFFFFD999i6679A7i8Cz00317CBUVGC97CB998a6679B8h6888i6ABC976z00289GJTWJHDDE98g9AA99BB99888k8c67996w878CIOOWPIFGECBDC9998a66787789A8777j96d7886v988DJLDQXOBDFDDFFDA99h666686i68a77887a7776t998CLHbXMbABBBDFFDDb7a989999888j876h676s7C87JI7aXJ98A9BA68BHJb8C97777777k86j67s6D9AJIDDXHFFFDCDCCGJPOOOPNMKCo86k76r6DDCICEEXAa699A9FMPOOOOPQLIJGo76k66r6AFGJ88GX8b87CRSROMMKJLRPOLGo8m6u9KCaAY7b9DRRb6a79ADIGOPIn86l66vKIFDXTFGGPR9g8Aa9PJm67m67u6JGFCMXGIMSCg69FCKQHm68n6u9KEDDFYNNSF6hGJIMMHm78n6u9JCA9BPYSHh6FDGFLKIm976m6u7LA6b7YGi8F8DHLHJBk89o7vLeZ8iCD9DCJDHH7789987a7799o67u7M9b68ZWiFBDD9E9BFECBA9778987p66u6MJ969ENZiIDDDD99BA9c667898q6wAMMJGGHZV776dBKJDGD6bAD87778669Bq7w67FJNNOTZVK6dGLOJIIF6a8B9AB998DD7q7y77DIJMTXZDdLSTJDFGE79D9989BA97976o7z0032CXZdJXW689DHHGFDDBCA998998o7z00329DZR6bGYXa777BLOH98897899777877k66z0033FYTObEYUd8IQJl66k67z0033EYMVRBWYRdCJQNy77a6z0031IYYYZZZWEdDGOOHx7b6z0031KZYHBaVT7dBIMMJu6776b6z0031PYVEaCUT9d6JLMJs776e6z0031UYTbCQX7d9JPPJq686g6z0031XZScOX7d7JSMDp678h6z00309XZOcMWVQIaQVWUTOGo67i6z0030DYZOcJMRVWVVVRPNQJf666f77z0040JYYOcIJNOOOMJLJKPIe6BFGFF866a86z0040JYYPcB9GMMJJMMHJOD6BAb8EFDE9766a8z0041HYXQ66hKNJJKBBED77DHFCC799777z0041LZUOa6hIMEIJDDHDDBFGDADa78987z0041XYQPjGMDADDEDBBAKIFECc76z0041ZYZMP6iFLEBB68ECAEK97z00477JYUMOBiEKE7DA98ADJK9z00486RZSKNFiDND9B8B89DJMKKJk6z00346ZOZSOJiDPC77A9CCDHJLNNj66z0036LOUTPiHScFG76EIJKKIf66z0041DQXT7hGUCaDFD7DNNKFDb6c66z00427ERYNhNUNIJHMPPNFaCDb67a77d6z00398FTYXRIFDbMVOPOMMOKdBD889A98777777z00408FMTXXSQRWYVOLKKLGeBCCCC8888777z004268DJJSVXXXPMEDGF97f678z0053DGILON88BDDC6z006569BLMJB8z00727IG7","T":"z094677u6AAC9a686b66z00348998a7DIIHCAEDDC86kBITTTTTTTTTTTFz00349A9FFGIHGIKKJJJJIAi8FMTO7e68DRTz00349ABBaAFA9BDGGGIMMJhAKLQQh7CGTSIDC7z0029CBCACBFA6fHMMKJLLMMNOOMHNLAgEEIMSTTRJD96y9ADDAACC7887767aDGKMMMKKJIIILKPKCgFGHFEGPSSKF8v679779CE9BD7bAB98a9EEGKMMMMMNNMMMG7e7AKTVUUUUVWVPI86s6666c7Aa6Bc77A97aADILKKKKJJJMJF7f6JVVD666bRWWPIC6r6f68a79c7a9B8bFOMIIHGHHIGD7gCTVDgBWUMF7r6f689B8b67a7A999KN77oFJTSiSWPH8r6f66a9A6a797876bKM8666l6DLTRjWTLDx666b977B898A96AMLDB98m8NSRjWUPDy6c777Ab6a9AAOJAEF7mKPSRi6VVQLDx66b6669gMGaAF7lFMRSSi8XWVNLx66a667686e6NJFGE8mRPSSDh6XWQPHv66a67876b6e6MJEGD7mTPRRLh6WYRPDt678866876c6fLJEFD7mTPNNMh7XXSO8s6f8b66hILGFCBlISFIMNiUSRNBz00267lCMAGGGFIKJIIIIEFHKNNFFLOiNUULBz00266lGL9BCEGFGJJGFJKKJHIJFFKOiMPSKBz00266j77HKDa8ACAD9A99BDFFHIJJFJOChLPSKAz002666i77IJDCCBDGEHFDDDCDKJJGEFMNDhMRRM9z002767g677GJJGDEEFGGIFFEHIJFGDaGLM6hNRRM8z00286g77DDDGFDEDDFFFEEGGFGCC76IMNiOROM8z003669DEGFEGFECEIGGGGDABAA7a6MMiOSNMAz0037BAAGGFFHMKKKIGEEDCB9AB9DLGiPRLO8z00366CCeHK9c6777a79B8EHGAiQRJO8z00316677a7AAd6JIBb6888777aEFEDkSRGP7z003489CA8dBFGA8wMSOHPBz0036D96d9GD77rBIMPRSLNFPDz00357D96eGEA7rIRQQNJJMJPCz00357DAe8GEC8qJSRKHHEEMJPBz0036DAeADHB7pFRRJLLLLLLIPBz00369B776a8CEHFG8n7MQLIfER7z00367AA7ABCBA96GDdDGGDDe9QQFGc7DJROz003779C99899976GBdILMNOOKD979QPGEa6RRQOJz00408BAA9C868GCDGECILJIJLONLEJQLJDaGQz0049B9a77DFJJJIMIILLOPPNQOIB7aLOz0049BA677BGJJJKJGHJCDLMPOKDA7aMLz0049BA67AAGGGGDIHHGA6JLKGDA97aOGz0049CA768DFCFCGG8AlOFz0049DA68ADECAAHD6mPF6z0048AAACADD98AFB9B7kPFz00499669BFD7aCGDBFAd9DDGILOPE7z004886cD9bFHCBG8b6CFFJJJKEED7z004887a9BBbDFHCFJcGGEJJGHA9CC6z0048AC9CDDDGGIE8FMb8JaIGaJEaBBCz004467bDFAA9899AaBBaJMBDINLMJJJDDCCAz0044798AE66a766c89aJMMOOMKGDD96BBA7z003977778978A7b6g6aBHJGBGa687b79z00456676"}
+  :{"CT":"z01608z0076A9z0052866tBDz005299666rCDE6z00509B9666r6DGFGGLLLIz004398BAu9DDDHMLNOIAz0041BDCGCt8DDGHLMNOLHz0030686f9DEDEDIE6r8EBGIIJLQNUVVSGBy8ACCC9CEGGDGHHDJJDq6BDDHHGHNPRPaHSS8w68AA6ADGIKLLLMLLKNKD8p69EHLHHENLD9a9ITPGEEDEDDCn6BA6bDGIIHKICCGIIONJB96o6HKIGD9HG99a9DLPNMNOMMKIl6AZIEDCHHHHDFG986AbLPKBBApFBDFHGCGC9aABHLLPRRQRSRQSRPLg8ZYZLHHIGFGGFCA668bKQLG66l889DDb6D89EDAaABGPRQOOPPNQQOMLSf6ZVQUXLIRVVTTMIKLB6a6GRMH86l89BDB99BC89BEDaBFQRPOMPMNNLKJKNSf6YWVVZYMRNMKUUPKIAA98KPMHC8l8CCBEFDGGEDGHHaRTRNMNPRRQNNLMLPVEb9CaGZUSRTZZZUTTWRPRQLKLMRPNIB8lDEDCDFGIGIJLMNWWSRRQNPQTUVSNNNOVWTKRVZZXQPPRTXZZZYXTRRQPOMMMNLLHB99i6GEDDDCGIFGHLPVTaGJIKMLLNPQUTONNPTYYZYYTPPOOOOTTSTUWXXXVUUSLJLLKH89AiCDDA8D9HECFJLPNbC6bAGHIKMPVLKILTXVRPOONLMOPTVRQRQQQRUWXYXYNMMGHA988i8C8ADDHEHKKHKGmSNLMWVO9aGIGGGHKQQJgDIKPUYYPNIH68B6iA98BCGIIHHDDGAmQMGISCiEMMFlJYTLMIC8B6iABDHLLLIGCA9H9mPNJIRjHPMBlFWTNPLEC96iBDDDKHHGFB8DGmAMOJIQi6IOI8lEVRQNLGD66iBAAGGFCCDEGGnCIOKIQ6hCKPH8lCVPSONIDm9GAcBD9pDOLOOBhDLOE8lAUOQPPGnCG9c9r9LQMGiFMOC6l9VOPPPInBE9c66sMM6iGMNF6lAUMQPQFnBD9xBMAc8A6cGNKD8l9UPPPQGnDEn86699988866IKDDDGFFGGIHONHBm8VRPRRGnDEm99ABDDFFDDEHKG8ABACDDDGEGGD8m9VQRPQHnCFDBB96h8CDCBB9DBCDDGEa89BEGFEDDDD96mDVTRMPAn8ACB9ACiEC6c6AA8aGFCA6CDDDDDDApNWTQKLCpA86aC6a66eGBh6C89B9CwSXUNIIAp9AAADEGEDBa6a9G8h9BAAA6CqA89ABCPUKLGFAq6b668ADEDCAFF6hB9B868Bq9DFHILOOJIGD9s6b69BCDFGE8iAaA86AAm8B8aBHHGHHIKIHGC9v6a699988jBaA6899l6BDEGIIGGGGEKHEGB8z0040B998B69k6BCDGHFEEFDDDKHDDAz0041ACbBa9k89DACDEFDD9BFHHE896z00408Aa6BaAkCCGHKIHGGDBFHFFD89a6z00398Aa6AaBkA8KHADGHFGEFBEGCa6a6z00396A68A8BlII6cDDDCCBGEA8b6z0039868a8AAkCIeACCBBDD9A6c6z0038686686Bk9EeAD8CBD89886b6z003868b6aBk8DAd6C9CABa888c6z00399b8aB8j89C6c9889a8g6z00398b996A98h66E6c8896a6z00476a68AA99A8a866eG8d6886z00506ACDDDEFBA868dG6c6666z00588CAA9C8bGEd6a66z005999AADFGGEe666z005066i8a6a6b6z006966z00768z00656j6z00656j6z00656j6z00656j6z01416z01636z007566","T":"z03686c6z0073986896z00708A966A99z006999BC988Az00599Ad866ACABCC8888v6668CCCAz0027ADEEDEDDBAAA8BCB86868t8A8ABBa66AyCDB8ACABCDDE9ABCBA8668q8B9Ca9B9Aa68Ab6b886p8DC6aBABACDDD6DCCDC6868p9DAaC866a6a9689a6898A99oEFEDCDDDCAA9A98a99C9988pD8bB866c86666a6b9ABA98lGEGGGCA66g96AAA88n6AB6bA6a66b6689B866688AA898i69FEGCA9996AAA9cA9C8688m68BBAbA6e66889Ba66b698866g669IFEB8666888a9AAACCC6a68m86A69AA6a6a8b98a68B666868A8AA8g8a9IGDD988a6b6686AACB8a69m9696a6A688696AA99A99B868899a6A6c86a68a9IFDCC6f6dBC9b98lA886a88a88a996a66a9BABBCBDFa6AA689a688b9JEFCC888iBB9a686lA9A66A6a699A6b6c88DCDCBH89ABa886666b6JGFE99kCB8b669kACA998b86pIBAAEA8b66dKIGElADB8b8aAj69D9B9689d6mIC8BFjJJDHlABCb686A6i88FDDDBA8d6l6JGADHjIIGIlCD888A88B9i6AGGH98B6b66mAHIFGGi9ILHHlDB68DB8DDAi6aGIFBa68666oIKIHDAhDLKKGlDBbCADD9lEKDc8rHKKHCBhHLMIAlDC89BCD8mHLEc88qGNOD6iHNMIBlDD668DDnGKGc68r9PPFiGNLIDlDDABBDCnHKHwACPKcHIHDbDOLIClDC8ABDCnGLHmA6GINMLLJIFOQLIKLMLMNNNOOJDAlDB69AB9nGLGlCGHKJPONMMPPNNELKLLNONMMLIGBAlDCABCC8nDLMHHFBhGKNOPROPPQRSTPGPKMOPOMMLKGAnDD9ACAoCIMLHIJhESTQNJaBIHKFRSSRHPOKKGGEDpEDBCCAoBDIIIaJAb66aGF8URhGKMNQIPwDEB9BCl86aDCGIKGKLJLLKLKIHTQhGILKOIQs699DHHD9ABl88BCDEGKHEGKNOPPMKSUNhDHILNKRl69c8BCCGGFBDA6Al9ADGHIIKLIKVTSRTTTURiDIHLLIQl8Aa8aEFFFEEC86A69l666bBEJ6QWTHHLLMLIjDHHKLJQlACDGGGFDADD68686B8qALLRWAqDGIJMLPlBGIHFDCBED986a86aAtPWrDHGIMLOk6BGGDDECDDBB8889b96sOWrDHHKOHNlBJHJIIGGFEC98B8a886sOWrDHHLNHMmMKCDGGECDDDCA888a66rOWrCIIKMILlMMd9CCB9aA6a66a66rNWrHLKLMMNkFPDe999bA8a6c6qBKWpBHMIHLNLPkJPGe6b669988uCGWBoDKIBFJQ6PkIPLDi9AA96s8BDWLm69GIGBCGRORDjEPNGi89A86sA9DSR6mCGIFEFFHPUVTPMIEC6cCOPHi696s6A98APV8mBHJHGEGHJLPRSQNIEC96aDJRHj666rA898CKW66l8CIIEHIHKLORTVSMHDDAaAATHz0030866869HWE6m8AKGFgNUQNKICbUT8z00296688969DVP6m66ILEhSUMKLPRUUIGz00298a888a8BQUpCLEhNTLLHLRRQIHz00306a66689OVp9MGhGUNIKJPNKHDz0031896668KWp8LHhBRSLJOLKFDCz00316A6666EW9o6LOh8KULLNKH6CBz003169a6888VSqPh6EULNJKD6CCz00328b866LWqPh9GUPMKIB8CBz0031666c6FWpNOh9NWPKLG6DFD6z00306a6b686UUnRTChDTTMKHDDDA96z00306a6b699GVRmSQChHWSOOJGEDD86z003366a6A8PVKlTRDhSUORQEBCC9z00336b66aAAHRUGkRQNIfAVQPSLc66z003366b66a9DLPUAjOQPQOIDCCMVTRPMLz004466DFOQU8iNPPPPSRRUWUQQKHLz00446a6DINTTiHSOMLLSUUMRQKGHNz00478DMMVTc66ACFTVNPRTWUSTSLIHHFz00488KNLVUVTSTTVXYXWXXXURRPKFA866z00499RMQSWVWVWYUXUWVSNMJGD9z00556NKMMPRTPMOORPHGFB988z0058A899CBCDDBAa8f66z005886a66"};
+const PAS_W=77,PAS_S={},pasI=(x,z)=>clamp((z+76.8)/2|0,0,PAS_W-1)*PAS_W+clamp((x+76.8)/2|0,0,PAS_W-1),pasX=i=>(i%PAS_W)*2-75.8,pasZ=i=>((i/PAS_W)|0)*2-75.8;
+function pasSeed(sd){if(PAS_S[sd])return PAS_S[sd];const g=new Float32Array(PAS_W*PAS_W),t=PAS_SEED[sd];let i=0;
+  for(let k=0;k<t.length;k++){const c=t.charCodeAt(k);if(c===122){i+=+t.slice(k+1,k+5);k+=4;}else if(c>96)i+=c-96;else{const v=(c>64?c-55:c-48)/35;g[i++]=v*v;}}
+  return PAS_S[sd]=g;}
+/* o caderno de um time sobre o outro: w = em quantos rounds alguém passou por ali (os recentes valem mais), n = rounds jogados contra aquele lado */
+function pasBook(t){const H=G.history;if(!H||G.demo)return null;const P=H.pas||(H.pas={h:{},a:{}}),o=P[t.isHuman?'h':'a'],sd=t.enemy.side;return o[sd]||(o[sd]={n:0,w:{}});}
+function pasPut(t,id,x,z,w){const R=G.R,B=!R.planted&&pasBook(t);if(!B)return;const i=pasI(x,z),M=R.pas||(R.pas=new Map()),k=(t.isHuman?'h':'a')+id;let e=M.get(k);
+  if(!e)M.set(k,e={l:-1,s:new Set()});if(e.l===i)return;e.l=i;if(e.s.has(i))return;e.s.add(i);B.w[i]=(B.w[i]||0)+w;}
+function pasEnd(){for(const t of G.teams){const B=pasBook(t);if(!B)continue;B.n=(B.n+1)*.93;for(const i in B.w)if((B.w[i]*=.93)<.12)delete B.w[i];}}
+function pasFor(t){ // demos + caderno, uma vez por round: g = quanto cada casa é usada, L = casas da mais usada para a menos
+  if(t.pasC&&t.pasC.R===G.R)return t.pasC;const g=Float32Array.from(pasSeed(t.enemy.side)),B=pasBook(t),L=[];
+  if(B)for(const i in B.w)g[i]+=B.w[i]/(B.n+4);
+  const S=(t.enemy.side==='T'?T_SPAWNS:CT_SPAWNS)[2];for(let i=0;i<g.length;i++)if(g[i]>0&&Math.hypot(pasX(i)-S.x,pasZ(i)-S.z)>11)L.push(i);L.sort((a,b)=>g[b]-g[a]);return t.pasC={R:G.R,g,L};}
 const BODY=[[1.9,0],[1.25,0],[1.25,.36],[1.25,-.36],[1.85,.22],[1.85,-.22],[.6,0]]; // altura e lado de cada pedaço do corpo (os mesmos limites que a bala acerta)
 const FOV_HALF=1.15,VIS_RANGE=74,VIS_AWP=120,THROW_R=52; /* v200: alcance medido nas demos: mediana 35–46, p75 ~60 (antes 40) */
 const DIFF={easy:{react:1.25,learn:.15},normal:{react:1,learn:.5},hard:{react:.85,learn:.9}};
@@ -2560,7 +2577,7 @@ class Player{
        recarregar e enquanto puxa o ferrolho depois do tiro. Sem scope a bala não tem precisão, e de longe ele nem atira */
     if(this.apz>0)this.apz-=dt;
     if(this.wpn===WEAPONS.awp){const c=this.steps[this.si];
-      if(!this.knife&&!(this.swapT>0)&&!(this.relT>0)&&!this.flashT&&!(this.airT>0)&&this.cd<=.45&&!this.planting&&!this.defusing&&(!this.moving||this.walking)&&(this.target||this.alert||!(this.st&&R.clock-this.st.skC<.3)&&(this.holding||this.apz>0||c&&(c.t==='until'||c.t==='cover'&&this.st&&this.st.done))))this.zT=Math.min(9,(this.zT||0)+dt);else this.zT=0;}
+      if(!this.knife&&!(this.swapT>0)&&!(this.relT>0)&&!this.flashT&&!(this.airT>0)&&this.cd<=.45&&!this.planting&&!this.defusing&&(!this.moving||this.walking)&&(this.target||this.alert||!(this.st&&R.clock-this.st.skC<.3)&&!(this.emG&&this.emG.ok&&!this.emG.b)&&(this.holding||this.apz>0||c&&(c.t==='until'||c.t==='cover'&&this.st&&this.st.done))))this.zT=Math.min(9,(this.zT||0)+dt);else this.zT=0;}
     else this.zT=0;
     if(mic==='strafe'){this.moving=true;this.walking=false;}
     if(!this.planting)this.plantP=0;
@@ -2689,24 +2706,25 @@ class Player{
     }
     return true;
   }
-  /* v280: AWP parado crava a mira onde alguém pode APARECER: o ponto em que a rota do inimigo deixa de estar escondida para ele, o mais perto da direção
-     que a call mandou. Medido nas demos: a luneta parada dos prós fica a ~2° de um ponto desses. Poucos raios por passo; refaz só se mudou de lugar ou de ângulo */
+  /* v280/v303: AWP parado crava a mira onde alguém pode APARECER: a beirada em que uma passagem do inimigo deixa de estar escondida para ele. Entre as que ele
+     enxerga dali, a mais usada (pasFor: demos e o que o time viu nos rounds), com preferência pelo lado que a call mandou. Medido nas paradas de
+     luneta dos prós, com a demo testada fora da tabela: a até 6 graus da mira deles em 61 a 74% das vezes; pela rota mais perto (v280), em 52 a 68%. Poucos raios por passo; refaz só se mudou de lugar ou de ângulo */
   emerge(){
-    let g=this.emG;const a0=this.lookBase,h=this.cr>.5;
-    if(!g||Math.hypot(g.x-this.x,g.z-this.z)>1.8||Math.abs(angDiff(g.a0,a0))>.03||g.cr!==h||g.sd!==this.team.side)
-      g=this.emG={x:this.x,z:this.z,a0,cr:h,sd:this.team.side,L:foeRoutes(this.team.side),r:0,i:0,v:true,b:null,bs:1e9,ma:this.ord()?.6:1.1,e:rnd(-1,1)*.05*clamp(1.3-this.aim,.05,.6)}; // e: quem tem menos mira crava um pouco fora do ponto
-    if(g.r<g.L.length){
-      const ey=hAtPlayer(this,g.x,g.z)+(this.eyU||0)+1.62-.52*(this.cr||0),see=(x,z,d)=>rayBlock(g.x,g.z,ey,x,z,hAtGround(x,z)+1.5)>=d-.05;
-      for(let k=0,m=0;k<40&&m<700&&g.r<g.L.length;m++){
-        const P=g.L[g.r];if(g.i>=P.length){g.r++;g.i=0;g.v=true;continue;}
-        const q=P[g.i++],d=Math.hypot(q.x-g.x,q.z-g.z),o=d>4&&d<VIS_RANGE?Math.abs(angDiff(a0,Math.atan2(q.x-g.x,q.z-g.z))):9;
-        if(o>g.ma){g.v=true;continue;} // fora do lado que ele guarda
-        k++;const v=see(q.x,q.z,d);
-        if(v&&!g.v){let l=P[g.i-2]||q,c=q;for(let j=0;j<3;j++){const M={x:(l.x+c.x)/2,z:(l.z+c.z)/2};if(see(M.x,M.z,Math.hypot(M.x-g.x,M.z-g.z)))c=M;else l=M;} // a beirada exata
-          const w=Math.abs(angDiff(a0,Math.atan2(c.x-g.x,c.z-g.z)));if(w<g.bs){g.bs=w;g.b=c;}}
-        g.v=v;}
-      if(g.r>=g.L.length&&!g.b&&g.ma<3.2){g.ma=g.ma<1?1.1:3.2;g.r=g.i=0;g.v=true;} // desse lado não vem ninguém: procura em volta
-      if(g.r>=g.L.length&&!g.b&&!g.me){g.me=true;const o=foeTrail((this.team.side==='CT'?T_SPAWNS:CT_SPAWNS)[2],this);if(o){g.L=[o];g.r=g.i=0;g.v=true;}} // nenhuma rota passa à vista: mira por onde viriam buscar ele
+    let g=this.emG;const a0=this.lookBase,h=this.cr>.5,P=pasFor(this.team);
+    if(!g||g.P!==P||Math.hypot(g.x-this.x,g.z-this.z)>1.8||Math.abs(angDiff(g.a0,a0))>.03||g.cr!==h)
+      g=this.emG={P,x:this.x,z:this.z,a0,cr:h,L:null,V:new Map(),i:0,C:[],top:0,b:null,ok:false,ma:this.ord()?.6:1.1,e:rnd(-1,1)*.05*clamp(1.3-this.aim,.05,.6)}; // e: quem tem menos mira crava um pouco fora do ponto
+    if(!g.ok){
+      const ey=hAtPlayer(this,g.x,g.z)+(this.eyU||0)+1.62-.52*(this.cr||0),raio=(x,z)=>rayBlock(g.x,g.z,ey,x,z,hAtGround(x,z)+1.5)>=Math.hypot(x-g.x,z-g.z)-.05;let k=0;
+      if(!g.L){g.L=[];for(const i of P.L){const dx=pasX(i)-g.x,dz=pasZ(i)-g.z,d=Math.hypot(dx,dz),w=Math.abs(angDiff(a0,Math.atan2(dx,dz)));if(d<4||w>g.ma||d>VIS_RANGE&&(d>VIS_AWP||w>.19))continue;g.L.push(i);}}
+      const ve=i=>{let v=g.V.get(i);if(v===undefined){k++;g.V.set(i,v=raio(pasX(i),pasZ(i)));}return v;};
+      for(;g.i<g.L.length&&k<36;g.i++){const i=g.L[g.i];if(g.top>P.g[i]*1.6){g.i=g.L.length;break;}if(!ve(i))continue; // as que faltam são menos usadas que a melhor que já achou
+        for(const d of [1,-1,PAS_W,-PAS_W,PAS_W+1,-PAS_W-1,PAS_W-1,1-PAS_W]){const u=P.g[i+d];if(!u||ve(i+d))continue; // vizinha usada e escondida: por aqui alguém entra na vista
+          const w=Math.min(P.g[i],u),a=Math.atan2((pasX(i)+pasX(i+d))/2-g.x,(pasZ(i)+pasZ(i+d))/2-g.z);let c=g.C.find(c=>Math.abs(angDiff(c.a,a))<.035);
+          if(c)c.w+=w*.5;else g.C.push(c={a,w,i,j:i+d});g.top=Math.max(g.top,c.w*Math.exp(-Math.abs(angDiff(a0,c.a))/.45));}}
+      if(g.i>=g.L.length){
+        if(!g.C.length&&g.ma<3.2){g.ma=3.2;g.L=null;g.i=0;} // desse lado não vem ninguém: procura em volta
+        else{g.ok=true;let b=null,bs=0;for(const c of g.C){const v=c.w*Math.exp(-Math.abs(angDiff(a0,c.a))/.45);if(v>bs){bs=v;b=c;}}
+          if(b){let ox=pasX(b.j),oz=pasZ(b.j),x=pasX(b.i),z=pasZ(b.i);for(let q=0;q<3;q++){const X=(ox+x)/2,Z=(oz+z)/2;if(raio(X,Z)){x=X;z=Z;}else{ox=X;oz=Z;}}g.b={x,z};}}} // a beirada exata
     }
     return g.b?Math.atan2(g.b.x-this.x,g.b.z-this.z)+g.e:null;
   }
@@ -3813,8 +3831,10 @@ function memSpot(p,at,look){
 const LEARN_K='callout_learn_v1'+(IS_MIR?'_mirage':''); // v237: cada mapa tem a sua memória (antes os pontos de perigo de um entravam no outro)
 const memPack=L=>L.slice().sort((a,b)=>b.k+b.d-a.k-a.d).slice(0,140).map(e=>[+e.x.toFixed(1),+e.z.toFixed(1),+e.y.toFixed(1),+e.a.toFixed(2),+e.k.toFixed(2),+e.d.toFixed(2)]);
 const memUnpack=L=>(L||[]).map(e=>({x:e[0],z:e[1],y:e[2],a:e[3],k:e[4]*.9,d:e[5]*.9})).filter(e=>e.k+e.d>.25); // esquece devagar: 10% por partida
-function learnSave(){try{const H=G.history;if(!H||G.demo)return;const o={v:1,ctZones:(H.ctZones||[]).slice(-40),tSites:(H.tSites||[]).slice(-40),plays:H.plays,strat:H.strat,mem:H.mem&&{CT:memPack(H.mem.CT),T:memPack(H.mem.T)},dg:{CT:((H.dg||{}).CT||[]).map(c=>({x:+c.x.toFixed(1),z:+c.z.toFixed(1),w:+(c.w*.7).toFixed(2)})).filter(c=>c.w>.2).slice(0,60),T:((H.dg||{}).T||[]).map(c=>({x:+c.x.toFixed(1),z:+c.z.toFixed(1),w:+(c.w*.7).toFixed(2)})).filter(c=>c.w>.2).slice(0,60)}};localStorage.setItem(LEARN_K,JSON.stringify(o));}catch(e){}}
-function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null');if(!o||o.v!==1)return;const H=G.history;if(!H)return;H.ctZones=(o.ctZones||[]).concat(H.ctZones);H.tSites=(o.tSites||[]).concat(H.tSites);H.dg=o.dg||{CT:[],T:[]};H.plays=o.plays||undefined;H.strat=o.strat||{};if(o.mem)H.mem={CT:memUnpack(o.mem.CT),T:memUnpack(o.mem.T)};}catch(e){}}
+const pasPack=P=>{const o={};for(const t in P){o[t]={};for(const sd in P[t]){const B=P[t][sd];o[t][sd]=[+B.n.toFixed(1),Object.entries(B.w).sort((a,b)=>b[1]-a[1]).slice(0,150).map(e=>[+e[0],+e[1].toFixed(2)])];}}return o;};
+const pasUnpack=P=>{const o={h:{},a:{}};for(const t in o)for(const sd in P[t]||{}){const [n,L]=P[t][sd],w={};for(const [i,v] of L)w[i]=v*.8;o[t][sd]={n:n*.8,w};}return o;}; // de uma partida para a outra esquece 20%
+function learnSave(){try{const H=G.history;if(!H||G.demo)return;const o={v:1,pas:H.pas&&pasPack(H.pas),ctZones:(H.ctZones||[]).slice(-40),tSites:(H.tSites||[]).slice(-40),plays:H.plays,strat:H.strat,mem:H.mem&&{CT:memPack(H.mem.CT),T:memPack(H.mem.T)},dg:{CT:((H.dg||{}).CT||[]).map(c=>({x:+c.x.toFixed(1),z:+c.z.toFixed(1),w:+(c.w*.7).toFixed(2)})).filter(c=>c.w>.2).slice(0,60),T:((H.dg||{}).T||[]).map(c=>({x:+c.x.toFixed(1),z:+c.z.toFixed(1),w:+(c.w*.7).toFixed(2)})).filter(c=>c.w>.2).slice(0,60)}};localStorage.setItem(LEARN_K,JSON.stringify(o));}catch(e){}}
+function learnLoad(){try{const o=JSON.parse(localStorage.getItem(LEARN_K)||'null');if(!o||o.v!==1)return;const H=G.history;if(!H)return;H.ctZones=(o.ctZones||[]).concat(H.ctZones);H.tSites=(o.tSites||[]).concat(H.tSites);H.dg=o.dg||{CT:[],T:[]};H.plays=o.plays||undefined;H.strat=o.strat||{};if(o.mem)H.mem={CT:memUnpack(o.mem.CT),T:memUnpack(o.mem.T)};if(o.pas)H.pas=pasUnpack(o.pas);}catch(e){}}
 function dgAdd(side,x,z,w){const H=G.history;if(!H)return;const a=(H.dg=H.dg||{CT:[],T:[]})[side];const c=a.find(c=>Math.hypot(c.x-x,c.z-z)<5);if(c){c.w+=w;c.x=(c.x*2+x)/3;c.z=(c.z*2+z)/3;}else a.push({x,z,w});if(a.length>40){a.sort((p,q)=>q.w-p.w);a.length=30;}}
 function dgFor(side){const H=G.history;return H&&H.dg?H.dg[side]:[];}
 function dgDecay(){const H=G.history;if(!H||!H.dg)return;for(const k of ['CT','T']){H.dg[k].forEach(c=>c.w*=.88);H.dg[k]=H.dg[k].filter(c=>c.w>.15);}}
@@ -6800,7 +6820,7 @@ Object.assign(Player.prototype,{
 Object.assign(Team.prototype,{
   tell(id,info,by,low){
     const R=G.R;if(!R)return;
-
+    if(info.src!=='kill')pasPut(this,id,info.x,info.z,info.src==='sound'?.5:1);
     const prev=this.intel.get(id);
     this.cq=this.cq||new Map();const q=this.cq.get(id);
     if(!low&&!q&&prev&&R.clock-prev.t<2.5&&info.src!=='kill'){this.intel.set(id,info);return;}
@@ -7487,7 +7507,7 @@ function beginLive(){for(const g of G.R.gifts)giftEnd(g);G.R.gifts=[];G.phase='l
 
 function endRound(side,reason){
   const R=G.R;if(R.over)return;
-  R.over=true;R.winner=side;R.reason=reason;
+  R.over=true;R.winner=side;R.reason=reason;pasEnd();
   for(const t of G.teams)if(t.rkT&&t.rkT.R===R){const k=Math.min(3,t.rkT.d),E=t.rkE=t.rkE||{},e=E[k]=E[k]||[0,0];e[0]++;if(t.side===side)e[1]++;t.rkT=null;} // v266: aprende se o retake em desvantagem dá certo contra este time
   for(const t_ of G.teams)for(const q of t_.players){q.rnds=(q.rnds||0)+1;if(q.roundK>0||q.alive||q.roundA>0)q.kastN=(q.kastN||0)+1;q.mk[Math.min(5,q.roundK||0)]++;if(q.cluV>0&&q.alive&&q.team.side===side){q.clW++;}}
   const win=G.teams.find(t=>t.side===side),lose=win.enemy;
