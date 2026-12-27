@@ -9332,11 +9332,11 @@ function camTargetAuto(){
   const P=cena();return quadro(P.length?P:al,CENA.d);
 }
 /* parte da tela sem botões: onde fica o centro dela (fração da meia tela) e quanto ela ocupa. No computador vale a tela toda */
-const LIVRE={x:0,y:0,w:.9,h:.8};
+const LIVRE={x:0,y:0,w:.9,h:.8,p:false}; // p: celular em pé
 function livre(){
-  const W=innerWidth,H=innerHeight;LIVRE.x=LIVRE.y=0;LIVRE.w=.9;LIVRE.h=.8;if(!fone()||!cardEls.length)return;
+  const W=innerWidth,H=innerHeight;LIVRE.x=LIVRE.y=0;LIVRE.w=.9;LIVRE.h=.8;LIVRE.p=false;if(!fone()||!cardEls.length)return;
   const q=i=>$(i).getBoundingClientRect(),c=q('cards'),t=q('top').bottom,p=H>W,l=p?0:c.right,r=p?W:q('quick').left,b=p?c.top-(document.body.classList.contains('mn')?92:36):H;if(!c.width)return;
-  LIVRE.x=(l+r)/W-1;LIVRE.y=(t+b)/H-1;LIVRE.w=(r-l)/W;LIVRE.h=(b-t)/H;
+  LIVRE.x=(l+r)/W-1;LIVRE.y=(t+b)/H-1;LIVRE.w=(r-l)/W;LIVRE.h=(b-t)/H;LIVRE.p=p;
 }
 /* põe os pontos no meio da parte livre, na menor distância em que todos cabem (com 7 u de folga). A câmera é inclinada: embaixo cabe menos chão que em cima */
 const QD={};
@@ -9349,13 +9349,15 @@ function quadroD(P,min){
   return Math.max(h*2/(zb-zt),(((b-a)/2+7)/(kx*LIVRE.w)+cs*h)/(1-cs*m),min);
 }
 function quadro(P,min){
-  const d=Math.min(quadroD(P,min),205),D=d*cam.zoom,{a,b,c,e,kx,cs,zt,zb,m}=QD;
-  let x=(a+b)/2-LIVRE.x*kx*D*(1-cs*m),z=(c+e)/2-m*D;
+  let d=Math.min(quadroD(P,min),205),l=0;const pe=LIVRE.p,{a,b,c,e,kx,cs,zt,zb,m}=QD,C=pe?P.filter(p=>p.cw>2):[];
+  if(C.length){quadroD(C,0);l=C.some(p=>p.cw>3)?.18:0;d=Math.min(Math.max(d,((b-a)/2+7)/(kx*LIVRE.w)+cs*((QD.e-QD.c)/2+7)),205);} // mais embaixo na tela cabe menos largura: abre se precisar
+  const D=d*cam.zoom;let x=(a+b)/2-LIVRE.x*kx*D*(1-cs*m),z=(c+e)/2-m*D;
+  if(pe){const y=Math.max(Math.min((QD.c+QD.e)/2,c-7-zt*D),QD.e+7-zb*D);z=C.length?y:(z+y)/2;} // em pé: o crucial vai para o meio da tela, e com colega em ação o quadro passa um pouco da beirada de cima (l)
   if(REAL.bz){ // o quadro encosta na beirada do cenário em vez de mostrar o vazio, sem tirar ninguém da parte livre
     const w=kx*LIVRE.w*D,o=LIVRE.x*kx*D,wm=w*(1-cs*m),wb=w*(1-cs*zb),t=beira(REAL.bx,z+zt*D,z+zb*D);
     const p=t[1]-t[0]>2*wm?clamp(x+o,t[0]+wm,t[1]-wm):(t[0]+t[1])/2;x=(b-a+10<2*wb?clamp(p,b+5-wb,a-5+wb):x+o)-o;
-    const v=beira(REAL.bz,x+o-wm,x+o+wm);z=Math.max(z,Math.min(v[0],c-5)-zt*D);z=Math.min(z,Math.max(v[1],e+5)-zb*D);}
-  return {x,z,d,az:0};
+    const v=beira(REAL.bz,x+o-wm,x+o+wm);z=Math.max(z,Math.min(v[0],c-5)-(zt+l)*D);z=Math.min(z,Math.max(v[1],e+5)-zb*D);}
+  return {x,z,d,az:0,pe};
 }
 /* média da beirada (início e fim do cenário) nas faixas entre a e b */
 function beira(L,a,b){let p=0,q=0,n=0;for(let i=clamp((a+76.8)/2.4|0,0,63),j=clamp((b+76.8)/2.4|0,0,63);i<=j;i++)if(L[i][1]>-99){p+=L[i][0];q+=L[i][1];n++;}return n?[p/n,q/n]:[-76.8,76.8];}
@@ -9363,7 +9365,7 @@ function updateCamera(dt){
   const A=camTargetAuto();
   if(cam.mode==='auto'){ // mola sem balanço: sai e chega devagar. Longe do alvo ela abre o quadro, para ele já aparecer no caminho, e só aproxima quando chega. Abre mais depressa do que fecha
     const h=Math.min(dt,.05),go=(k,v,t,w)=>{cam[v]=(cam[v]||0)+((t-cam[k])*w*w-2*w*(cam[v]||0))*h;cam[k]+=cam[v]*h;},far=Math.hypot(A.x-cam.tx,A.z-cam.tz);
-    go('tx','vx',A.x,4.4);go('tz','vz',A.z,4.4);const ab=Math.min(Math.max(A.d,175),A.d+Math.max(0,far-6)*1.6)*cam.zoom;go('dist','vd',ab,ab>cam.dist?6:2.6);cam.az+=(A.az-cam.az)*Math.min(1,dt*1.5);
+    go('tx','vx',A.x,4.4);go('tz','vz',A.z,A.pe?3.7:4.4);const ab=Math.min(Math.max(A.d,A.pe?195:175),A.d+Math.max(0,far-6)*1.6)*cam.zoom;go('dist','vd',ab,ab>cam.dist?A.pe?5:6:2.6);cam.az+=(A.az-cam.az)*Math.min(1,dt*1.5);
   }else cam.vx=cam.vz=cam.vd=0;
   if(cam.focus)cam.focus.t-=dt;
   cam.tx=clamp(cam.tx,-70,70);cam.tz=clamp(cam.tz,-70,70);
@@ -10367,7 +10369,7 @@ function updateHUD(){
     if(ic){const i=document.createElement('i');i.className='ci';i.textContent=ic;d.appendChild(i);}
     if(c.who){const b=document.createElement('b');b.className='cw';b.textContent=(pl&&!fone()?(pl.slot+1)+' ':'')+c.who;if(pl)b.style.color=COLCSS[me.side];d.appendChild(b);}
     d.appendChild(document.createTextNode(' '+c.text));cm.appendChild(d);});}
-  {const m=R&&R.mn,on=!!m&&m.on===1&&live0(),el=$('mini');if(el.hidden===on){el.hidden=!on;document.body.classList.toggle('mn',on);
+  {const m=R&&R.mn,on=!!m&&m.on===1&&live0(),el=$('mini');if(el.hidden===on){el.hidden=!on;document.body.classList.toggle('mn',on);livre();
     if(on)el.innerHTML='<i></i>'+MINI[me.side].map(c=>'<button class="btn" data-m="'+c.k+'" title="'+c.t+'">'+c.l+'</button>').join('');}
     if(on)el.firstChild.style.transform='scaleX('+Math.max(0,m.left/5).toFixed(3)+')';}
   // barra de calls
