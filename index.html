@@ -2372,7 +2372,7 @@ class Player{
 
   resetEquipment(){this.pkF=null;this.ammo={};this.relT=0;this.relK=null;this.pis=false;this.back=false;this.primary=null;this.secondary=this.team.side==='T'?'glock':'usp';this.armor=0;this.helmet=false;this.kit=false;this.nades={smoke:0,flash:0,molly:0,he:0};}
   resetRound(pos){
-    this.sq=this.sqV=null;this.vaT=0;this.x=pos.x;this.z=pos.z;this.hp=100;this.alive=true;this.pis=false;this.relT=0;this.relK=null;this.topUp();this.face=this.team.side==='T'?Math.PI:0;this.lookBase=this.face;
+    this.rtT=0;this.sq=this.sqV=null;this.vaT=0;this.x=pos.x;this.z=pos.z;this.hp=100;this.alive=true;this.pis=false;this.relT=0;this.relK=null;this.topUp();this.face=this.team.side==='T'?Math.PI:0;this.lookBase=this.face;
     this.steps=[];this.si=0;this.st=null;this.path=null;this.pi=0;this.pending=null;this.manual=false;
     this.upper=false;this.pathUpper=false;
     this.target=null;this.vis=[];this.reactT=0;this.cd=0;this.burst=0;this.sinceShot=9;this.flashT=0;this.utilCool=0;this.alert=null;this.visT=rnd(0,.1);
@@ -2693,12 +2693,15 @@ class Player{
     if(k===this.apK){this.apT=.4;return rt();}
     this.apK=k;this.apT=.7;
     if(vejo(this,b)){this.apQ={x:b.x,z:b.z};return rt();}
-    let P=null;try{P=findPath(b.x,b.z,this.x,this.z,0);}catch(e){}
-    let x=b.x,z=b.z;
-    for(const q of P||[]){const L=Math.hypot(q.x-x,q.z-z),n=Math.max(1,Math.ceil(L/1.2));
-      for(let i=1;i<=n;i++){const px=x+(q.x-x)*i/n,pz=z+(q.z-z)*i/n;
-        if(gridLOS(this.x,this.z,px,pz)){const d=Math.hypot(px-this.x,pz-this.z);this.apQ=d<2.5?null:{x:px,z:pz};return rt();}}
-      x=q.x;z=q.z;}
+    // a rota do inimigo até mim é a conta mais cara daqui: vale a última enquanto ele (na memória do time) e eu quase não mudamos de lugar
+    let c=this.apR;const L_=ML?CURL:0,D=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);if(c&&(c.R!==R||c.L!==L_||D(c.b,b)>2||D(c.e,this)>6))c=null;
+    for(let k=c?0:1;k<2;k++){
+      if(k){let P=[];try{P=findPath(b.x,b.z,this.x,this.z,0)||P;}catch(e){}c=this.apR={R,L:L_,b:{x:b.x,z:b.z},e:{x:this.x,z:this.z},P};}
+      let x=b.x,z=b.z;
+      for(const q of c.P){const L=Math.hypot(q.x-x,q.z-z),n=Math.max(1,Math.ceil(L/1.2));
+        for(let i=1;i<=n;i++){const px=x+(q.x-x)*i/n,pz=z+(q.z-z)*i/n;
+          if(gridLOS(this.x,this.z,px,pz)){const d=Math.hypot(px-this.x,pz-this.z);this.apQ=d<2.5?null:{x:px,z:pz};return rt();}}
+        x=q.x;z=q.z;}}
     this.apQ=null;return null;
   }
   // peeker's advantage: swing largo e rápido dá vantagem a quem espia; half-peek devolve; crossfire (vários ângulos) reduz
@@ -3265,7 +3268,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       if(last||!nx2||walkable(this.x,this.z,nx2.x,nx2.z,this.pathUpper)||d<(!IS_MIR&&tg.x>-7&&tg.x<1&&tg.z>-20&&tg.z<8?.2:.55)){this.pi++;return this.pi>=this.path.length;}
     }
     if(stop)return false;
-    if(this.team.side==='T'&&G.R.smokes.length){const P=this.path;if(this.smkWait(dt)){this.moving=false;this.say='Esperando a smoke sumir';return false;}if(this.path!==P)return false;} // rota trocada: o próximo passo já anda por ela
+    if(this.team.side==='T'&&G.R.smokes.length){const P=this.path;if(this.smkWait(dt)){this.moving=false;this.say='Esperando a smoke sumir';if(this.st)this.vela(dt);return false;}if(this.path!==P)return false;} // rota trocada: o próximo passo já anda por ela
     // retake com o relógio apertado: sem checar, vasculhar nem esperar em porta (cada segundo conta)
     const _R=G.R,hurry=_R.planted&&this.team.side==='CT'&&_R.bomb.state==='planted'&&_R.bomb.t<Math.hypot(_R.bomb.x-this.x,_R.bomb.z-this.z)/7+(this.kit?5:10)+16;
     const cedo=this.tooSoon(this.x,this.z);
@@ -3407,6 +3410,33 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     if(!best)return false;
     this.path.splice(this.pi,0,best);return true;}
   stand(){this.moving=false;}
+  vela(dt){this.vivo(dt,this.st.ev||(this.st.ev={}),null);} // espera no meio do caminho (flash, smoke, o time): não congela, segue no passo de lado
+  /* v314: chega na hora, não antes. O TR corria até o ponto e ficava parado esperando (33% do tempo correndo, 33% parado; os prós, 19% e 15%).
+     Agora, com folga até o compromisso (encontro do time, hora marcada, segurada), o fim do caminho é feito andando, sem barulho. Os horários da jogada não mudam:
+     lento guarda o que a caminhada atrasou e a espera desconta */
+  falta(tag){ // metros e segundos de espera até o próximo compromisso (ou até o encontro tag), e qual é
+    const S=this.steps,P=this.path;let L=0,w=0,x=this.x,z=this.z,i=this.si;const vai=q=>{L+=Math.hypot(q.x-x,q.z-z);x=q.x;z=q.z;},s0=S[i],n0=s0&&(s0.t==='go'||s0.t==='hold'&&s0.at&&!(this.st&&this.st.arrived));
+    if(n0&&P)for(let k=this.pi;k<P.length;k++)vai(P[k]);
+    for(;i<S.length;i++){const s=S[i];
+      if(s.t==='go'){if(i>this.si||!P)vai(resolve(s.to));continue;}
+      if(!tag||s.t==='sync'&&s.tag===tag)return {L,w,s};
+      if(s.t==='util')w+=2.5;else if(s.t==='until')w+=Math.max(0,s.T-G.R.clock-w-L/7);else if(isFinite(s.dur))w+=Math.max(0,s.dur-(i===this.si&&this.st?this.st.t:0));}
+    return {L,w,s:null};
+  }
+  ritmo(mode,dt){
+    const R=G.R,T=this.team;
+    if(mode!=='run'||T.side!=='T'||!R.live||R.planted||R.clock<18||R.timeLeft<25||this.manual||this.target||this.hurtT>0||T.push)return mode;
+    if(this.rtS!==this.steps[this.si]||R.clock>=this.rtT||R.clock<this.rtT-1){this.rtS=this.steps[this.si];this.rtT=R.clock+.5;
+      const v=this.speed('run'),{L,s}=this.falta();let f=0;
+      if(!s)f=99;else if(s.t==='until')f=s.T-(s.aw?s.mn||0:0)-R.clock-L/v;else if(s.t==='wait'||s.t==='hold')f=s.dur*.9;
+      else if(s.t==='sync'){const B=T.pbk,pb=B&&B.R===R&&B.pl&&!B.off&&!B.sus,joga=q=>pb&&B.items.some(u=>u.by===q&&!u.st&&!u.f);let m=0; // com granadas da jogada, o sinal é de quem joga; o resto tem 3 s para encostar
+        for(const q of T.players)if(q!==this&&q.alive&&(!pb||joga(q))){const o=q.falta(s.tag);if(o.s)m=Math.max(m,o.L/7+o.w);}
+        f=m+(pb&&!joga(this)?3:1)-L/v;} // até 1 s depois do último ainda é junto
+      this.rtW=f>L/v*(1/WALK_MUL-1)+.2||L<10&&!!s&&(s.t==='sync'||s.t==='hold'||s.t==='wait');} // os últimos 10 u antes de encostar, sempre sem barulho
+    if(!this.rtW)return mode;
+    this.lento=(this.lento||0)+(1-WALK_MUL)*dt;return 'walk';
+  }
+  desc(st){if(this.lento){if(st.t<1)st.t+=Math.min(this.lento,5);this.lento=0;}}
   runSteps(dt,stop){
     const R=G.R;if(this.ej)return;
     let s=this.steps[this.si];
@@ -3422,21 +3452,21 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           const k=this.pkF,Rk=G.R,fl=Rk.projs.find(q=>q.kind==='flash'&&q.by===k.by&&Math.hypot(q.x1-k.x,q.z1-k.z)<4);if(fl)k.on=1;
           if(this.target||this.manual||Rk.clock-k.t>4||(!fl&&k.on)||!k.by.alive&&!fl){this.pkF=null;st.fpD=true;}
           else{const dc=Math.max(0,Math.hypot(k.cx-this.x,k.cz-this.z)-.8),rem=fl?fl.T-fl.t:1.6;
-            if(rem>dc/(this.speed(s.mode||'run')||7)-.05){this.say=fl?'Contando a flash':'Esperando a flash p/ abrir';this.stand();break;}}
+            if(rem>dc/(this.speed(s.mode||'run')||7)-.05){this.say=fl?'Contando a flash':'Esperando a flash p/ abrir';this.vela(dt);break;}}
         }
-        if((!this.pkF)&&this.team.packWait(this)){this.say='Esperando o time p/ entrar junto';this.stand();break;}
+        if((!this.pkF)&&this.team.packWait(this)){this.say='Esperando o time p/ entrar junto';this.vela(dt);break;}
         if((s.mode==='rush')&&!this.manual&&((this.team.side==='T'&&this.team.execd)||(this.team.side==='CT'&&G.R.planted&&G.R.bomb.t>Math.hypot(G.R.bomb.x-this.x,G.R.bomb.z-this.z)/8+(this.kit?5:10)+9))&&!st.fpD){
           const tm=this.team,R_=G.R,end=this.path&&this.path.length?this.path[this.path.length-1]:null;
           const fl=R_.projs.find(q=>(q.kind==='flash'||((q.kind==='he')&&Math.hypot(q.x1-this.x,q.z1-this.z)>HE_R+3))&&q.by&&q.by.team===tm&&q.t<q.T);
           if(fl){
             // conta o tempo da flash: sai de modo a CHEGAR fração de segundo depois do estouro (inimigo cego, nunca antes)
             const rem=fl.T-fl.t,dEff=Math.max(0,Math.hypot(fl.x1-this.x,fl.z1-this.z)-7),need=dEff/(this.speed('run')||7)-(this.tOff||(this.tOff=.1+Math.random()*.14));
-            if(rem>need&&(st.fw||0)<3){st.fw=(st.fw||0)+dt;this.say='Contando a flash';this.stand();break;}
+            if(rem>need&&(st.fw||0)<3){st.fw=(st.fw||0)+dt;this.say='Contando a flash';this.vela(dt);break;}
             st.fpD=true;this.say='Entrando na flash';
           }
           else if(R_.clock-(tm.flashPop||-99)<2.4){st.fpD=true;this.say='Entrando na flash';}
           else if(end&&Math.hypot(end.x-this.x,end.z-this.z)<(13)&&(st.fw||0)<(6)&&!this.target&&tm.players.some(q=>q!==this&&q.alive&&!q.manual&&!q.target&&q.steps.slice(q.si,q.si+3).some(x=>x.t==='util'&&x.kind==='flash'))){
-            st.fw=(st.fw||0)+dt;this.say='Esperando a flash p/ entrar';break;}
+            st.fw=(st.fw||0)+dt;this.say='Esperando a flash p/ entrar';this.vela(dt);break;}
         }
         if(!this.manual&&typeof s.to==='string'&&!this.target&&!this.alert&&this.path&&this.path.length&&!DANGER.includes(s.to)){
           const nx=this.steps[this.si+1];
@@ -3462,7 +3492,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(!this.ord()&&s.mode!=='save')this.preEntry(dt);
         this.say='Indo: '+(typeof s.to==='string'?s.to:nearestPlace(this.path&&this.path.length?this.path[this.path.length-1].x:this.x,this.path&&this.path.length?this.path[this.path.length-1].z:this.z));
         {const nx_=this.steps[this.si+1],via=!this.manual&&s.mode!=='rush'&&typeof s.to==='string'&&nx_&&(nx_.t==='go'||nx_.t==='hold');
-        if(this.followPath(dt,stop,this.team.prep?this.team.prepPasso(this,s.mode):s.mode,via?8:(s.mode==='rush'&&nx_&&nx_.t==='go'&&!this.manual?3:0))){
+        if(this.followPath(dt,stop,this.team.prep?this.team.prepPasso(this,s.mode):this.ritmo(s.mode,dt),via?8:(s.mode==='rush'&&nx_&&nx_.t==='go'&&!this.manual?3:0))){
           if(s.look)this.lookBase=this.lookAt(s.look);
           this.next();
         }}
@@ -3476,7 +3506,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           this.say='Indo: '+(typeof s.at==='string'?s.at:'posição');
           /* v212: ponto já ocupado por um colega e estou a menos de 2,6 m: chegou (antes ficava empurrando o colega) */
           const tg_=resolve(s.at),occ_=tg_&&Math.hypot(tg_.x-this.x,tg_.z-this.z)<2.6&&this.team.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-tg_.x,q.z-tg_.z)<1.3);
-          if(occ_||this.followPath(dt,stop,s.mode||'run')){st.arrived=true;if(occ_){this.path=null;this.moving=false;}if(!(st.rh))st.t=0;st.rh=1;st.reT=st.t+5+this.slot*1.2+Math.random()*6;if(s.look)this.lookBase=this.lookAt(s.look);}
+          if(occ_||this.followPath(dt,stop,this.ritmo(s.mode||'run',dt))){st.arrived=true;if(occ_){this.path=null;this.moving=false;}if(!(st.rh)){st.t=0;this.desc(st);}st.rh=1;st.reT=st.t+5+this.slot*1.2+Math.random()*6;if(s.look)this.lookBase=this.lookAt(s.look);}
           break;}
         if(!s.at&&s.look)this.lookBase=this.lookAt(s.look);
         this.say='Segurando'+(s.look&&typeof s.look==='string'?' '+s.look:'');
@@ -3514,7 +3544,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(s.vb&&!R.planted&&st.t<9&&st.t>=s.dur-.1&&!this.team.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-this.x,q.z-this.z)<14))s.dur=st.t+.5; // espera o colega chegar antes de abrir de novo
         if(st.t>=s.dur){this.afterCover(s);this.next();}
         break;}
-      case 'wait':this.say='Aguardando';this.vivo(dt,st,null);if(st.t>=s.dur)this.next();break;
+      case 'wait':this.say='Aguardando';this.desc(st);this.vivo(dt,st,null);if(st.t>=s.dur)this.next();break;
       case 'until':{this.say='Segurando';if(s.eu&&!st.eu){st.eu=1;this.euP={x:this.x,z:this.z,h:s.eu,R:G.R};}if(s.look&&!st.lk){st.lk=1;this.lookBase=this.lookAt(s.look);}if(s.aw&&!st.a0){st.a0=G.R.clock;}
         this.vivo(dt,st,s.look);
         if(this.wpn===WEAPONS.awp&&!this.ord())this.awpGuess(st);
@@ -3523,13 +3553,13 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         const Rb=G.R,bb=Rb.bomb;this.say='Esperando o momento do defuse';
         if(bb.state!=='planted'||bb.t<=(s.at||Math.hypot(bb.x-this.x,bb.z-this.z)/8+(this.kit?5:10)+s.m)){this.next();break;}
         this.stand&&this.stand();break;}
-      case 'sync':{
+      case 'sync':{this.desc(st);
         this.say=this.team.prep&&!this.team.prep.go?'Pronto':'Alinhando o time';
         this.vivo(dt,st,null);
         if(this.team.side==='CT'&&G.R.planted&&G.R.bomb.state==='planted'&&G.R.bomb.t<Math.hypot(G.R.bomb.x-this.x,G.R.bomb.z-this.z)/7+(this.kit?5:10)+9){this.next();break;}
         const pS=this.team.pbSync(st,s);if((pS===null?this.team.syncReady(s.tag)||st.t>=s.to:pS)||(this.team.push&&this.team.side==='T'&&this.team.execd&&!G.R.planted&&!this.manual)){if((this.team.side==='T')&&this.team.execd&&this.team.execT==null){this.team.execT=G.R.clock;this.team.execAlive=this.team.alive().length;}this.next();}
         break;}
-      case 'pbw':if(this.team.pbGate(s.n===1,this,st))this.next();else{this.say='Esperando as smokes abrirem';this.stand();}break;
+      case 'pbw':if(this.team.pbGate(s.n===1,this,st))this.next();else{this.say='Esperando as smokes abrirem';this.vela(dt);}break;
       case 'util':{
         if(s.res&&!st.thrown&&[...G.R.smokes,...G.R.projs.filter(q=>q.kind==='smoke').map(q=>({x:q.x1,z:q.z1}))].some(m=>Math.hypot(m.x-s.at.x,m.z-s.at.z)<5)){this.next();break;}
         if(!st.thrown&&!this.team.enemy.alive().length){if(s.pu&&!s.pu.st)s.pu.st='fail';this.next();break;} // ninguém vivo do outro lado: não há contra quem jogar
