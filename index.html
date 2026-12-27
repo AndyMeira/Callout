@@ -1921,26 +1921,21 @@ function rayVox(ax,az,ay,bx,bz,by,d){
     if(l<VXL&&(V[(r*VXN+c)*VXW+(l>>5)]>>>(l&31))&1)return t*d-.01;}
   return 1e9;
 }
-/* v243: raio da BALA: igual ao da visão, mas a folha de madeira da porta (solid 5) não para o tiro, só tira dano.
-   Desde a v240, com a folha sólida, varar a porta era impossível. PEN.via: distância da folha atravessada (0 = nenhuma) */
-const PEN={via:0};
+/* v243/v311: raio da BALA: igual ao da visão, mas a porta de madeira e a parede ou caixa fina (até 0,5 u somadas) não param o tiro, só tiram dano.
+   Nas demos, quase todo abate varado passa por 0,5 a 1,5 u de parede no nosso mapa. PEN.via: distância da 1ª coisa atravessada (0 = nenhuma); PEN.k: 1 porta, 2 parede */
+const PEN={via:0,k:0};
 const leafAt=(x,z)=>{const c=Math.floor((x+HALF)/CELL),r=Math.floor((z+HALF)/CELL);if(c<1||r<1||c>=N-1||r>=N-1)return false;
   const i=r*N+c;if(solid[i]===5)return true;if(solid[i]===1)return false;return solid[i-1]===5||solid[i+1]===5||solid[i-N]===5||solid[i+N]===5;};
 function rayPen(ax,az,ay,bx,bz,by){
-  PEN.via=0;const d=Math.hypot(bx-ax,bz-az),V=REAL.vox;if(IS_MIR||!V||d<.75)return rayBlock(ax,az,ay,bx,bz,by);
-  const L=Math.hypot(d,by-ay),st=Math.min(VXS,VXD*.7)/L,t1=1-.35/L;let n=0;
+  PEN.via=PEN.k=0;const d=Math.hypot(bx-ax,bz-az),V=REAL.vox;if(!V||d<.75)return rayBlock(ax,az,ay,bx,bz,by);
+  const L=Math.hypot(d,by-ay),st=Math.min(VXS,VXD*.7)/L,t1=1-.35/L;let n=0,m=0,q=0;
   for(let t=.35/L;t<=t1;t+=st){const x=ax+(bx-ax)*t,z=az+(bz-az)*t,y=ay+(by-ay)*t;
     const c=Math.floor((x+76.8)/VXC),r=Math.floor((z+76.8)/VXC);if(c<0||r<0||c>=VXN||r>=VXN)return t*d-.01;
     const l=Math.floor((y+3)/VXD);if(l<0)return t*d-.01;
-    if(l<VXL&&(V[(r*VXN+c)*VXW+(l>>5)]>>>(l&31))&1){if(y-hAtGround(x,z)>.25&&leafAt(x,z)&&++n*st*L<3.2){if(!PEN.via)PEN.via=t*d;continue;}return t*d-.01;}}
+    if(l<VXL&&(V[(r*VXN+c)*VXW+(l>>5)]>>>(l&31))&1){
+      const f=y-hAtGround(x,z)>.25&&leafAt(x,z);if(f?++n*st*L<3.2:++m*st*L<.5){if(!q)q=t*d;if(!PEN.via)PEN.via=t*d;if(!f||!PEN.k)PEN.k=f?1:2;continue;}return (q||t*d)-.01;}q=0;}
   return 1e9;
 }
-/* v207c: o segmento atravessa a laje da Varanda (Dust2)? Checagem independente dos voxels */
-function slabCross(ax,az,ay,bx,bz,by){const SG=REAL.ctSlabGrid;if(IS_MIR||!SG)return false;
-  const d=Math.hypot(bx-ax,bz-az),m=Math.max(2,Math.ceil(d/.3));let py=ay;
-  for(let i=1;i<=m;i++){const t=i/m,x=ax+(bx-ax)*t,z=az+(bz-az)*t,y=ay+(by-ay)*t,c=x2c(x),r=z2r(z);
-    const s=c>=0&&r>=0&&c<N&&r<N?SG[r*N+c]:-1;if(s>0&&Math.min(py,y)<s+.18&&Math.max(py,y)>s-1.25)return true;py=y;}
-  return false;}
 function rayBlock(ax,az,ay,bx,bz,by){
   const dx=bx-ax,dz=bz-az,d=Math.hypot(dx,dz);
   if(REAL.vox)return rayVox(ax,az,ay,bx,bz,by,d);
@@ -2377,7 +2372,7 @@ class Player{
 
   resetEquipment(){this.pkF=null;this.ammo={};this.relT=0;this.relK=null;this.pis=false;this.back=false;this.primary=null;this.secondary=this.team.side==='T'?'glock':'usp';this.armor=0;this.helmet=false;this.kit=false;this.nades={smoke:0,flash:0,molly:0,he:0};}
   resetRound(pos){
-    this.sq=this.sqV=null;this.x=pos.x;this.z=pos.z;this.hp=100;this.alive=true;this.pis=false;this.relT=0;this.relK=null;this.topUp();this.face=this.team.side==='T'?Math.PI:0;this.lookBase=this.face;
+    this.sq=this.sqV=null;this.vaT=0;this.x=pos.x;this.z=pos.z;this.hp=100;this.alive=true;this.pis=false;this.relT=0;this.relK=null;this.topUp();this.face=this.team.side==='T'?Math.PI:0;this.lookBase=this.face;
     this.steps=[];this.si=0;this.st=null;this.path=null;this.pi=0;this.pending=null;this.manual=false;
     this.upper=false;this.pathUpper=false;
     this.target=null;this.vis=[];this.reactT=0;this.cd=0;this.burst=0;this.sinceShot=9;this.flashT=0;this.utilCool=0;this.alert=null;this.visT=rnd(0,.1);
@@ -2504,7 +2499,7 @@ class Player{
     if(d>34||Math.abs(angDiff(this.face,Math.atan2(dx,dz)))>FOV_HALF*.8)return false;
     if(!((e.moving&&!e.walking)||e.target||e.muzzleT>0||e.planting||e.defusing))return false;
     /* v281: a folha de verdade, do jeito que está aberta no mapa 3D (antes valia a porta fechada imaginária da grade) */
-    if(rayPen(this.x,this.z,olhoY(this),e.x,e.z,olhoY(e)-.4)<d||!(PEN.via>0))return false;
+    if(rayPen(this.x,this.z,olhoY(this),e.x,e.z,olhoY(e)-.4)<d||PEN.k!==1)return false;
     return PEN.via<=24&&d-PEN.via<=5&&!this.smoked(e,olhoY(this),olhoY(e));
   }
   scan(){
@@ -2571,8 +2566,7 @@ class Player{
     if(this.awpShot&&this.awpSai(this.awpShot))this.awpShot=null;
     const mic=this.micro(dt,fighting);
     if(mic==='cover')fighting=false;
-    if((!fighting)&&!this.ord())this.wallbang(dt);
-    this.smkSpam(dt,fighting);
+    this.rajCega(dt,fighting);
     const mode=this.curMode();
     if((!fighting)&&!this.ord()&&!this.planting&&!this.defusing&&mode!=='rush'&&mode!=='save')this.reactExposure(dt);
     // só para para atirar quando o inimigo está ao alcance de uma briga; de longe segue andando (e nunca fica congelado por mais de ~4,5 s)
@@ -2846,7 +2840,7 @@ class Player{
       if(s.r>1.2&&al>7&&al<55&&pe<s.r*.8&&vejo(this,s)){const o=rnd(-.8,.8),m=(al+22)/al;P={x:this.x+(s.x+uz*o-this.x)*m,z:this.z+(s.z-ux*o-this.z)*m};D=al;say='Atirando pela smoke';break;}}
     if(!P)for(const d of DOORS){const L=Math.hypot(d.x-this.x,d.z-this.z);if(L<8||L>90||Math.abs(angDiff(f,Math.atan2(d.x-this.x,d.z-this.z)))>.3)continue;
       const C=[];for(let o=-d.hw;o<=d.hw;o+=.35)for(const e of [7,14,24,31]){const m=(L+e)/L,x=this.x+((d.ax==='x'?d.x+o:d.x)-this.x)*m,z=this.z+((d.ax==='x'?d.z:d.z+o)-this.z)*m;
-        if(Math.abs(x)>75||Math.abs(z)>75||solidTall(x,z))continue;const y=hAtGround(x,z)+(e>20?1.9:1.3);if(rayPen(this.x,this.z,ey,x,z,y)>=1e8&&PEN.via>0)C.push({x,z,y});}
+        if(Math.abs(x)>75||Math.abs(z)>75||solidTall(x,z))continue;const y=hAtGround(x,z)+(e>20?1.9:1.3);if(rayPen(this.x,this.z,ey,x,z,y)>=1e8&&PEN.k===1)C.push({x,z,y});}
       if(C.length){P=C[Math.floor(Math.random()*C.length)];D=L;say='Varando a porta';break;}}
     if(!P)return;
     const a=Math.atan2(P.x-this.x,P.z-this.z),vx=Math.sin(a),vz=Math.cos(a);
@@ -2903,7 +2897,7 @@ class Player{
     const vy=(aimY-eS)/dd+errV;
     const D=Math.min(dd+40,130);
     // 1) oclusão ao longo do raio (função compartilhada com a visão)
-    const wb=rayPen(this.x,this.z,eS,this.x+rx*D,this.z+rz*D,eS+vy*D),pv=PEN.via,vDoor=!REAL.vox&&doorBlocks(this.x,this.z,this.x+rx*D,this.z+rz*D);
+    const wb=rayPen(this.x,this.z,eS,this.x+rx*D,this.z+rz*D,eS+vy*D),pv=PEN.via,pk=PEN.k,vDoor=!REAL.vox&&doorBlocks(this.x,this.z,this.x+rx*D,this.z+rz*D);
     const wallT=wb<D?wb:1e9;
     const impX=wb<D?this.x+rx*wb:0,impZ=wb<D?this.z+rz*wb:0;
     // 2) hitboxes de qualquer inimigo no caminho (colateral é possível)
@@ -2926,7 +2920,7 @@ class Player{
       if(Math.hypot(e.x-this.x,e.z-this.z)<48)e.alert={x:this.x,z:this.z,t:1.2};
     }
     if(hitP){
-      hitP.hurt(viaDoor?w.dmg*(w===WEAPONS.awp?.93:.7):w.dmg,hitHead&&!viaDoor,this,w,hitHead&&!viaDoor?'cabeça':hitHead?'peito':hz,sd);
+      hitP.hurt(viaDoor?w.dmg*(w===WEAPONS.awp?.93:pk===2?.5:.7):w.dmg,hitHead,this,w,hitHead?'cabeça':hz,sd);
     }
     // cadência: de longe, tap (1 tiro) ou rajada de 3; de perto, spray. Pausa restaura a precisão do primeiro tiro
     if((w!==WEAPONS.awp)&&w.iv<.3){
@@ -4194,77 +4188,34 @@ Object.assign(Player.prototype,{
     tm.give(this,[Object.assign(util(k,{x:tgt.x,z:tgt.z}),{src:'auto',fa:k==='flash'?1:0})],{insert:true,manual:false,delay:.05});
     if(tm.isHuman&&Math.random()<.5)comm(tm,this.name,UNAME[k]+' antes de passar em '+nearestPlace(tgt.x,tgt.z)+'.','you');
   },
-  /* quanto de parede há entre dois pontos (amostra a linha); só atravessa se for fina */
-  wallLen(x0,z0,x1,z1,y0,y1){
-    if(REAL.vox&&y0!=null){ // v207c: espessura na malha 3D, na altura do tiro
-      const V=REAL.vox,d=Math.hypot(x1-x0,z1-z0,y1-y0),n=Math.ceil(d/.15);let len=0,runs=0,inS=false;
-      for(let i=2;i<n-1;i++){const t=i/n,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t,y=y0+(y1-y0)*t;
-        const c=Math.floor((x+76.8)/VXC),r=Math.floor((z+76.8)/VXC),l=Math.floor((y+3)/VXD);
-        const sv=c<0||r<0||c>=VXN||r>=VXN||l<0||(l<VXL&&(V[(r*VXN+c)*VXW+(l>>5)]>>>(l&31))&1);
-        if(sv){len+=d/n;if(!inS){runs++;inS=true;}}else inS=false;}
-      return {len,runs};}
-    const d=Math.hypot(x1-x0,z1-z0),n=Math.ceil(d/.3);let len=0,runs=0,inS=false;
-    for(let i=1;i<n;i++){const t=i/n,s=solidAt(x0+(x1-x0)*t,z0+(z1-z0)*t);if(s){len+=.3;if(!inS){runs++;inS=true;}}else inS=false;}
-    return {len,runs};
-  },
   /* v310: rajada pela smoke, com bala de verdade. Nas demos 1 em cada 4 rajadas e 1 em cada 10 abates passam por uma smoke. Dois motivos: o time viu ou ouviu
-     alguém ali há pouco, ou ela tapou a passagem que ele segura. Atira onde o time acha que está (último lugar informado ou a passagem mais usada), nunca na posição real */
-  smkSpam(dt,fighting){
+     alguém ali há pouco, ou ela tapou a passagem que ele segura. Atira onde o time acha que está (último lugar informado ou a passagem mais usada), nunca na posição real.
+     v311: também em porta e parede fina, quando a informação é de agora (nas demos, 1 em cada 20 abates é varado) */
+  rajCega(dt,fighting){
     const R=G.R;let q=this.sq;
     if(q){
       if(fighting||this.vis.length||R.clock>q.t||q.n<=0||this.flashT>0||this.knife||this.pending||this.planting||this.defusing||!this.canShoot()||(this.moving&&!this.walking)){this.sq=null;return;}
-      if(this.cd<=0&&Math.abs(angDiff(this.face,q.a))<.06){q.n--;this.say='Atirando pela smoke';this.shoot({x:q.x+rnd(-1,1)*q.e,z:q.z+rnd(-1,1)*q.e,gy:q.y+rnd(-.3,.3),cr:0,jy:0,airT:0,moving:false,alive:false});}
+      if(this.cd<=0&&Math.abs(angDiff(this.face,q.a))<.06){q.n--;this.say=q.say;this.shoot({x:q.x+rnd(-1,1)*q.e,z:q.z+rnd(-1,1)*q.e,gy:q.y+rnd(-.3,.3),cr:0,jy:0,airT:0,moving:false,alive:false});}
       return;
     }
     if((this.sqT=(this.sqT||0)-dt)>0)return;this.sqT=.3;
     const w=this.wpn,am=this.amm(),st=this.steps[this.si];
-    if(!R.live||R.over||!R.smokes.length||fighting||this.vis.length||this.flashT>0||this.knife||this.pending||this.planting||this.defusing||!w||w===WEAPONS.awp||w===WEAPONS.scout||(am&&am.m<8)||(this.moving&&!this.walking)||this.saving||!this.canShoot())return;
+    if(!R.live||R.over||(!R.smokes.length&&!this.team.intel.size)||fighting||this.vis.length||this.flashT>0||this.knife||this.pending||this.planting||this.defusing||!w||w===WEAPONS.awp||w===WEAPONS.scout||(am&&am.m<8)||(this.moving&&!this.walking)||this.saving||!this.canShoot())return;
     const ey=hAtPlayer(this,this.x,this.z)+(this.eyU||0)+1.62-.52*(this.cr||0),S=R.smokes.filter(m=>m.r>1.2&&m.life-m.t>.8);
-    const tapa=(x,z,y)=>{const d=Math.hypot(x-this.x,z-this.z);return d>6&&d<52&&S.some(m=>segCircle(this.x,this.z,x,z,m.x,m.z,m.r*.88))&&rayBlock(this.x,this.z,ey,x,z,y)>=d;};
-    let P=null,n=0,e=0;
-    for(const [id,v] of this.team.intel){const a=R.clock-v.t;if(a>3||(P&&v.t<=P.t)||(this.sqV&&this.sqV.id===id&&v.t-this.sqV.t<2.5)||!tapa(v.x,v.z,hAtGround(v.x,v.z)+1.3))continue;P={x:v.x,z:v.z,t:v.t,id};e=.5+.45*a;n=4+Math.floor(Math.random()*5);}
+    const tapa=(x,z,y,a)=>{const d=Math.hypot(x-this.x,z-this.z);if(d<6||d>52)return 0;const f=S.some(m=>segCircle(this.x,this.z,x,z,m.x,m.z,m.r*.88));if(!f&&(a>.9||d>40||R.clock<(this.vaT||0)))return 0;return rayPen(this.x,this.z,ey,x,z,y)<d||(f?PEN.k===2:!PEN.k)?0:f?1:2;};
+    let P=null,n=0,e=0,k=0;
+    for(const [id,v] of this.team.intel){const a=R.clock-v.t;if(a>3||(P&&v.t<=P.t)||(this.sqV&&this.sqV.id===id&&v.t-this.sqV.t<2.5))continue;const f=tapa(v.x,v.z,hAtGround(v.x,v.z)+1.3,a);if(!f)continue;if(f===2){this.vaT=R.clock+rnd(2,5);if(Math.random()>.35)continue;}k=f;P={x:v.x,z:v.z,t:v.t,id};e=.5+.45*a;n=4+Math.floor(Math.random()*5);}
     if(P)this.sqV={id:P.id,t:P.t};
     else if(w.slot===1&&st&&(st.t==='hold'||st.t==='until')&&!this.moving&&(!am||am.m>15)){
       if(this.sqR!==R){this.sqR=R;this.sqN=R.clock+rnd(0,6);}if(R.clock<this.sqN)return;this.sqN=R.clock+rnd(4,11);
       const C=pasFor(this.team),L=[];let sm=0;
-      for(let k=0;k<C.L.length&&L.length<8&&k<260;k++){const i=C.L[k],x=pasX(i),z=pasZ(i);if(Math.abs(angDiff(this.lookBase,Math.atan2(x-this.x,z-this.z)))<.45&&tapa(x,z,hAtGround(x,z)+1.3)){L.push(i);sm+=C.g[i];}}
+      for(let k=0;k<C.L.length&&L.length<8&&k<260;k++){const i=C.L[k],x=pasX(i),z=pasZ(i);if(Math.abs(angDiff(this.lookBase,Math.atan2(x-this.x,z-this.z)))<.45&&tapa(x,z,hAtGround(x,z)+1.3,9)){L.push(i);sm+=C.g[i];}}
       if(!L.length)return;let u=Math.random()*sm,i=0;while(i<L.length-1&&(u-=C.g[L[i]])>0)i++;P={x:pasX(L[i]),z:pasZ(L[i])};e=1;n=3+Math.floor(Math.random()*5);
     }
     if(!P)return;
     const a=Math.atan2(P.x-this.x,P.z-this.z),ux=Math.sin(a),uz=Math.cos(a);
     for(const m of this.team.players)if(m!==this&&m.alive){const al=(m.x-this.x)*ux+(m.z-this.z)*uz;if(al>0&&al<Math.hypot(P.x-this.x,P.z-this.z)+8&&Math.abs((m.x-this.x)*uz-(m.z-this.z)*ux)<1.4)return;}
-    this.sq={x:P.x,z:P.z,y:hAtGround(P.x,P.z)+1.3,a,e,n,t:R.clock+2.6};
-  },
-  /* wallbang: com o inimigo acabado de ser ouvido/visto atrás de parede fina ou caixa, solta rajada no ponto (acerta pouco, dano reduzido) */
-  wallbang(dt){
-    const R=G.R;if(!R||!R.live||this.flashT>0||this.planting||this.defusing||this.pending)return;
-    if(this.wbCd===undefined)this.wbCd=0;this.wbCd-=dt;if(this.wbCd>0)return;
-    if(!this.canShoot())return;
-    const w=this.wpn;if(w===WEAPONS.awp&&Math.random()<.5)return;if(!w||w.slot===2||w.slot===3&&false)return;
-    let best=null,bd=1e9,bS=0,bT=0;
-    for(const v of this.team.intel.values()){
-      if(R.clock-v.t>1.1||v.src==='kill')continue;
-      const d=Math.hypot(v.x-this.x,v.z-this.z);if(d<5||d>36||d>=bd)continue;
-      /* v207c: em 3D, com a altura real de cada um. Antes a parede era medida só no plano
-         do chão: quem estava na Varanda dava rajada em quem estava embaixo (e vice-versa)
-         atravessando o piso, e o mesmo em rampas/degraus altos */
-      const eyS=hAtPlayer(this,this.x,this.z)+1.5,ve=this.team.enemy.players.find(e=>e.alive&&Math.hypot(e.x-v.x,e.z-v.z)<2.2);
-      const eyT=(ve?hAtPlayer(ve,ve.x,ve.z):hAtPlayer(this,v.x,v.z))+1.3;
-      if(Math.abs(eyT-eyS)>2.4||slabCross(this.x,this.z,eyS,v.x,v.z,eyT))continue;
-      if(rayBlock(this.x,this.z,eyS,v.x,v.z,eyT)>=d)continue;        // com linha livre a briga normal resolve
-      const wl=this.wallLen(this.x,this.z,v.x,v.z,eyS,eyT);if(wl.len>1.3||wl.runs>1)continue;
-      bd=d;best=v;bS=eyS;bT=eyT;
-    }
-    if(!best){this.wbCd=.25;return;}
-    this.wbCd=w.iv*rnd(1.1,1.7);this.sinceShot=0;this.muzzleT=.07;this.shotN=(this.shotN||0)+1;
-    {const am=this.amm();if(am&&am.m>0)am.m--;}this.face+=clamp(angDiff(this.face,Math.atan2(best.x-this.x,best.z-this.z)),-8*dt,8*dt);
-    this.say='Wallbang';
-    let hitE=null;for(const e of this.team.enemy.players){if(e.alive&&Math.hypot(e.x-best.x,e.z-best.z)<2.2){hitE=e;break;}}
-    {const y0=bS;R.tracers.push({ax:this.x,az:this.z,ay:y0,bx:best.x+rnd(-1.2,1.2),bz:best.z+rnd(-1.2,1.2),by_:bT,t:.07,side:this.team.side,by:this});}
-    G.fx.push({k:'shot',x:this.x,z:this.z,awp:w===WEAPONS.awp,wk:WK.get(w),side:this.team.side});
-
-    if(hitE&&Math.random()<.1*this.aim){hitE.hurt(w.dmg*.55,false,this,w);}
-    else if(hitE){hitE.alert={x:this.x,z:this.z,t:1.2};}
+    this.sq={x:P.x,z:P.z,y:hAtGround(P.x,P.z)+1.3,a,e,n,t:R.clock+2.6,say:k===2?'Varando':'Atirando pela smoke'};
   },
   /* de onde vem o tiro / quanto estou exposto a posições inimigas conhecidas (ao vivo + o que o time aprendeu nos rounds) */
   exposed(){
