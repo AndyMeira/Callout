@@ -2362,7 +2362,7 @@ class Player{
 
   resetEquipment(){this.pkF=null;this.ammo={};this.relT=0;this.relK=null;this.pis=false;this.back=false;this.primary=null;this.secondary=this.team.side==='T'?'glock':'usp';this.armor=0;this.helmet=false;this.kit=false;this.nades={smoke:0,flash:0,molly:0,he:0};}
   resetRound(pos){
-    this.x=pos.x;this.z=pos.z;this.hp=100;this.alive=true;this.pis=false;this.relT=0;this.relK=null;this.topUp();this.face=this.team.side==='T'?Math.PI:0;this.lookBase=this.face;
+    this.sq=this.sqV=null;this.x=pos.x;this.z=pos.z;this.hp=100;this.alive=true;this.pis=false;this.relT=0;this.relK=null;this.topUp();this.face=this.team.side==='T'?Math.PI:0;this.lookBase=this.face;
     this.steps=[];this.si=0;this.st=null;this.path=null;this.pi=0;this.pending=null;this.manual=false;
     this.upper=false;this.pathUpper=false;
     this.target=null;this.vis=[];this.reactT=0;this.cd=0;this.burst=0;this.sinceShot=9;this.flashT=0;this.utilCool=0;this.alert=null;this.visT=rnd(0,.1);
@@ -2557,6 +2557,7 @@ class Player{
     const mic=this.micro(dt,fighting);
     if(mic==='cover')fighting=false;
     if((!fighting)&&!this.ord())this.wallbang(dt);
+    this.smkSpam(dt,fighting);
     const mode=this.curMode();
     if((!fighting)&&!this.ord()&&!this.planting&&!this.defusing&&mode!=='rush'&&mode!=='save')this.reactExposure(dt);
     // só para para atirar quando o inimigo está ao alcance de uma briga; de longe segue andando (e nunca fica congelado por mais de ~4,5 s)
@@ -2618,6 +2619,7 @@ class Player{
       goal=(sl!==null?sl:this.lookBase)+gl+sw*Math.sin(R.clock*.8+this.slot*1.9+(this.team.side==='T'?0:1));}
     if(!fighting&&this.cnLook==null&&this.apz>0&&this.wpn===WEAPONS.awp&&this.cnAng!=null)goal=this.cnAng;
     if(!fighting&&this.cnLook!=null)goal=this.cnLook;
+    if(!fighting&&this.sq)goal=this.sq.a;
     const turn=(fighting?16:9)*dt,df=angDiff(this.face,goal);
     this.face+=clamp(df,-turn,turn);
     if(this.face>Math.PI)this.face-=2*Math.PI;else if(this.face<-Math.PI)this.face+=2*Math.PI;
@@ -4131,6 +4133,34 @@ Object.assign(Player.prototype,{
     const d=Math.hypot(x1-x0,z1-z0),n=Math.ceil(d/.3);let len=0,runs=0,inS=false;
     for(let i=1;i<n;i++){const t=i/n,s=solidAt(x0+(x1-x0)*t,z0+(z1-z0)*t);if(s){len+=.3;if(!inS){runs++;inS=true;}}else inS=false;}
     return {len,runs};
+  },
+  /* v310: rajada pela smoke, com bala de verdade. Nas demos 1 em cada 4 rajadas e 1 em cada 10 abates passam por uma smoke. Dois motivos: o time viu ou ouviu
+     alguém ali há pouco, ou ela tapou a passagem que ele segura. Atira onde o time acha que está (último lugar informado ou a passagem mais usada), nunca na posição real */
+  smkSpam(dt,fighting){
+    const R=G.R;let q=this.sq;
+    if(q){
+      if(fighting||this.vis.length||R.clock>q.t||q.n<=0||this.flashT>0||this.knife||this.pending||this.planting||this.defusing||!this.canShoot()||(this.moving&&!this.walking)){this.sq=null;return;}
+      if(this.cd<=0&&Math.abs(angDiff(this.face,q.a))<.06){q.n--;this.say='Atirando pela smoke';this.shoot({x:q.x+rnd(-1,1)*q.e,z:q.z+rnd(-1,1)*q.e,gy:q.y+rnd(-.3,.3),cr:0,jy:0,airT:0,moving:false,alive:false});}
+      return;
+    }
+    if((this.sqT=(this.sqT||0)-dt)>0)return;this.sqT=.3;
+    const w=this.wpn,am=this.amm(),st=this.steps[this.si];
+    if(!R.live||R.over||!R.smokes.length||fighting||this.vis.length||this.flashT>0||this.knife||this.pending||this.planting||this.defusing||!w||w===WEAPONS.awp||w===WEAPONS.scout||(am&&am.m<8)||(this.moving&&!this.walking)||this.saving||!this.canShoot())return;
+    const ey=hAtPlayer(this,this.x,this.z)+(this.eyU||0)+1.62-.52*(this.cr||0),S=R.smokes.filter(m=>m.r>1.2&&m.life-m.t>.8);
+    const tapa=(x,z,y)=>{const d=Math.hypot(x-this.x,z-this.z);return d>6&&d<52&&S.some(m=>segCircle(this.x,this.z,x,z,m.x,m.z,m.r*.88))&&rayBlock(this.x,this.z,ey,x,z,y)>=d;};
+    let P=null,n=0,e=0;
+    for(const [id,v] of this.team.intel){const a=R.clock-v.t;if(a>3||(P&&v.t<=P.t)||(this.sqV&&this.sqV.id===id&&v.t-this.sqV.t<2.5)||!tapa(v.x,v.z,hAtGround(v.x,v.z)+1.3))continue;P={x:v.x,z:v.z,t:v.t,id};e=.5+.45*a;n=4+Math.floor(Math.random()*5);}
+    if(P)this.sqV={id:P.id,t:P.t};
+    else if(w.slot===1&&st&&(st.t==='hold'||st.t==='until')&&!this.moving&&(!am||am.m>15)){
+      if(this.sqR!==R){this.sqR=R;this.sqN=R.clock+rnd(0,6);}if(R.clock<this.sqN)return;this.sqN=R.clock+rnd(4,11);
+      const C=pasFor(this.team),L=[];let sm=0;
+      for(let k=0;k<C.L.length&&L.length<8&&k<260;k++){const i=C.L[k],x=pasX(i),z=pasZ(i);if(Math.abs(angDiff(this.lookBase,Math.atan2(x-this.x,z-this.z)))<.45&&tapa(x,z,hAtGround(x,z)+1.3)){L.push(i);sm+=C.g[i];}}
+      if(!L.length)return;let u=Math.random()*sm,i=0;while(i<L.length-1&&(u-=C.g[L[i]])>0)i++;P={x:pasX(L[i]),z:pasZ(L[i])};e=1;n=3+Math.floor(Math.random()*5);
+    }
+    if(!P)return;
+    const a=Math.atan2(P.x-this.x,P.z-this.z),ux=Math.sin(a),uz=Math.cos(a);
+    for(const m of this.team.players)if(m!==this&&m.alive){const al=(m.x-this.x)*ux+(m.z-this.z)*uz;if(al>0&&al<Math.hypot(P.x-this.x,P.z-this.z)+8&&Math.abs((m.x-this.x)*uz-(m.z-this.z)*ux)<1.4)return;}
+    this.sq={x:P.x,z:P.z,y:hAtGround(P.x,P.z)+1.3,a,e,n,t:R.clock+2.6};
   },
   /* wallbang: com o inimigo acabado de ser ouvido/visto atrás de parede fina ou caixa, solta rajada no ponto (acerta pouco, dano reduzido) */
   wallbang(dt){
