@@ -671,7 +671,19 @@ function awpEye(o,q,a){
   if(v0<25)for(let r=.8;r<=2.41;r+=.8)for(let i=0;i<8;i++){const x=q.x+Math.cos(i*.785)*r,z=q.z+Math.sin(i*.785)*r;if(!clearAt(x,z,.7)||!walkable(q.x,q.z,x,z))continue;const s=see(x,z)-r*2;if(s>bs+8){bs=s;b={x,z};}}
   /* a beirada da ladeira tapa por um palmo: nesses pontos vale a altura real do olho do CS2 em pé (2,18; a nossa é 1,62) */
   if(bs<45){let c=null,cs=bs;for(const p of [q,b]){const v=see(p.x,p.z,.55);if(v>cs+10){cs=v;c={x:p.x,z:p.z,eu:.55};}}if(c)b=c;}
+  /* ângulo que só serve de longe (a fresta da porta do meio, do spawn TR): fica no ponto perto dali de onde se vê mais do caminho que o CT cruza */
+  const f=PRO_AWP1.T[IS_MIR?'mirage':'dust2'].includes(o)?awpFresta(b,a):null;if(f)b=f;
   o.see=see(b.x,b.z,b.eu);return o.eye=b;
+}
+function awpFresta(b,a){
+  const V=new Map(),an=(x,z)=>Math.abs(angDiff(a,Math.atan2(x-b.x,z-b.z)));
+  for(const P of foeRoutes('T'))for(let i=1;i<P.length;i++)for(let k=0;k<3;k++){const x=P[i-1].x+(P[i].x-P[i-1].x)*k/3,z=P[i-1].z+(P[i].z-P[i-1].z)*k/3,d=Math.hypot(x-b.x,z-b.z);if(d<VIS_AWP&&d>8&&an(x,z)<.09)V.set(Math.round(x*2)+','+Math.round(z*2),{x,z,d,y:hAtGround(x,z)+1.8});}
+  const L=[...V.values()],vis=(x,z,u,W)=>{const e=hAtGround(x,z)+1.62+u;return W.filter(q=>rayBlock(x,z,e,q.x,q.z,q.y)>=Math.hypot(q.x-x,q.z-z)-.05);},u=b.eu||0;
+  const pe=vis(b.x,b.z,u,L.filter(q=>q.d<VIS_RANGE)).length;
+  const W=L.filter(q=>q.d>=VIS_RANGE).slice(0,60);let r=null,rs=0;
+  for(let f=0;f<=8;f+=2)for(let w=-2;w<=2;w+=.5){const x=b.x+Math.sin(a)*f+Math.cos(a)*w,z=b.z+Math.cos(a)*f-Math.sin(a)*w;if(!clearAt(x,z,.6)||climbAt(x,z)||(f||w)&&!walkable(b.x,b.z,x,z))continue;
+    for(const h of u?[u]:[0,.55]){const v=vis(x,z,h,W),sc=v.length-f*.15-Math.abs(w)*.1-(h-u);if(v.length&&sc>rs){rs=sc;r={x,z,eu:h};}}}
+  return rs>pe?r:null; // senão o ângulo já serve dentro do alcance de sempre
 }
 function awpAngle(o,mx){
   let q=o&&snapPt(o[1],o[2]);if(!q)return null;const a=o[3]*Math.PI/180;q=awpEye(o,q,a);if(o.see<10)return null; // ângulo em que ele não enxerga nada: fica sem
@@ -2276,7 +2288,7 @@ function foeRoutes(side){
   return FOE_R[side]=L;
 }
 const BODY=[[1.9,0],[1.25,0],[1.25,.36],[1.25,-.36],[1.85,.22],[1.85,-.22],[.6,0]]; // altura e lado de cada pedaço do corpo (os mesmos limites que a bala acerta)
-const FOV_HALF=1.15,VIS_RANGE=74,THROW_R=52; /* v200: alcance medido nas demos: mediana 35–46, p75 ~60 (antes 40) */
+const FOV_HALF=1.15,VIS_RANGE=74,VIS_AWP=120,THROW_R=52; /* v200: alcance medido nas demos: mediana 35–46, p75 ~60 (antes 40) */
 const DIFF={easy:{react:1.25,learn:.15},normal:{react:1,learn:.5},hard:{react:.85,learn:.9}};
 
 /* RÁDIO. Cada fala tem um tipo: [voz, prioridade na tela]. A voz vem do tipo, não do texto: dá para mudar a frase sem trocar nem perder a voz.
@@ -2417,8 +2429,11 @@ class Player{
     if((s.t==='until')&&!(this.moving&&!this.walking))return true;
     return (!this.moving||(this.walking&&this.st&&this.st.jg))&&s.t==='hold'&&(!s.at||(this.st&&this.st.arrived));}
   curMode(){const s=this.steps[this.si];if(s&&s.t==='go'&&this.team.push&&this.team.side==='T'&&!this.manual&&s.mode!=='save'&&!G.R.planted)return 'rush';return s&&(s.t==='go'||s.t==='hold')?(s.mode||'run'):'run';}
+  /* até onde ele enxerga: todos até 74; o AWP com a luneta aberta, parado ou no passinho, até onde o mapa deixa a linha livre, mas só dentro da luneta (0,19 rad
+     para cada lado, a mesma janela da tela). É o tiro do spawn TR pela fresta da porta do meio */
+  get lun(){return this.wpn===WEAPONS.awp&&this.zT>.2&&(!this.moving||this.walking);}
   holdSee(e){ // linha limpa até a cabeça ou o peito, para qualquer lado que ele esteja virado (só a tela usa; ver seenByMe)
-    if(this.flashT>0||Math.hypot(e.x-this.x,e.z-this.z)>VIS_RANGE||doorBlocks(this.x,this.z,e.x,e.z))return false;
+    if(this.flashT>0||Math.hypot(e.x-this.x,e.z-this.z)>(this.lun?VIS_AWP:VIS_RANGE)||doorBlocks(this.x,this.z,e.x,e.z))return false;
     const f=this.face;this.face=Math.atan2(e.x-this.x,e.z-this.z);const v=this.canSee(e);this.face=f;if(v)return true;
     const eye=hAtPlayer(this,this.x,this.z)+(this.jy||0)+(this.eyU||0)+1.62-.52*(this.cr||0),d=Math.hypot(e.x-this.x,e.z-this.z);
     return !G.R.smokes.some(s=>s.r>1.2&&segCircle(this.x,this.z,e.x,e.z,s.x,s.z,s.r*.88))&&rayBlock(this.x,this.z,eye,e.x,e.z,hAtPlayer(e,e.x,e.z)+(e.jy||0)+1.15)>=d;
@@ -2426,7 +2441,7 @@ class Player{
   canSee(e){
     if(this.flashT>0)return false;
     const dx=e.x-this.x,dz=e.z-this.z,d=Math.hypot(dx,dz);
-    if(d>VIS_RANGE)return false;
+    if(d>VIS_RANGE&&!(d<VIS_AWP&&this.lun&&Math.abs(angDiff(this.face,Math.atan2(dx,dz)))<.19))return false;
     if(d>7&&Math.abs(angDiff(this.face,Math.atan2(dx,dz)))>FOV_HALF)return false;
     if(doorBlocks(this.x,this.z,e.x,e.z))return false;
     /* T3: visão 3D — mesma geometria da bala. Mureta esconde quem está agachado atrás dela
@@ -2528,7 +2543,7 @@ class Player{
     if((!fighting)&&!this.ord()&&!this.planting&&!this.defusing&&mode!=='rush'&&mode!=='save')this.reactExposure(dt);
     // só para para atirar quando o inimigo está ao alcance de uma briga; de longe segue andando (e nunca fica congelado por mais de ~4,5 s)
     const tgd=fighting?Math.hypot(this.target.x-this.x,this.target.z-this.z):0;
-    let stop=fighting&&(mode!=='rush'||this.wpn===WEAPONS.awp&&tgd>9)&&mode!=='save'&&tgd<(this.wpn===WEAPONS.awp?80:40);
+    let stop=fighting&&(mode!=='rush'||this.wpn===WEAPONS.awp&&tgd>9)&&mode!=='save'&&tgd<(this.wpn===WEAPONS.awp?VIS_AWP:40);
     if(stop){this.freezeT=(this.freezeT||0)+dt;if(this.freezeT>4.5){stop=false;if(this.freezeT>6.2)this.freezeT=0;}}
     else this.freezeT=Math.max(0,(this.freezeT||0)-dt*2);
     if(mic==='strafe')stop=true;
@@ -5250,7 +5265,7 @@ class Team{
       }
     }
     if(this.side==='T'&&R.planted&&R.bomb.defuser&&R.bomb.defuser.alive&&G.now-(this.mollyAt||-99)>6&&!R.fires.some(f=>Math.hypot(f.x-R.bomb.x,f.z-R.bomb.z)<4)){
-      const th=this.alive().filter(p=>p.nades.molly>0&&!p.target&&Math.hypot(p.x-R.bomb.x,p.z-R.bomb.z)<THROW_R-2).sort((a,b)=>Math.hypot(a.x-R.bomb.x,a.z-R.bomb.z)-Math.hypot(b.x-R.bomb.x,b.z-R.bomb.z))[0];
+      const th=this.alive().filter(p=>p.nades.molly>0&&!p.target&&!(p.saving&&p.manual)&&Math.hypot(p.x-R.bomb.x,p.z-R.bomb.z)<THROW_R-2).sort((a,b)=>Math.hypot(a.x-R.bomb.x,a.z-R.bomb.z)-Math.hypot(b.x-R.bomb.x,b.z-R.bomb.z))[0];
       if(th){this.mollyAt=G.now;this.give(th,[util('molly',{x:R.bomb.x,z:R.bomb.z})],{insert:true,delay:.15});comm(this,th.name,'Molotov na bomba!','warn');}
     }
     if(R.planted&&this.side==='CT'&&R.bomb.state==='planted')this.rtPrep();
