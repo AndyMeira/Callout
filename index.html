@@ -2697,7 +2697,7 @@ class Player{
     if(this.tradeT>0)this.tradeT-=dt;
     if(!t)return false;
     if(this.team.mode==='save'||this.curMode()==='save'){
-      if(Math.hypot(t.x-this.x,t.z-this.z)>14&&!(this.wpn===WEAPONS.awp&&this.zT>.2))return false; // v250: guardando, mas parado com o scope aberto em cima do inimigo: atira
+      if(Math.hypot(t.x-this.x,t.z-this.z)>14&&!(this.wpn===WEAPONS.awp&&this.zT>.2)&&!((this.stillT||0)>.3||t.target===this&&Math.abs(angDiff(this.face,Math.atan2(t.x-this.x,t.z-this.z)))<.52))return false; // guardando, não puxa briga enquanto corre; parado no esconderijo, ou já visto e de frente, atira (prós: 86%)
     }
     this.reactT-=dt;
     if(this.meleeTick(t,dt))return true;
