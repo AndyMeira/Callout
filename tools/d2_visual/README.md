@@ -9,6 +9,7 @@ Gera `d2-full.bin` e `d2-lite.bin` (malha oficial simplificada, cor por material
 4. `mkbin.py`: tira fios/postes/vegetação, simplifica (fast_simplification), converte para coordenadas do jogo,
    pinta por material, marca o id de textura de cada vértice (classe pelo nome do nó) e separa o que fica sobre a rua (teto/arco).
    Uso: `python3 mkbin.py dust2|mirage`. Precisa de `gridnow_*.json` (grade do jogo: S, HT) e `navH_*.npy`.
+   v315: peça em que o jogador pisa (degrau, piso) não é simplificada quando isso abre buraco no chão. Usa `grade_*.json` (`grade.js dust2|mirage`: chão do jogo por célula, nos dois andares).
 5. `mkgame.py dust2|mirage`: fica só com a parte "base", compacta vértices e comprime (deflate-raw) → `d2-*.bin` / `mir-*.bin`.
 6. `packtex.py`: com as partes do `pak01` do CS2 que têm as texturas (baixadas pelo `steam-user`), decodifica as texturas de cor
    (Source2Viewer-CLI `-d`), reduz para 512², realça o detalhe e monta uma tira vertical em JPEG → `d2-tex.jpg`, `mir-tex.jpg`

@@ -42,6 +42,18 @@ pal=[('crate.*painted',(110,140,160)),('plaster_blue|blue',(150,172,190)),('salm
      ('blend|ground|asphalt|floortile|brick_ground|curb',(196,176,140)),('trim|merlon|arch|column|bracket|frame|window',(215,200,170)),('',(205,182,145))]
 DROP='nomerge\\d+_(?:dust_\\d+[a-z]?|steam_|lightshaft_)|tree|branches|cables|electric|telephone|wire|power_pole|antenna|insulator|palm|weeds|sagebrush|sumac|agave|grass|plant|pottery|small_rocks|garbage|wire_attach'
 LITE='|trim|merlon|bracket|window|bars|lantern|lamp|dish|ac_unit|sign|satellite|rubble|debris|piles_small|cable|pipe|vent|chain'
+PISO=json.load(open(f'grade_{MP}.json')) # altura do chão do jogo por célula, nos dois andares (tools/d2_visual/grade.js)
+PS=[np.array(PISO['S0']),np.array(PISO['S1'])];PH=[np.array(PISO['P0']),np.array(PISO['P1'])]
+def pisa(G,I): # células andáveis em que esta peça é o chão (até 0,5 da altura do jogo)
+    T=G[I].astype(float);c=(T[:,:,[0,2]]+76.8)/.6-.5;e1=c[:,1]-c[:,0];e2=c[:,2]-c[:,0];det=e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]
+    up=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0])[:,1]>0;lo=np.maximum(0,np.ceil(c.min(1)-.02)).astype(int);hi=np.minimum(255,np.floor(c.max(1)+.02)).astype(int);o=set()
+    for t in np.nonzero(up&(np.abs(det)>1e-7)&(hi>=lo).all(1))[0]:
+        X,Z=np.meshgrid(np.arange(lo[t,0],hi[t,0]+1),np.arange(lo[t,1],hi[t,1]+1));dx=X-c[t,0,0];dz=Z-c[t,0,1];a=(dx*e2[t,1]-dz*e2[t,0])/det[t];b=(e1[t,0]*dz-e1[t,1]*dx)/det[t]
+        M=(a>=-.02)&(b>=-.02)&(a+b<=1.02);y=(T[t,0,1]+a*(T[t,1,1]-T[t,0,1])+b*(T[t,2,1]-T[t,0,1]))[M]
+        for k,v in zip((Z*256+X)[M],y):
+            for L in (0,1):
+                if PS[L][k]==0 and abs(PH[L][k]-v)<.5:o.add(int(k)+L*65536)
+    return o
 for tag,extra in (('full',''),('lite',LITE)):
     pos=[];col=[];idx=[];mid=[];off=0
     for n,V,I in O:
@@ -49,13 +61,20 @@ for tag,extra in (('full',''),('lite',LITE)):
         base=re.search('_s_cb_|blocklight|_s_mesh|blend|ground|asphalt|floortile|plaster|_c\\d+_s_',n)
         V,I=weld(V,I)
         if not base and len(I)>=60:
+            V0,I0=V,I
             try:V,I=fs.simplify(V.astype(np.float32),I.astype(np.int32),target_reduction=0.9,agg=7)
             except Exception:pass
+            if len(I0)<=400 and I is not I0: # peça em que se pisa (degrau, piso): se a simplificação abriu buraco no chão, vai a original
+                a,b_=pisa(game(V0),I0),pisa(game(V),I)if len(I) else set()
+                f=len({k%65536 for k in a-b_})
+                if f>=4:V,I=V0,I0;print(tag,'inteira',n,len(I),'faces,',f,'células')
         if len(I)==0:continue
         used=np.unique(I);m=-np.ones(len(V),int);m[used]=np.arange(len(used));V=V[used];I=m[I]
         G=game(V);c=next(cc for pat,cc in pal if re.search(pat,n));mi=matid(n)
         pos.append(G.astype(np.float32));col.append(np.tile(np.array(c,np.uint8),(len(G),1)));mid.append(np.full(len(G),mi,np.uint8));idx.append((I+off).astype(np.uint32));off+=len(G)
     pos=np.vstack(pos);col=np.vstack(col);mid=np.concatenate(mid);I3=np.vstack(idx);ov=overhead(pos,I3)
+    T=pos[I3];ch=np.nonzero(ov&(np.ptp(T[:,:,1],axis=1)<.6))[0]
+    piso=[t for t in ch if pisa(pos,I3[t:t+1])];ov[piso]=False;print(tag,'piso que ia embora como telhado:',len(piso)) # sacada, laje: se o jogador pisa ali, é chão
     idx=np.concatenate([I3[~ov].ravel(),I3[ov].ravel()]);nb=int((~ov).sum())*3
     print(tag,'teto/arcos',int(ov.sum()),'tris')
     q=np.round((pos+np.array([80,20,80]))/np.array([160,60,160])*65535).clip(0,65535).astype(np.uint16)
