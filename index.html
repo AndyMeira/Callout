@@ -8431,7 +8431,7 @@ const SMK_L=5,SMK_M=new THREE.MeshBasicMaterial({color:0x23262b,transparent:true
 /* v236: LUNETA. Só o lance: o AWP do seu time está parado e cravado e alguém entra na mira (ou o time acabou de ver ou ouvir alguém
    bem ali): a visão dele aparece no canto. v240: fica enquanto ele segue cravado (2,5 s sem alvo, 1,8 s depois do tiro) e some logo que ele larga a mira.
    v250: vale em qualquer aparelho; no lento a imagem é guardada e redesenhada a cada poucos quadros (S.nf), em vez de a janela sumir. É a mesma cena desenhada de novo, só nesse quadrinho */
-const SCP={cut:null,p:null,on:0,off:0,k:0,sh:null,tg:null,ang:0,pit:0,cam:new THREE.PerspectiveCamera(14,1,.4,320),el:null,sky:new THREE.Color(0xa9bccb)};
+const SCP={lv:{},cut:null,p:null,on:0,off:0,k:0,sh:null,tg:null,ang:0,pit:0,cam:new THREE.PerspectiveCamera(14,1,.4,320),el:null,sky:new THREE.Color(0xa9bccb)};
 SCP.cam.layers.enable(3);SCP.cam.layers.enable(4);
 function scopeShot(f){if(f.by&&f.by===SCP.p)SCP.sh={t:0,hit:!!f.hit,v:f.by.target||SCP.tg};}
 function scopeTick(dt){
@@ -8451,18 +8451,30 @@ function scopeTick(dt){
   S.k+=((S.on?1:0)-S.k)*Math.min(1,dt*12);
   S.age=(S.age||0)+dt;let e=S.el;
   if(!e){if(!S.on)return;e=S.el=document.createElement('div');e.id='scope';e.innerHTML='<i></i><b></b><span></span>';$('hud').appendChild(e);}
-  e.style.display=S.on?'':'none';if(!S.on)return;
+  e.style.display=S.on?'':'none';if(!S.on){S.bb=null;return;}
+  if(!S.bb||S.bb.w!==innerWidth||S.bb.h!==innerHeight){const r=e.getBoundingClientRect();S.bb={l:r.left,r:r.right,t:r.top,b:r.bottom,w:innerWidth,h:innerHeight};}
   const q=S.p;if(q.target&&q.target.alive&&!S.sh)S.tg=q.target;
-  const t=S.sh?S.sh.v:q.target,ey=hAtPlayer(q,q.x,q.z)+(q.jy||0)+(q.eyU||0)+1.85-(q.cr||0)*.5;
+  const t=S.sh?S.sh.v:q.target,ey=hAtPlayer(q,q.x,q.z)+(q.jy||0)+(q.eyU||0)+1.7-(q.cr||0)*.52;
   let a=q.face,d=26,ty;
   if(t){d=Math.hypot(t.x-q.x,t.z-q.z)||1;const b=Math.atan2(t.x-q.x,t.z-q.z);if(S.sh||Math.abs(angDiff(q.face,b))<.4)a=b;ty=hAtPlayer(t,t.x,t.z)+(t.alive?1.35:.95);}
-  else{for(let r=6;r<60;r+=2){if(solidAt(q.x+Math.sin(a)*r,q.z+Math.cos(a)*r))break;d=r;}ty=hAtGround(q.x+Math.sin(a)*d,q.z+Math.cos(a)*d)+1.35;}
+  else{ // esperando: a câmera aponta para o ponto que ele vigia (emerge); sem um, para o lugar mais longe que enxerga nessa direção. Antes a altura vinha da grade e a janela mostrava chão ou parede
+    const g=q.emG,b=g&&g.ok&&g.b;
+    if(b&&Math.hypot(g.x-q.x,g.z-q.z)<2&&Math.abs(angDiff(a,Math.atan2(b.x-q.x,b.z-q.z)))<.14){d=Math.hypot(b.x-q.x,b.z-q.z);ty=hAtGround(b.x,b.z)+1.35;}
+    else{let F=S.lg;if(!F||F.p!==q||Math.hypot(F.x-q.x,F.z-q.z)>.4||Math.abs(angDiff(F.a,a))>.04){F=S.lg={p:q,x:q.x,z:q.z,a,d:6,y:ey-.2};
+        for(let r=60;r>=6;r-=2){const x=q.x+Math.sin(a)*r,z=q.z+Math.cos(a)*r;if(Math.abs(x)>75||Math.abs(z)>75||solidTall(x,z))continue;const y=hAtGround(x,z)+1.35;if(rayBlock(q.x,q.z,ey,x,z,y)>=r-.05){F.d=r;F.y=y;break;}}}
+      d=F.d;ty=F.y;}}
   S.ang+=angDiff(S.ang,a)*Math.min(1,dt*16);S.pit+=(Math.atan2(ty-ey,d)-S.pit)*Math.min(1,dt*10);
   const rec=S.sh?Math.exp(-S.sh.t*7)*.018:0,sw=.0012,n=G.now||0,aa=S.ang+Math.sin(n*1.3)*sw,pp=S.pit+Math.sin(n*1.9)*sw+rec,C=S.cam;
-  const fv=clamp(2*Math.atan(3.1/d)*57.3,7,22);C.fov+=(fv-C.fov)*Math.min(1,dt*8);C.near=t?Math.max(.4,d*.45):clamp(d*.2,.4,6); // com alvo, o que está bem na frente da luneta não tapa a visão
+  const fv=clamp(2*Math.atan(3.1/d)*57.3,7,22);C.fov+=(fv-C.fov)*Math.min(1,dt*8);C.near=t?clamp(d*.1,.4,2):.4; // com alvo, a beirada em que ele se apoia não tapa a visão
   C.updateProjectionMatrix();
-  C.position.set(q.x+Math.sin(aa)*.5,ey,q.z+Math.cos(aa)*.5);C.lookAt(q.x+Math.sin(aa)*20,ey+Math.tan(pp)*19.5,q.z+Math.cos(aa)*20);
+  C.position.set(q.x,ey,q.z);C.lookAt(q.x+Math.sin(aa)*20,ey+Math.tan(pp)*20,q.z+Math.cos(aa)*20);
   const tx=q.name+(S.sh?(S.sh.v&&!S.sh.v.alive?' · abate':S.sh.hit?' · '+(q.lastHit?q.lastHit.p+' −'+q.lastHit.d+'%':'acertou'):' · errou'):'');if(e._t!==tx){e._t=tx;e.lastChild.textContent=tx;}
+}
+/* v317: na janela só aparece quem o AWP pode ver: linha livre até ele, com a mesma conta da visão do bot (some 0,15 s depois, para não piscar na beirada).
+   Antes aparecia inimigo atrás da parede, e parecia que ele não atirava. Só desenho; a smoke é desenhada por cima */
+function lunVe(q,e){
+  const d=Math.hypot(e.x-q.x,e.z-q.z),eye=hAtPlayer(q,q.x,q.z)+(q.jy||0)+(q.eyU||0)+1.62-.52*(q.cr||0),hd=hAtPlayer(e,e.x,e.z)+(e.jy||0)+(e.eyU||0)+2.0*(1-.3*(e.cr||0))-.15;
+  return !doorBlocks(q.x,q.z,e.x,e.z)&&(rayBlock(q.x,q.z,eye,e.x,e.z,hd)>=d||!!q.bodyPt(e,eye,d,1));
 }
 function scopeRender(){
   const S=SCP;if(!S.on||!S.el)return;
@@ -8472,6 +8484,7 @@ function scopeRender(){
   if(n>1&&S.tx&&S.tx.image.width===w&&S.tx.image.height===h&&S.tp===S.p&&!(S.sh&&S.sh.t<.05)&&++S.fr<n){ // repete a última imagem
     renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.setViewport(x0,y0,r.width,r.height);renderer.render(S.qs,S.qc);
     renderer.setViewport(0,0,c.width,c.height);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;return;}
+  const oc=S.p.team.enemy.players.filter(e=>e.alive&&meshes[e.id]&&meshes[e.id].g.visible&&!(lunVe(S.p,e)?S.lv[e.id]=G.now:G.now-(S.lv[e.id]||-9)<.15)).flatMap(e=>[meshes[e.id].g,meshes[e.id].tring]).filter(o=>o&&o.visible);for(const o of oc)o.visible=false;
   if(m)m.g.visible=false;S.cam.updateMatrixWorld();smkPass(S.cam,[x0*pr,y0*pr,r.width*pr,r.height*pr]);if(S.cut)S.cut.value=99;scene.background=S.sky;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
   renderer.setScissorTest(true);renderer.setScissor(r.left-c.left,c.bottom-r.bottom,r.width,r.height);renderer.setViewport(r.left-c.left,c.bottom-r.bottom,r.width,r.height);
   renderer.render(scene,S.cam);
@@ -8485,7 +8498,7 @@ function scopeRender(){
     renderer.copyFramebufferToTexture(new THREE.Vector2(Math.floor(x0*pr),Math.floor(y0*pr)),S.tx);
   }
   renderer.setScissorTest(false);renderer.setViewport(0,0,c.width,c.height);
-  if(m)m.g.visible=vis;if(S.cut)S.cut.value=1.1;scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
+  for(const o of oc)o.visible=true;if(m)m.g.visible=vis;if(S.cut)S.cut.value=1.1;scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
 }
 function renderScene(){
   /* luzes valem para todas as camadas (senão o boneco sai preto); as luzes são fixas, basta uma vez */
@@ -9743,7 +9756,9 @@ function renderWorld(dt){
       const far=Math.hypot(camera.position.x-p.x,camera.position.y,camera.position.z-p.z)>(QUAL==='low'?32:64);
       if(m.far!==far){m.far=far;for(const o of m.det)o.visible=!far;}
     }
-    const gy=hAtPlayer(p,p.x,p.z)+(p.jy||0);m.g.position.set(p.x,gy,p.z);m.g.rotation.set(0,p.face,0);
+    /* degrau, caixa ou queda: o chão muda até 2 u de um passo para o outro; o desenho sobe e desce em ~0,1 s em vez de aparecer lá */
+    const g0=hAtPlayer(p,p.x,p.z),gd=g0-(m.g0===undefined?g0:m.g0),gm=m.gf||0;m.g0=g0;m.gf=!p.alive||Math.abs(gd)>3?0:gm-Math.sign(gm)*Math.min(Math.abs(gm),(dt||0)*(12+Math.abs(gm)*4))-(Math.abs(gd)>.35?gd:0);
+    const gy=g0+(p.jy||0)+m.gf;m.g.position.set(p.x,gy,p.z);m.g.rotation.set(0,p.face,0);
     {const Rr=G.R,ins=!!(Rr&&p.alive&&Rr.smokes&&Rr.smokes.some(s=>s.r>1.2&&Math.hypot(s.x-p.x,s.z-p.z)<s.r*.85&&(s.y==null||Math.abs(s.y-gy)<4)));
       const ly=!p.alive?0:ins?SMK_L:(p.team.side==='CT'?SIL_L.CT:SIL_L.T); // corpo no chão é cenário: sem silhueta através de parede
       if(m.inSm!==ly){m.inSm=ly;const LY=ly;m.g.traverse(o=>o.layers.set(LY));}}
@@ -9852,7 +9867,9 @@ function renderWorld(dt){
     else _v.set(p.x,gy+3.7,p.z).project(camera);
     if(_v.z>1||Math.abs(_v.x)>1.2||Math.abs(_v.y)>1.2){m.tag.style.display='none';continue;}
     m.tag.style.display='block';
-    m._px=Math.round((_v.x+1)/2*window.innerWidth);m._py=Math.round((1-_v.y)/2*window.innerHeight);TAGS.push(m);
+    m._px=Math.round((_v.x+1)/2*window.innerWidth);m._py=Math.round((1-_v.y)/2*window.innerHeight);
+    {const b=SCP.bb;if(b&&m._px>b.l-22&&m._px<b.r+22&&m._py>b.t&&m._py<b.b+24){m.tag.style.display='none';continue;}} // só o nome que cairia em cima da luneta aberta
+    TAGS.push(m);
     const own2=p.team===G.human&&!G.demo;
     {const cn_='tag '+(own2?'own':'foe')+(own2&&G.sel.has(p.slot)?' sel':'')+(p.alive?'':' dead')+(gone?' gone':'');if(m._cn!==cn_){m._cn=cn_;m.tag.className=cn_;}}
     if(!m._tc){m._tc=1;m.tag.style.setProperty('--me',COLCSS[p.team.side]);m.tag.style.setProperty('--foe',COLCSS[p.team.side]);}
