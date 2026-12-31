@@ -1298,17 +1298,8 @@ function smoothWallHT(){
       HT[k]=n?sum/n:cp[k];}}
 }
 smoothWallHT();
-function hAtGround(x,z){
-  const fc=(x+HALF)/CELL-.5,fr=(z+HALF)/CELL-.5,c0=Math.floor(fc),r0=Math.floor(fr),tc=fc-c0,tr=fr-r0;
-  const g=(c,r)=>HT[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))];
-  return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;
-}
-function hAtUpper(x,z){
-  if(!HTU)return hAtGround(x,z);
-  const fc=(x+HALF)/CELL-.5,fr=(z+HALF)/CELL-.5,c0=Math.floor(fc),r0=Math.floor(fr),tc=fc-c0,tr=fr-r0;
-  const g=(c,r)=>HTU[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))];
-  return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;
-}
+function hAtGround(x,z){return altG(HT,x,z);}
+function hAtUpper(x,z){return altG(HTU||HT,x,z);}
 /* v187: piso REAL (malha oficial, 30 cm) perto da altura da grade — olho e
    corpo na altura certa em escada, varanda, caixa; a grade 2D errava até 1,5 m */
 /* resolução da visão 3D (voxel) no plano: VXN×VXN células de VXC m */
@@ -1319,11 +1310,7 @@ function flAt(x,z){const F=REAL.fl;if(!F)return null;
   const fx=(x+76.8)/VXC-.5,fz=(z+76.8)/VXC-.5,c0=Math.floor(fx),r0=Math.floor(fz),tx=fx-c0,tz=fz-r0;
   let s=0,w=0;for(let i=0;i<4;i++){const c=c0+(i&1),r=r0+(i>>1);if(c<0||r<0||c>=VXN||r>=VXN)continue;const v=F[r*VXN+c];if(v!==v)continue;const ww=((i&1)?tx:1-tx)*((i>>1)?tz:1-tz)+1e-4;s+=v*ww;w+=ww;}
   return w>0?s/w:null;}
-function hAtL(L,x,z){
-  const H=ML.H[L],fc=(x+HALF)/CELL-.5,fr=(z+HALF)/CELL-.5,c0=Math.floor(fc),r0=Math.floor(fr),tc=fc-c0,tr=fr-r0;
-  const g=(c,r)=>H[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))];
-  return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;
-}
+function hAtL(L,x,z){return altG(ML.H[L],x,z);}
 function hAtPlayer(p,x,z){
   if(ML){const L=p?(p.L|0):CURL,h=hAtL(L,x,z),f=REAL.fl?flAt(x,z):null;return f!==null&&Math.abs(f-h)<1.6?f:h;}
   if(!IS_MIR&&REAL.ctSlabGrid&&x>2&&x<38&&z>-66&&z<-28)return hAtLayer(x,z,!!(p&&p.upper));
@@ -1343,14 +1330,11 @@ function hAtLayer(x,z,up){
   const g=(c,r)=>{const kk=Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c));const h=v(kk);return Math.abs(h-base)>1.35?base:h;};
   return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;
 }
-function hAt(x,z){
-  let h=hAtGround(x,z);
-  if(!IS_MIR&&x>-46&&x<-27&&z>-62&&z<-52){ // só perto da janela (Dust2)
-    const fc=(x+HALF)/CELL-.5,fr=(z+HALF)/CELL-.5,c0=Math.floor(fc),r0=Math.floor(fr),tc=fc-c0,tr=fr-r0;
-    const g=(c,r)=>HCL_H[CLIMB[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))]];
-    h+=(g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;
-  }
-  return h;
+function hAt(x,z){const h=hAtGround(x,z);return !IS_MIR&&x>-46&&x<-27&&z>-62&&z<-52?h+hAtJan(x,z):h;}
+function hAtJan(x,z){ // só perto da janela (Dust2)
+  const fc=(x+HALF)/CELL-.5,fr=(z+HALF)/CELL-.5,c0=Math.floor(fc),r0=Math.floor(fr),tc=fc-c0,tr=fr-r0;
+  const g=(c,r)=>HCL_H[CLIMB[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))]];
+  return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;
 }
 const solidAt=(x,z)=>solidCell(Math.floor((x+HALF)/CELL),Math.floor((z+HALF)/CELL));
 
@@ -1746,9 +1730,10 @@ let FOLGA=new Map(),FOL_S=null,FOL_T=null;
 function folga(){if(FOL_S===solid)return FOL_T;let t=FOLGA.get(FOL_S=solid);if(t)return FOL_T=t;t=FOL_T=new Uint8Array(N*N);
   for(let r=2;r<N-2;r++)for(let c=2;c<N-2;c++){let o=1;for(let a=-2;a<=2&&o;a++)for(let b=-2;b<=2;b++)if(solid[(r+a)*N+c+b]>0){o=0;break;}t[r*N+c]=o;}
   FOLGA.set(solid,t);return t;}
+function altB(H,c0,r0,tc,tr){const g=(c,r)=>H[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))];return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;} // beira do mapa
 function altG(H,x,z){
   const fc=(x+HALF)/CELL-.5,fr=(z+HALF)/CELL-.5,c0=Math.floor(fc),r0=Math.floor(fr),tc=fc-c0,tr=fr-r0;
-  if(c0<0||r0<0||c0>N-2||r0>N-2){const g=(c,r)=>H[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))];return (g(c0,r0)*(1-tc)+g(c0+1,r0)*tc)*(1-tr)+(g(c0,r0+1)*(1-tc)+g(c0+1,r0+1)*tc)*tr;}
+  if(c0<0||r0<0||c0>N-2||r0>N-2)return altB(H,c0,r0,tc,tr);
   const k=r0*N+c0;return (H[k]*(1-tc)+H[k+1]*tc)*(1-tr)+(H[k+N]*(1-tc)+H[k+N+1]*tc)*tr;
 }
 function walkable(ax,az,bx,bz,upper){
@@ -1956,8 +1941,12 @@ const CT_BLOCK_H=9.5; // altura da estrutura sobre o spawn CT (fundo ~8 m até o
    através do piso). Bloqueio volta distância no chão um pouco menor que d. */
 function rayVox(ax,az,ay,bx,bz,by,d){
   const V=REAL.vox,L=Math.hypot(d,by-ay);if(L<.75)return 1e9;
-  const st=Math.min(VXS,VXD*.7)/L,t1=1-.35/L;
-  for(let t=.35/L;t<=t1;t+=st){const x=ax+(bx-ax)*t,z=az+(bz-az)*t,y=ay+(by-ay)*t;
+  const st=Math.min(VXS,VXD*.7)/L,t1=1-.35/L,dx=bx-ax,dz=bz-az,dy=by-ay;
+  if(Math.abs(ax)<76&&Math.abs(az)<76&&Math.abs(bx)<76&&Math.abs(bz)<76&&ay>-2.9&&by>-2.9){ // as duas pontas dentro do mapa (quase sempre): o meio também está, dispensa conferir a borda a cada passo
+    for(let t=.35/L;t<=t1;t+=st){const l=(ay+dy*t+3)/VXD|0;
+      if(l<VXL&&(V[(((az+dz*t+76.8)/VXC|0)*VXN+((ax+dx*t+76.8)/VXC|0))*VXW+(l>>5)]>>>(l&31))&1)return t*d-.01;}
+    return 1e9;}
+  for(let t=.35/L;t<=t1;t+=st){const x=ax+dx*t,z=az+dz*t,y=ay+dy*t;
     const c=Math.floor((x+76.8)/VXC),r=Math.floor((z+76.8)/VXC);if(c<0||r<0||c>=VXN||r>=VXN)return t*d-.01;
     const l=Math.floor((y+3)/VXD);if(l<0)return t*d-.01;
     if(l<VXL&&(V[(r*VXN+c)*VXW+(l>>5)]>>>(l&31))&1)return t*d-.01;}
@@ -2407,6 +2396,16 @@ class Player{
     this.team=team;this.slot=slot;this.name=name;this.aim=aim;this.react=react*TUNE.react;this.id=team.id+slot;this.rating=rating||0;this.est=!!est;this.prof=(typeof PROF!=='undefined'&&PROF[name==='huNter-'?'huNter_':name])||{o:.5,c:.5};
     this.money=START_MONEY;this.k=0;this.d=0;this.dmg=0;this.hsK=0;this.ast=0;this.fa=0;this.clN=0;this.clW=0;this.rnds=0;this.kastN=0;this.mk=[0,0,0,0,0,0];
     this.resetEquipment();this.x=0;this.z=0;this.alive=false;this.hp=100;this.face=0;
+    /* todo campo que o jogador ganha durante a partida nasce aqui, na mesma ordem: com os dez iguais por dentro, o navegador acha cada campo direto
+       (cada um ganhava os seus numa ordem, virava dez tipos diferentes e toda leitura era uma procura). Campo novo de Player entra nesta lista */
+      this.L=this._cg=this._lg=this._lgT=this._lk=this._ls=this._rt=this._sp=this._us=this._wf=this._ws=this._wt=this.abG=this.abK=this.abN=this.abR=this.abT=this.acT=
+      this.apA=this.apK=this.apQ=this.apR=this.awpShot=this.chkA=this.chkDir=this.chkJump=this.chkLook=this.chkN=this.chkT0=this.climbUp=this.cn=this.cnAng=this.cnLook=
+      this.covHold=this.crHold=this.cw=this.deathSeen=this.diedAt=this.diedMv=this.diedX=this.diedZ=this.eg=this.emG=this.euP=this.expo=this.expoCv=this.fbAt=this.fbAtR=
+      this.fbR=this.fbT=this.fireRe=this.flWarn=this.flashAtT=this.fy=this.gdB=this.gdT=this.gsN=this.gsR=this.guK=this.guN=this.hitS=this.hitZ=this.hopA=this.hx=
+      this.jmpV=this.jmpW=this.killBy=this.knT=this.knife=this.lastHit=this.lbR=this.lbT_=this.lootSkip=this.lostA=this.lowCall=this.lpS=this.memAt=this.memR=this.olA=
+      this.olT=this.opn=this.paG=this.pk=this.pkCd=this.ptE=this.quiet=this.rcM=this.rcR=this.relTot=this.rot=this.rtS=this.rtW=this.sMv=this.saveAt=this.scA=this.scQ=
+      this.seenBy=this.shotFrom=this.shotN=this.slG=this.soOuve=this.sqN=this.sqR=this.supUntil=this.tOff=this.wsk=this.xg=this.zT=undefined;
+      this.eyU=this.zW=this.crTmr=this.sqT=this.apC=this.apT=this.exT=this.fireW=this.freezeT=this.lootT=this.noFoeT=this.nwB=this.olH=this.peT=this.scT=this.sdT=this.stillT=this.opAge=this.vbT=this.apz=this.climbGo=this.climbT=this.cnWait=this.nwT=this.swapT=0; // relógios: só se pergunta se passaram de zero (nascer número evita criar um objeto a cada passo)
   }
   get isIgl(){return IGL_NAMES.has(this.name);}
   get role(){return ROLE_LABEL[this.team.side][this.slot];}
@@ -2698,7 +2697,7 @@ class Player{
      O ângulo fica preso: só troca depois de um tempo e se mudou de verdade, para a mira não balançar */
   miraAndando(dt){
     if(!this.moving||this.holding||this.knife||this.planting||this.defusing||this.flashT>0||this.wpn.rng>=300||this.curMode()==='save'){this.olA=null;return null;}
-    const R=G.R;let v=null,vd=40;for(const [id,q] of this.team.intel){if(q.src==='kill'||R.clock-q.t>3)continue;const d=Math.hypot(q.x-this.x,q.z-this.z);if(d<vd){vd=d;v=q;}}
+    const R=G.R;let v=null,vd=40;for(const q of this.team.intel.values()){if(q.src==='kill'||R.clock-q.t>3)continue;const d=Math.hypot(q.x-this.x,q.z-this.z);if(d<vd){vd=d;v=q;}}
     if(!v&&this.alert){v=this.alert;vd=Math.hypot(v.x-this.x,v.z-this.z);}
     if(v){this.olH=0;if(vd<25)return vd>1.5?this.olA=Math.atan2(v.x-this.x,v.z-this.z):null;const a=this.expectAng(dt);if(a!==null)return this.olA=a;}
     this.olH=(this.olH||0)-dt;
@@ -3117,6 +3116,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     const aw=this.wpn===WEAPONS.awp,ct=!aw&&this.team.side==='CT'&&!G.R.planted;
     if(!st.jg)st.jg={w:rnd(.2,.9),m:null,home:{x:this.x,z:this.z}};
     const J=st.jg;
+    if(!J.tr&&this.trVivo()){J.tr=1;J.w*=.35;J.esc=st.esc;}
     if(this.target||this.alert||this.vis.length){J.m=null;J.w=Math.max(J.w,.6);return;}
     if(J.m){const dx=J.m.x-this.x,dz=J.m.z-this.z,d=Math.hypot(dx,dz),sp=this.speed('walk')*(J.m.v||1)*dt;J.m.t-=dt;
       if(d<.08||J.m.t<=0){J.m=null;J.w=ct?Math.random()<CTP?rnd(.8,2.2):rnd(0,.3):aw?rnd(.25,1.1):Math.random()<.07?rnd(.9,2.2):rnd(0,.35);}
@@ -3124,6 +3124,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(walkable(this.x,this.z,nx,nz,this.pathUpper)){this.x=nx;this.z=nz;this.moving=true;this.walking=true;this.moveAng=Math.atan2(dx,dz);}else{J.m=null;J.w=rnd(.4,1.2);}}
       return;}
     if((J.w-=dt)>0)return;
+    if(this.trVivo()){this.vivoTR(J,look);return;}
     const passo=(x,z,r)=>{if(!ct)return {x,z,t:1.3};const v=Math.random()<CTR?1:rnd(CTV,.8);return {x,z,v,t:r/(3.6*v)+.6};};
     if(Math.hypot(this.x-J.home.x,this.z-J.home.z)>.9){J.m=passo(J.home.x,J.home.z,Math.hypot(this.x-J.home.x,this.z-J.home.z));return;}
     const lk=look?resolve(look):null,base=lk?Math.atan2(lk.x-this.x,lk.z-this.z):this.face,sd0=Math.random()<.5?1:-1;
@@ -3131,6 +3132,22 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
       if(clearAt(tx,tz,.7)&&(!lk||Math.hypot(lk.x-tx,lk.z-tz)>45||gridLOS(tx,tz,lk.x,lk.z))){J.m=passo(tx,tz,r);return;}}
     if(ct)for(let i=0;i<4;i++){const pa=base+Math.PI/2+i*Math.PI/2+rnd(-.6,.6),r=rnd(.35,.8),tx=this.x+Math.sin(pa)*r,tz=this.z+Math.cos(pa)*r; // canto apertado: meio passo para onde couber
       if(clearAt(tx,tz,.6)&&walkable(this.x,this.z,tx,tz,this.pathUpper)){J.m=passo(tx,tz,r);return;}}
+    J.w=rnd(.3,.8);
+  }
+  /* TR antes do plant (menos o AWP): o alvo da call muitas vezes já não aparece do ponto onde ele parou, nenhum lugar "via o alvo" e ele congelava (7 a 12% do tempo).
+     Agora vale até onde a vista alcança daquele lado. Passo curto e devagar, sem barulho, sempre perto do ponto e sem perder essa vista */
+  trVivo(){return this.team.side==='T'&&!G.R.planted&&this.wpn!==WEAPONS.awp;}
+  vivoTR(J,look){
+    const H=J.home,W=this.speed('walk'),vai=(x,z,v)=>{J.m={x,z,v,t:Math.hypot(x-this.x,z-this.z)/(W*v)+.4};};
+    if(J.vk!==look){J.vk=look;J.vl=null;const q=look?resolve(look):null;
+      if(q){if(gridLOS(H.x,H.z,q.x,q.z))J.vl=q;
+        else{const d=Math.hypot(q.x-H.x,q.z-H.z);let L=0;for(let k=3;k<d;k+=1.5){if(!gridLOS(H.x,H.z,H.x+(q.x-H.x)*k/d,H.z+(q.z-H.z)*k/d))break;L=k;}if(L>5)J.vl={x:H.x+(q.x-H.x)*L/d,z:H.z+(q.z-H.z)*L/d};}}}
+    if(Math.hypot(this.x-H.x,this.z-H.z)>.9){vai(H.x,H.z,rnd(.35,.8));return;}
+    const lk=J.vl,base=lk?Math.atan2(lk.x-this.x,lk.z-this.z):this.face,sd=Math.random()<.5?1:-1;
+    for(const [a,r] of [[1.57,rnd(1.1,2.2)],[-1.57,rnd(1.1,2.2)],[1.57,rnd(.4,.9)],[-1.57,rnd(.4,.9)],[2.5,rnd(.4,1.1)],[-2.5,rnd(.4,1.1)]]){
+      const pa=base+sd*a+rnd(-.3,.3),x=this.x+Math.sin(pa)*r,z=this.z+Math.cos(pa)*r;
+      if(!clearAt(x,z,.7)||!walkable(this.x,this.z,x,z,this.pathUpper)||climbAt(x,z)||lk&&Math.hypot(lk.x-x,lk.z-z)<45&&!gridLOS(x,z,lk.x,lk.z)||J.esc&&gridLOS(x,z,J.esc.x,J.esc.z)||this.team.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-x,q.z-z)<1.3))continue;
+      vai(x,z,r<.9?rnd(.28,.5):rnd(.4,.8));return;}
     J.w=rnd(.3,.8);
   }
   pkTry(){
@@ -3382,8 +3399,8 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
      if(c0||c1)sp*=.6;}
     if(G.R.fires.length&&(!(G.R.clock<(this.atr||0))&&(G.R.fireAt(this.x+ux*3,this.z+uz*3)||G.R.fireAt(this.x+ux,this.z+uz)))){
       this.fireW=(this.fireW||0)+dt;
-      if(!this.fireRe){this.fireRe=1;const e=this.path[this.path.length-1];this.setPath(e.x,e.z,true);return false;} // tenta contornar o fogo
-      if(this.fireW<(5.5)){this.say='Esperando o fogo';return false;}
+      if(!this.fireRe){this.fireRe=1;if(this.st)this.st.ev=null;const e=this.path[this.path.length-1];this.setPath(e.x,e.z,true);return false;} // tenta contornar o fogo
+      if(this.fireW<(5.5)){this.say='Esperando o fogo';if(this.st)this.vela(dt);return false;} // espera viva, no passo de lado, em vez de virar estátua na porta
       if(this.fireW>=(5.5)&&this.fireW<(5.6)){const e=this.path[this.path.length-1];this.setPath(e.x,e.z,true);this.fireW=5.6;}
       this.say='Atravessando o fogo';this.atr=G.R.clock+2;
       if(this.fireW>7)this.fireW=0;
@@ -3605,6 +3622,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         if(!st.p){st.p=1;this.setPath(s.x,s.z,true);}
         if(!st.done){this.say='Recuando p/ cobertura';if(this.followPath(dt,false,'rush')||st.t>5){st.done=true;st.t=0;if(s.look)this.lookBase=Math.atan2(s.look.x-this.x,s.look.z-this.z);}break;}
         this.say='Segurando a cobertura';
+        if(this.trVivo()){st.esc=s.look;this.vivo(dt,st,null);} // recuado: mexe-se sem voltar para a vista de quem o fez recuar
         if(this.covHold){this.covHold=0;if(this.team.side==='CT'&&!R.planted){s.dur=rnd(3.5,5);s.vb=1;}}
         if(s.vb&&!R.planted&&st.t<9&&st.t>=s.dur-.1&&!this.team.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-this.x,q.z-this.z)<14))s.dur=st.t+.5; // espera o colega chegar antes de abrir de novo
         if(st.t>=s.dur){this.afterCover(s);this.next();}
@@ -3679,13 +3697,14 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
           const ent=this.team.players.filter(q=>q!==this&&q.alive&&!q.manual&&!q.target&&rs(q));
           if(ent.length){
             const dm=Math.min(...ent.map(q=>Math.hypot(tg.x-q.x,tg.z-q.z)));
-            if(dm>18){st.fg=(st.fg||0)+dt;this.say='Esperando a entrada p/ flash';st.wind=st.t-Math.min(.35,st.t-st.wind);break;}
+            if(dm>(st.fm||1e9)-1.5)st.fs=(st.fs||0)+dt;else{st.fm=dm;st.fs=0;} // ninguém chegando mais perto há 1,5 s: quem entra também está parado (muitas vezes esperando esta flash), então joga
+            if(dm>18&&st.fs<=1.5){st.fg=(st.fg||0)+dt;this.say='Esperando a entrada p/ flash';st.wind=st.t-Math.min(.35,st.t-st.wind);if(st.pt===undefined)this.vela(dt);break;}
           }
         }
         const man=this.manual&&s.src!=='auto'; // v271: ordem sua é a granada que você pediu; a que o bot decide sozinho durante a sua call passa pelas travas
         if(!st.thrown&&!man){const w=this.team.utilClash(this,s.kind,tg);
           if(w>8){this.say='Guardo a '+UNAME[s.kind]+' (tem smoke ali)';this.next();break;}
-          if(w>0){this.say='Esperando o fogo acabar p/ smoke';st.wind=st.t-Math.min(.35,st.t-st.wind);break;}}
+          if(w>0){this.say='Esperando o fogo acabar p/ smoke';st.wind=st.t-Math.min(.35,st.t-st.wind);if(st.pt===undefined)this.vela(dt);break;}}
         if((!st.thrown)&&!man&&this.team.sitBlocks(s.kind,tg)){this.say='Guardo a '+UNAME[s.kind]+' (não é aqui)';this.next();break;}
         // segurança: colega perto do alvo (ou defusando/plantando ali) cancela HE/molotov; flash em área dominada pelo próprio time é guardada
         if((!st.thrown)&&!man&&this.team.utilUnsafe(this,s.kind,tg,!!s.pro||(s.src!=='auto'&&this.team.side==='T'&&!!this.team.execd))){this.say='Guardo a '+UNAME[s.kind]+' (colega na área)';this.next();break;}
@@ -3709,7 +3728,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
             ||(s.kind==='molly'&&this.team.mem.some(m=>Math.hypot(m.x-tg.x,m.z-tg.z)<(7)))
             ||(s.kind==='flash'&&(this.team.players.filter(q=>q!==this&&q.alive&&Math.hypot(q.x-this.x,q.z-this.z)<14).length>=2&&this.team.execd&&Math.hypot(tg.x-SITE_CENTER[this.team.execd].x,tg.z-SITE_CENTER[this.team.execd].z)<22))
             ||(s.kind==='he'&&Rr.smokes.some(sm=>sm.side!==this.team.side&&Math.hypot(sm.x-tg.x,sm.z-tg.z)<7));
-          if(!why){this.say='Esperando motivo p/ '+UNAME[s.kind];if(st.w0===undefined)st.w0=st.t;if(st.t-st.w0>3.2){this.next();}else st.wind=st.t-Math.min(.35,st.t-st.wind);break;}
+          if(!why){this.say='Esperando motivo p/ '+UNAME[s.kind];if(st.w0===undefined)st.w0=st.t;if(st.t-st.w0>3.2){this.next();}else{st.wind=st.t-Math.min(.35,st.t-st.wind);if(st.pt===undefined)this.vela(dt);}break;}
         }
         if((!st.thrown&&s.kind!=='smoke'&&!this.manual&&s.src!=='auto')&&this.team.swept(tg.x,tg.z,12,6)&&!this.team.hotNear(tg.x,tg.z)){
           this.say='Área já varrida, guardo a '+UNAME[s.kind];this.next();break;
@@ -5831,6 +5850,7 @@ class Team{
     const pickThrower=(kind,x,z,minD,maxD,safeR,o)=>{
       if((kind!=='smoke')&&!(o&&o.bypass)&&!this.utilEv(kind,x,z)){return null;}
       if((!(o&&o.bypass))&&this.sitBlocks(kind,{x,z})){return null;}
+      if(kind==='smoke'&&this.utilClash(null,kind,{x,z})>0)return null; // o nosso fogo ainda queima ali: pede a smoke depois, sem tirar ninguém do posto para esperar
       if((kind!=='smoke')&&!(o&&o.bypass)&&this.swept(x,z,12,6)&&!this.hotNear(x,z))return null;
       let best=null,bd=1e9;
       for(const p of alive){
@@ -6036,7 +6056,7 @@ class Team{
       if(dead&&ts.length>=1&&alive.length>=2){
         const far=ts.some(v=>MC.longFar.includes(nearestPlace(v.x,v.z)));
         const spot=far?MC.longSpotFar:MC.longSpotNear,pt=PLACES[spot];
-        if(pt&&!used(pt.x,pt.z)){
+        if(pt&&!used(pt.x,pt.z)&&!(this.utilClash(null,'smoke',pt)>0)){
           const th=pickThrower('smoke',pt.x,pt.z,8,THROW_R-3,0,{bypass:true});
           if(th){cd.ctdef=R.clock+10;throwIt(th,'smoke',pt.x,pt.z,6);if(this.isHuman)comm(this,th.name,'Smoke em '+spot+', segura '+MC.lgTxt+'!','you');return;}
           /* ninguém com linha direta: o mais perto com smoke corre até um ponto de arremesso, joga e volta */
@@ -6065,7 +6085,7 @@ class Team{
       const hot=[...this.intel.values()].filter(v=>R.clock-v.t<25);
       let pick_=null;
       for(const [spot,lane] of LANES){
-        const pt=PLACES[spot];if(!pt||used(pt.x,pt.z))continue;
+        const pt=PLACES[spot];if(!pt||used(pt.x,pt.z)||this.utilClash(null,'smoke',pt)>0)continue;
         const n=hot.filter(v=>lane.includes(nearestPlace(v.x,v.z))).length;
         if(n>0&&(!pick_||n>pick_.n))pick_={spot,pt,n};
       }
@@ -6969,8 +6989,8 @@ Object.assign(Team.prototype,{
   /* "varrido": o time viu a área há pouco tempo e não havia ninguém (sem inimigo avistado/ouvido ali depois) */
   swept(x,z,maxAge,r){
     this.swInit();const R=G.R;
-    for(const [dx,dz] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){
-      const px=x+dx,pz=z+dz;if(solidAt(px,pz))continue;
+    for(let i=0;i<5;i++){ // o ponto e os quatro lados
+      const px=i===1?x+r:i===2?x-r:x,pz=i===3?z+r:i===4?z-r:z;if(solidAt(px,pz))continue;
       if(this.swAge(px,pz)>maxAge)return false;
     }
     for(const v of this.intel.values())if(R.clock-v.t<maxAge&&Math.hypot(v.x-x,v.z-z)<r+4)return false;
@@ -7518,7 +7538,7 @@ function newRound(){
       const R=this;
       R.clock+=dt;
       if(R.planted)R.bomb.t-=dt;else R.timeLeft=Math.max(0,ROUND_T-R.clock);
-      for(const p of G.teams[0].players.concat(G.teams[1].players))p.update(dt);
+      for(const t of G.teams)for(const p of t.players)p.update(dt);
       for(const t of G.teams)t.update(dt);
       // projéteis
       for(let i=R.projs.length-1;i>=0;i--){
@@ -8036,8 +8056,8 @@ function simNade(kind,x0,z0,y0,vx,vy,vz,lite){
       if(sx&&!sz){vx=-vx*.45;vz*=.45;nx=x;}else if(sz&&!sx){vz=-vz*.45;vx*=.45;nz=z;}else{vx=-vx*.45;vz=-vz*.45;nx=x;nz=z;}
       vy*=.45;if(Math.hypot(vx,vz)>1.2)bn.push({t,x:nx,z:nz,w:1});
     }
-    { // lateral da laje / do prédio sobre o spawn: bate e volta
-      const sb=REAL.vox?null:nadeSlab(nx,nz),pb=sb&&nadeSlab(x,z),inB=(q,yy)=>yy>q.bot&&yy<q.top-.05;
+    if(!REAL.vox){ // lateral da laje / do prédio sobre o spawn: bate e volta
+      const sb=nadeSlab(nx,nz),pb=sb&&nadeSlab(x,z),inB=(q,yy)=>yy>q.bot&&yy<q.top-.05;
       if(sb&&inB(sb,ny)&&inB(sb,y)&&(sb.solid||!pb||pb.solid)){ // entrou de lado, na altura do bloco
         vx=-vx*.34;vz=-vz*.34;nx=x;nz=z;vy*=.7;if(Math.hypot(vx,vz)>1.2)bn.push({t,x:nx,z:nz,w:1});
       }
@@ -8132,7 +8152,7 @@ function proThrow(kind,p,tg,far){
 function luNade(l){const s=simNade(l.k,l.x,l.z,hAt(l.x,l.z)+l.h,l.vx,l.vy,l.vz);s.err=Math.hypot(s.x-l.tx,s.z-l.tz);return s;}
 const ARC=new Map();
 function arcOK(x0,z0,x1,z1,kind){
-  const fz=kind==='flash'||kind==='he',k=(fz?'f':'')+[x0,z0,x1,z1].map(Math.round).join();let v=ARC.get(k);if(v!==undefined)return v;v=false;
+  const fz=kind==='flash'||kind==='he',R=Math.round,k=(((R(x0)+128)*256+R(z0)+128)*256+R(x1)+128)*512+(R(z1)+128)*2+(fz?1:0);let v=ARC.get(k);if(v!==undefined)return v;v=false;
   const d=Math.hypot(x1-x0,z1-z0),jp=!fz&&d>18?40/HU:0,y0=hAt(x0,z0)+NADE_EYE+jp,y1=hAt(x1,z1)+(fz?1.2:.3);
   for(const T of fz?[clamp(d/22,.5,1.5),1.1,1.55]:[clamp(d/22,.5,2.3),1.6,2.4,3.2,4,4.8]){
     const vx=(x1-x0)/T,vz=(z1-z0)/T,vy=(y1-y0)/T+.5*NADE_G*T;if(Math.hypot(vx,vy,vz)>NADE_V)continue;
@@ -9204,7 +9224,9 @@ function ragPose(m){
 function syncMeshes(){
   // recria quando times mudam (nova partida / troca de lado)
   for(const k in meshes){if(k==='_for'){continue;}const m=meshes[k];scene.remove(m.g);scene.remove(m.ring);if(m.tring)scene.remove(m.tring);scene.remove(m.line);scene.remove(m.dest);m.line.geometry.dispose();m.dest.geometry.dispose();m.tag.remove();delete meshes[k];}
-  for(const t of G.teams)for(const p of t.players)meshes[p.id]=makeMesh(p);
+  for(const t of G.teams)for(const p of t.players)meshes[p.id]=Object.assign(makeMesh(p),{ // campos que o desenho acrescenta: todos os bonecos iguais por dentro (ver Player)
+    det:undefined,far:undefined,g0:undefined,inSm:undefined,rag:undefined,wz:undefined,mvK:undefined,lx:undefined,lz:undefined,slZ:undefined,fF:undefined,hipY:undefined,stepT:undefined,bkw:undefined,im:undefined,_go:undefined,_px:undefined,_py:undefined,_cn:undefined,_tc:undefined,lastLabel:undefined,_w:undefined,_hw:undefined,hpc:undefined,sxt:undefined,_h:undefined,_rk:undefined,_up:undefined,_sv:undefined,_tx:undefined,_ty:undefined,
+    gf:0,hl:0,lean:0,rk:0,wl:0,rel:0,vx:0,vz:0,ck:0,ak:0,runK:0,mzT:0,_oy:0,shotN:0,relT:0,mvA:0});
   meshes._for=G.teams.map(t=>t.id+t.side).join();
 }
 function ensureMeshes(){
@@ -9801,6 +9823,7 @@ function impStep(I,dt){
   for(let k=0;k<n;k++)for(let i=0;i<8;i++){I.v[i]+=(-IMP_W*IMP_W*I.x[i]-2*IMP_Z*IMP_W*I.v[i])*h;I.x[i]+=I.v[i]*h;}
 }
 function renderWorld(dt){
+  const LT=window.innerWidth,AT=window.innerHeight; // lidos uma vez, antes de mexer nas etiquetas: perguntar o tamanho depois de cada uma fazia o navegador refazer o layout a cada boneco
   ensureMeshes();fxWarm();
   const R=G.R;if(!R)return;
 
@@ -9929,7 +9952,7 @@ function renderWorld(dt){
     else _v.set(p.x,gy+3.7,p.z).project(camera);
     if(_v.z>1||Math.abs(_v.x)>1.2||Math.abs(_v.y)>1.2){m.tag.style.display='none';continue;}
     m.tag.style.display='block';
-    m._px=Math.round((_v.x+1)/2*window.innerWidth);m._py=Math.round((1-_v.y)/2*window.innerHeight);
+    m._px=Math.round((_v.x+1)/2*LT);m._py=Math.round((1-_v.y)/2*AT);
     {const b=SCP.bb;if(b&&m._px>b.l-22&&m._px<b.r+22&&m._py>b.t&&m._py<b.b+24){m.tag.style.display='none';continue;}} // só o nome que cairia em cima da luneta aberta
     TAGS.push(m);
     const own2=p.team===G.human&&!G.demo;
