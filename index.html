@@ -2717,13 +2717,23 @@ class Player{
   /* andando de fuzil, SMG ou pistola: informação de até 3 s manda (perto, direto nela; longe, onde ele vai aparecer); sem ela, o ângulo dos prós.
      O ângulo fica preso: só troca depois de um tempo e se mudou de verdade, para a mira não balançar */
   miraAndando(dt){
-    if(!this.moving||this.holding||this.knife||this.planting||this.defusing||this.flashT>0||this.wpn.rng>=300||this.curMode()==='save'){this.olA=null;return null;}
-    const R=G.R;let v=null,vd=40;for(const q of this.team.intel.values()){if(q.src==='kill'||R.clock-q.t>3)continue;const d=Math.hypot(q.x-this.x,q.z-this.z);if(d<vd){vd=d;v=q;}}
+    if(!this.moving||this.holding||this.knife||this.planting||this.defusing||this.flashT>0||this.wpn.rng===300||this.curMode()==='save'){this.olA=null;return null;}
+    const R=G.R,lun=this.wpn.rng>300;let v=null,vd=40;for(const q of this.team.intel.values()){if(q.src==='kill'||R.clock-q.t>3)continue;const d=Math.hypot(q.x-this.x,q.z-this.z);if(d<vd){vd=d;v=q;}}
     if(!v&&this.alert){v=this.alert;vd=Math.hypot(v.x-this.x,v.z-this.z);}
-    if(v){this.olH=0;if(vd<25)return vd>1.5?this.olA=Math.atan2(v.x-this.x,v.z-this.z):null;const a=this.expectAng(dt);if(a!==null)return this.olA=a;}
-    this.olH=(this.olH||0)-dt;
-    if(this.olH<=0||this.olA==null){let a=this.olhar();if(a===null)a=this.moveAng;if(this.olA==null||Math.abs(angDiff(this.olA,a))>.2){this.olA=a;this.olH=rnd(.5,.8);}else this.olH=.25;}
+    if(v){this.olH=0;if(vd<25&&!lun)return vd>1.5?this.olA=Math.atan2(v.x-this.x,v.z-this.z):null;const a=this.expectAng(dt);if(a!==null)return this.olA=lun?this.vao(a):a;}
+    this.olH=(this.olH||0)-dt;if(lun&&this.olH>.3&&this.olH<=.55&&this.olA!=null&&(!this.aberto(this.olA)||Math.abs(angDiff(this.moveAng,this.olA))>2.3))this.olH=0;
+    if(this.olH<=0||this.olA==null){let a=this.olhar();if(a===null)a=this.moveAng;if(lun){if(Math.abs(angDiff(this.moveAng,a))>2.1){a=this.abre();if(a===null||Math.abs(angDiff(this.moveAng,a))>2.1)a=this.moveAng;}a=this.vao(a);}if(this.olA==null||Math.abs(angDiff(this.olA,a))>.2){this.olA=a;this.olH=rnd(.5,.8);}else this.olH=.25;}
     return this.olA;
+  }
+  /* de AWP ou scout a mira não fica na parede colada: se o ângulo dá em parede a menos de 6,5 u, vai para o vão mais perto dele (até 75°). E não corre de costas: ângulo a mais de 120° do passo fica para quem vem atrás, ele olha a próxima passagem que vai abrir */
+  aberto(a){
+    const x=this.x+Math.sin(a)*6.5,z=this.z+Math.cos(a)*6.5,e=hAtPlayer(this,this.x,this.z)+1.62-.52*(this.cr||0);let y=hAtGround(x,z)+1.5;if(Math.abs(y-e)>3)y=e;
+    return rayBlock(this.x,this.z,e,x,z,y)>=6.45;
+  }
+  vao(a){
+    if(this.aberto(a))return a;const s=angDiff(a,this.olA!=null?this.olA:this.moveAng)<0?-1:1;
+    for(let k=1;k<=10;k++)for(const q of [s,-s])if(Math.abs(angDiff(this.moveAng,a+q*k*.13))<2.1&&this.aberto(a+q*k*.13))return a+q*(k*.13+.04);
+    return a;
   }
   /* quem anda de arma na mão mira o ângulo perigoso, não o caminho: para onde os prós olham naquele lugar e rumo; sem dado, a passagem mais usada que vai abrir nos próximos passos */
   olhar(){
@@ -3771,10 +3781,11 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
             pl_=planNade(s.kind,this.x,this.z,tg.x,tg.z,T0,yE);
             if((!pl_||pl_.err>2.5)&&!st.sp){st.sp=1;const q=nadeSpot(s.kind,this,tg);if(q){this.setPath(q.x,q.z,true);st.spot=st.t+2.5;break;}}
             if(s.opn&&(!pl_||pl_.err>2.5)){this.say='Sem ângulo para a '+UNAME[s.kind];this.next();break;} // abertura da tática: arco que passa de verdade ou nada (opnTick tenta de outro ponto)
-            if(!pl_||pl_.err>2.5){const gt=hAt(tg.x,tg.z)+NADE_R;let bc=1e9;
-              for(const TT of (s.kind==='flash'||s.kind==='he'?[1,1.3,1.6,2]:[clamp(d/22,1,2.6),2.2,2.8,3.4,4])){const vx=(tg.x-this.x)/TT,vz=(tg.z-this.z)/TT,vy=(gt-yE+.5*NADE_G*TT*TT)/TT,path=[];if(bc<1e9&&Math.hypot(vx,vy,vz)>36)continue;let c=0;
+            if(!pl_||pl_.err>2.5){const gt=hAt(tg.x,tg.z)+NADE_R;let bc=1e9;if(!man)pl_=null;
+              for(const TT of (s.kind==='flash'||s.kind==='he'?[1,1.3,1.6,2]:[clamp(d/22,1,2.6),2.2,2.8,3.4,4])){const vx=(tg.x-this.x)/TT,vz=(tg.z-this.z)/TT,vy=(gt-yE+.5*NADE_G*TT*TT)/TT,path=[];if((!man||bc<1e9)&&Math.hypot(vx,vy,vz)>(man?36:NADE_V))continue;let c=0;
                 for(let k=0;k<=Math.ceil(TT*30);k++){const t=Math.min(TT,k/30),q={t,x:this.x+vx*t,y:yE+vy*t-.5*NADE_G*t*t,z:this.z+vz*t};path.push(q);if(voxS(q.x,q.y,q.z))c++;}
-                if(c<bc){bc=c;pl_={path,bn:[{t:TT,x:tg.x,z:tg.z,w:0,s:8}],T:TT,x:tg.x,z:tg.z,y:gt};}}}
+                if(c<bc&&(man||c<3)){bc=c;pl_={path,bn:[{t:TT,x:tg.x,z:tg.z,w:0,s:8}],T:TT,x:tg.x,z:tg.z,y:gt};}}
+              if(!pl_){this.say='Sem ângulo para a '+UNAME[s.kind];this.next();break;}} // nem força de braço nem parede no meio: sem arco que dê, guarda a granada (ordem sua segue como era)
             if(this.airT<=0)this.airT=.55;this.say='Lineup '+UNAME[s.kind]+' '+nearestPlace(tg.x,tg.z);
           }else {
             let okk=false;
@@ -4317,11 +4328,10 @@ Object.assign(Player.prototype,{
     const trade=tm.players.some(q=>q!==this&&q.alive&&Math.hypot(q.x-this.x,q.z-this.z)<24);
     let k=null;
     if((intelNear||dgNear)&&n.he>0&&d>HE_R+3&&!mateAt(HE_R))k='he';
-    else if((intelNear||dgNear)&&n.molly>0&&d>9&&!mateAt(6))k='molly';
+    else if([...tm.intel.values()].some(v=>R.clock-v.t<4&&Math.hypot(v.x-tgt.x,v.z-tgt.z)<10)&&n.molly>0&&d>9&&!mateAt(6))k='molly'; // o ponto está no caminho dele: fogo ali só com inimigo visto ou ouvido agora, senão ele se tranca atrás do próprio molotov
     else if(n.flash>0&&(trade||!unswept||Math.random()<.5)&&!mateAt(10))k='flash';
     else if(n.smoke>0&&(intelNear||dgNear||side==='T'&&tm.execd)&&!mateAt(3)&&d>12)k='smoke';
     else if(n.he>0&&d>HE_R+3&&!mateAt(HE_R)&&Math.random()<.8)k='he';
-    else if(n.molly>0&&d>9&&!mateAt(6)&&Math.random()<.7)k='molly';
     else if(n.smoke>0&&d>14&&!mateAt(3)&&Math.random()<.4)k='smoke';
     if(!k||tm.horaRsv(k))return;
     this.utilCool=R.clock+1.2;
