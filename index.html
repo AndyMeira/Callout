@@ -9564,13 +9564,36 @@ function spawnPop(x,z,color,size,dur){
 }
 /* v184: compila de antemão os materiais dos efeitos (senão a 1ª granada
    compila shader no meio do round e o jogo dá um tranco) */
+/* explosão da HE e da C4 no celular: bola de fogo que vira fumaça escura, poeira rente ao chão e a marca no piso. Uma chamada de desenho por explosão e uma para
+   todas as marcas; o movimento é todo da placa de vídeo e o sorteio é próprio (não gasta o da partida). Na qualidade alta já havia poeira e marca */
+const EXN=34,EX={L:[],m:null,q:[],R:null};
+function exMesh(){
+  let sd=11;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;},g=new THREE.BufferGeometry(),P=[],A=[],B=[],I=[];
+  for(let i=0;i<EXN;i++){const ch=i<18,a=i*2.4+rn()*.6,r=ch?.5+rn()*.5:.1+rn()*.42,y=ch?.04:.1+rn()*.6; // 18 de poeira no chão, 16 no miolo
+    for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(x,z,0);A.push(Math.cos(a)*r,y,Math.sin(a)*r,ch?0:1);B.push((ch?.24:.27)*(.7+.6*((i*7)%5)/4),a);}
+    const k=i*4;I.push(k,k+1,k+2,k,k+2,k+3);}
+  g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('a',new THREE.Float32BufferAttribute(A,4));g.setAttribute('b',new THREE.Float32BufferAttribute(B,2));g.setIndex(I);
+  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{map:{value:smokeTex},p:{value:0},s:{value:1}},
+    vertexShader:`attribute vec4 a;attribute vec2 b;uniform float p,s;varying vec2 u;varying vec4 c;
+      void main(){float e=1.-exp(-5.*p),hot=a.w*(1.-smoothstep(.04,.3,p));vec3 o=vec3(a.x,a.y,a.z)*s*(.25+.75*e);o.y+=a.w*p*s*.35;
+        float z=s*b.x*(.5+.9*e);vec4 m=modelViewMatrix*vec4(o,1.);m.xy+=position.xy*z;m.z+=1.5;
+        u=position.xy*.5+.5;c.rgb=mix(a.w>.5?vec3(.3,.27,.24)*(.75+.5*fract(b.y*3.)):vec3(.72,.62,.48)*(.9+.2*fract(b.y*3.)),mix(vec3(1.,.36,.06),vec3(1.,.86,.45),fract(b.y*5.)),hot);c.a=(a.w>.5?.8:.6)*(1.-smoothstep(.2,1.,p))*smoothstep(0.,.03,p);gl_Position=projectionMatrix*m;}`,
+    fragmentShader:'uniform sampler2D map;varying vec2 u;varying vec4 c;void main(){vec2 v=u*2.-1.;float d=length(v),t=texture2D(map,u).a*(1.-smoothstep(.35,.98,d));gl_FragColor=vec4(c.rgb*(1.+.28*(v.y-v.x*.6)),c.a*t);}'}));
+  m.frustumCulled=false;m.renderOrder=5;m.visible=false;scene.add(m);return m;}
+function exWarm(){EX.o=new THREE.Object3D();for(let i=0;i<2;i++)EX.L.push({m:exMesh(),t:9,d:1});
+  EX.m=new THREE.InstancedMesh(scorchGeo,new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,opacity:.8,depthWrite:false}),10);EX.m.count=0;EX.m.frustumCulled=false;EX.m.renderOrder=1;scene.add(EX.m);}
+function exGo(x,z,r,d){if(NOGL||QUAL!=='low'||!EX.m)return;
+  const o=EX.L[0].t/EX.L[0].d>EX.L[1].t/EX.L[1].d?EX.L[0]:EX.L[1],y=hAt(x,z);o.t=0;o.d=d;o.m.position.set(x,y+.3,z);o.m.material.uniforms.s.value=r;
+  EX.q.push([x,y+.07,z,r*.62]);if(EX.q.length>10)EX.q.shift();exMarca();}
+function exMarca(){const o=EX.o;EX.q.forEach((q,i)=>{o.position.set(q[0],q[1],q[2]);o.rotation.set(-Math.PI/2,0,q[0]*7);o.scale.setScalar(q[3]);o.updateMatrix();EX.m.setMatrixAt(i,o.matrix);});EX.m.count=EX.q.length;EX.m.instanceMatrix.needsUpdate=true;}
+function exStep(dt){if(!EX.m)return;if(EX.R!==G.R){EX.R=G.R;EX.q=[];EX.m.count=0;}EX.m.visible=EX.m.count>0;for(const o of EX.L){const v=o.t<o.d;o.m.visible=v;if(v){o.m.material.uniforms.p.value=o.t/o.d;o.t+=dt;}}}
 let fxWarmed=false,fxKeep=null; // fxKeep segura os materiais para o shader compilado não ser apagado
-function fxWarm(){if(fxWarmed||NOGL)return;fxWarmed=true;const tmp=[];bldInit();
+function fxWarm(){if(fxWarmed||NOGL)return;fxWarmed=true;const tmp=[];bldInit();exWarm();for(const o of EX.L)o.m.visible=true;
   const add=o=>{o.position.set(0,-50,0);scene.add(o);tmp.push(o);};
   add(new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false})));
   add(new THREE.Mesh(SMK_GEO,smkMat()));
   add(new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
-  add(new THREE.Sprite(new THREE.SpriteMaterial({map:flameTex,transparent:true,depthWrite:false})));
+  getFire(0).position.y=-50;
   add(new THREE.Mesh(scorchGeo,new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,depthWrite:false})));
   add(new THREE.Mesh(shockGeo,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})));
   add(new THREE.Mesh(sparkGeo,new THREE.MeshBasicMaterial({transparent:true})));
@@ -9818,11 +9841,27 @@ function getProj(i){
 function camFocus(x,z,d,t){cam.focus={x,z,d,t};}
 const fireMeshes=[];
 const FL_N=38;
-function getFire(i){if(!fireMeshes[i]){const g=new THREE.Group();
-  const base=new THREE.Mesh(new THREE.CircleGeometry(1,28),new THREE.MeshBasicMaterial({map:glowTex,color:0xff7a1a,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));base.rotation.x=-Math.PI/2;base.position.y=.12;g.add(base);
-  const fls=[];for(let k=0;k<FL_N;k++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:flameTex,color:new THREE.Color().setHSL(.07+Math.random()*.05,1,.62),transparent:true,depthWrite:false}));
-    const a=Math.random()*6.283,r=Math.sqrt(Math.random())*.92;sp.userData={ox:Math.cos(a)*r,oz:Math.sin(a)*r,ph:Math.random()*6.28,sp:9+Math.random()*9,h:.7+Math.random()*.7*(1-r*.5)};sp.renderOrder=5;g.add(sp);fls.push(sp);}
-  g.userData={base,fls,smk:0,sc:false};scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
+/* fogo da molotov: poça queimando com borda irregular e línguas de fogo num desenho só (eram 38 chamadas, agora 2). As labaredas sobem num ruído contínuo, sem piscar */
+let FIRE_G=null,FIRE_N=null;
+function fireGeo(){if(FIRE_G)return FIRE_G;let sd=5;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;},P=[],A=[],I=[],n=64,d=new Uint8Array(n*n);
+  for(const [f,w] of [[8,.62],[16,.38]]){const v=Array.from({length:f*f},rn),h=t=>t*t*(3-2*t);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const X=x*f/n,Y=y*f/n,i=X|0,j=Y|0,a=h(X-i),b=h(Y-j),q=(i,j)=>v[(j%f)*f+i%f];
+    d[y*n+x]+=255*w*((q(i,j)*(1-a)+q(i+1,j)*a)*(1-b)+(q(i,j+1)*(1-a)+q(i+1,j+1)*a)*b);}}
+  FIRE_N=new THREE.DataTexture(d,n,n,THREE.LuminanceFormat);FIRE_N.wrapS=FIRE_N.wrapT=THREE.RepeatWrapping;FIRE_N.magFilter=FIRE_N.minFilter=THREE.LinearFilter;FIRE_N.needsUpdate=true;
+  const L=[];for(let k=0;k<FL_N;k++){const r=Math.sqrt((k+.5)/FL_N)*.9,a=k*2.4;L.push([Math.cos(a)*r,Math.sin(a)*r,rn(),(.75+.55*rn())*(1.15-r*.55)]);}L.sort((a,b)=>a[1]-b[1]); // de trás para a frente
+  L.forEach((l,k)=>{for(const [x,y] of [[-.5,0],[.5,0],[.5,1],[-.5,1]]){P.push(x,y,0);A.push(...l);}I.push(k*4,k*4+1,k*4+2,k*4,k*4+2,k*4+3);});
+  FIRE_G=new THREE.BufferGeometry();FIRE_G.setAttribute('position',new THREE.Float32BufferAttribute(P,3));FIRE_G.setAttribute('a',new THREE.Float32BufferAttribute(A,4));FIRE_G.setIndex(I);return FIRE_G;}
+function fireMats(){const g=fireGeo(),mix={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor},U={n:{value:FIRE_N},t:{value:0},r:{value:1},k:{value:1}};
+  const base=new THREE.Mesh(scorchGeo,new THREE.ShaderMaterial({...mix,uniforms:U,vertexShader:'varying vec2 u;void main(){u=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform sampler2D n;uniform float t,k;varying vec2 u;void main(){float q=texture2D(n,u*.55+.3).r,e=texture2D(n,u*.9+vec2(t*.05,-t*.07)).r,d=length(u)+(q-.5)*.5,i=1.-smoothstep(.62,.86,d);
+      float f=smoothstep(.42,.75,e)*(1.-smoothstep(.45,.8,d));vec3 c=vec3(1.,.36,.06)*(.28*i+.75*f)+vec3(1.,.7,.25)*f*f*.6;gl_FragColor=vec4(c*k,i*.62*k);}`}));
+  base.rotation.x=-Math.PI/2;base.position.y=.12;base.renderOrder=4;
+  const fl=new THREE.Mesh(g,new THREE.ShaderMaterial({...mix,uniforms:U,vertexShader:`attribute vec4 a;uniform float r,k,t;varying vec2 u;varying float h;void main(){float z=a.w*k*(2.15+.3*sin(t*3.+a.z*40.));vec4 m=modelViewMatrix*vec4(a.x*r*k,.1,a.y*r*k,1.);
+      m.xy+=vec2(position.x*z*1.05*1.25,position.y*z*1.35-.2*z);u=vec2(position.x,position.y);h=a.z;gl_Position=projectionMatrix*m;}`,
+    fragmentShader:`uniform sampler2D n;uniform float t,k;varying vec2 u;varying float h;void main(){float q=texture2D(n,vec2(u.x*.5+h*7.,u.y*.55-t*.6+h*3.)).r,x=abs(u.x+(q-.5)*1.1*u.y)*2.;
+      float w=sqrt(max(0.,1.-u.y))*(.45+.55*smoothstep(0.,.3,u.y))*.8,v=clamp((w-x)*1.25+(q-.52)*1.9*(.25+u.y)-.35*u.y*u.y,0.,1.);v*=smoothstep(0.,.18,u.y);
+      vec3 c=mix(vec3(.7,.12,.01),vec3(1.,.4,.05),smoothstep(.05,.5,v));c=mix(c,vec3(1.,.78,.34),smoothstep(.55,1.,v));float o=smoothstep(.02,.55,v)*k*.85;gl_FragColor=vec4(c*o,o*.42);}`}));fl.renderOrder=5;fl.frustumCulled=false;
+  return {base,fl,U};}
+function getFire(i){if(!fireMeshes[i]){const g=new THREE.Group(),{base,fl,U}=fireMats();g.add(base,fl);g.userData={base,U,smk:0,sc:false};scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
 
 const _lgQ=new THREE.Quaternion(),_lgF=new THREE.Quaternion(),_lgE=new THREE.Euler(0,0,0,'YXZ'),_lgX=new THREE.Vector3(),_lgD=new THREE.Vector3(),_lgZ=new THREE.Vector3(),_lgA=new THREE.Matrix4(),_lgB=new THREE.Matrix4(),_lgO=[0,0];
 const LEG_A=.66,LEG_B=.52,LEG_H=1.2,ANK_Y=.02;
@@ -10067,10 +10106,8 @@ function renderWorld(dt){
   for(let i=R.smokes.length;i<smokeMeshes.length;i++)smokeMeshes[i].visible=false;
   R.fires.forEach((f,i)=>{const g=getFire(i),u=g.userData,k=Math.min(1,f.t/.5)*(f.t>f.life-1.2?Math.max(0,(f.life-f.t)/1.2):1);g.visible=true;g.position.set(f.x,f.y!=null?f.y-NADE_R:hAt(f.x,f.z),f.z);
     if(f.t<.3&&!u.sc){u.sc=true;spawnScorch(f.x,f.z,f.r*1.05);}if(f.t>f.life-.1)u.sc=false;
-    u.base.scale.set(f.r*1.15*k,f.r*1.15*k,1);u.base.material.opacity=(.45+.12*Math.sin(G.now*14+i))*k;
+    u.base.scale.set(f.r*1.2,f.r*1.2,1);u.U.r.value=f.r;u.U.k.value=k;u.U.t.value=G.now+i*3;
     envQ.push({c:0xff8a2a,d:16,x:g.position.x,y:g.position.y+1.6,z:g.position.z,i:k*(1.1+.4*Math.sin(G.now*19+i*3))});
-    for(const sp of u.fls){const d=sp.userData,w=G.now*d.sp+d.ph,fk=.75+.25*Math.sin(w)+.12*Math.sin(w*2.7),h=d.h*fk*k*2.8;
-      sp.position.set(d.ox*f.r*k,h*.45,d.oz*f.r*k);sp.scale.set(h*.5,h,1);sp.material.opacity=.9*k;}
     u.smk-=dt;if(u.smk<=0&&k>.5){u.smk=.35;spawnPuff(f.x+rnd(-f.r,f.r)*.6,1.6,f.z+rnd(-f.r,f.r)*.6,0x2e2925,.8,3.2,2.2,rnd(1.6,2.6),.32,rnd(-.3,.3),rnd(-.3,.3));}});
   for(let i=R.fires.length;i<fireMeshes.length;i++)fireMeshes[i].visible=false;
   // tracers
@@ -10117,17 +10154,17 @@ function renderWorld(dt){
       case 'pickup':SFX.pick(f.x,f.z,f.v);break;
       case 'draw':if(!G.demo)SFX.draw(f.x,f.z,f.v);break;
       case 'drop':if(!G.demo)SFX.drop(f.x,f.z,f.w,f.d,f.v);break;
-      case 'he':fxLight(0xff8a4a,9,.35,f.x,f.z);for(let i=0;i<7;i++)spawnPuff(f.x+rnd(-2,2),1+rnd(0,1.5),f.z+rnd(-2,2),i%2?0x3a3631:0x6b6258,1.2,4+rnd(0,2),1.5,rnd(1.2,2.4),.55,rnd(-1,1),rnd(-1,1));SFX.he(f.x,f.z);spawnPop(f.x,f.z,0xff7a30,HE_R*.55,.35);spawnShock(f.x,f.z,HE_R*1.1,0xffc080);spawnScorch(f.x,f.z,HE_R*.45);spawnSparks(f.x,f.z,26,0xff5a40,18,1.4);heFx.push({x:f.x,z:f.z,t:0});if(!G.demo)cam.shake=Math.max(cam.shake,1.2);break;
+      case 'he':exGo(f.x,f.z,HE_R*.62,1.5);fxLight(0xff8a4a,9,.35,f.x,f.z);for(let i=0;i<7;i++)spawnPuff(f.x+rnd(-2,2),1+rnd(0,1.5),f.z+rnd(-2,2),i%2?0x3a3631:0x6b6258,1.2,4+rnd(0,2),1.5,rnd(1.2,2.4),.55,rnd(-1,1),rnd(-1,1));SFX.he(f.x,f.z);spawnPop(f.x,f.z,0xff7a30,HE_R*.55,.35);spawnShock(f.x,f.z,HE_R*1.1,0xffc080);spawnScorch(f.x,f.z,HE_R*.45);spawnSparks(f.x,f.z,26,0xff5a40,18,1.4);heFx.push({x:f.x,z:f.z,t:0});if(!G.demo)cam.shake=Math.max(cam.shake,1.2);break;
       case 'molly':fxLight(0xff9a30,5,.5,f.x,f.z);SFX.molly(f.x,f.z);spawnPop(f.x,f.z,0xff9a30,3.4,.4);break;
       case 'radio':if(!G.demo)SFX.radio();break;
       case 'flash':fxLight(0xffffff,12,.3,f.x,f.z);SFX.flash(f.x,f.z);spawnPop(f.x,f.z,0xffffff,9,.3);spawnShock(f.x,f.z,6,0xffffff);break;
       case 'throw':SFX.throw(f.x,f.z);if(!G.demo&&f.side&&G.human&&f.side===G.human.side&&Math.random()<.6)SFX.voice(f.side,{he:'fith',flash:'flash',smoke:'smoke',molly:'molly'}[f.kind],false,f.who);break;
       case 'plant':SFX.plant();if(!G.demo)SFX.voice('ann','planted',true);break;
-      case 'boom':SFX.boom();cam.shake=4.2;spawnPop(f.x,f.z,0xffa040,22,.9);spawnShock(f.x,f.z,30,0xffb070);spawnScorch(f.x,f.z,7);spawnSparks(f.x,f.z,60,0xff9a40,30,2.4);boomFx.push({x:f.x,z:f.z,t:0,m:makeShock(f.x,f.z)});if(!G.demo)G.flashed=Math.max(G.flashed||0,Math.hypot(f.x-cam.tx,f.z-cam.tz)<40?.8:.25);break;
+      case 'boom':SFX.boom();exGo(f.x,f.z,17,3);cam.shake=4.2;spawnPop(f.x,f.z,0xffa040,22,.9);spawnShock(f.x,f.z,30,0xffb070);spawnScorch(f.x,f.z,7);spawnSparks(f.x,f.z,60,0xff9a40,30,2.4);boomFx.push({x:f.x,z:f.z,t:0,m:makeShock(f.x,f.z)});if(!G.demo)G.flashed=Math.max(G.flashed||0,Math.hypot(f.x-cam.tx,f.z-cam.tz)<40?.8:.25);break;
     }
   }
   G.fx.length=0;
-  stepFx2(dt);
+  stepFx2(dt);exStep(dt);
   for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.life-=dt;s.m.position.x+=s.vx*dt;s.m.position.z+=s.vz*dt;s.m.position.y+=s.vy*dt;s.vy-=22*dt;if(s.m.position.y<.15){s.m.position.y=.15;s.vy*=-.2;s.vx*=.6;s.vz*=.6;}
     s.m.material.opacity=clamp(s.life*3,0,1);if(s.life<=0){scene.remove(s.m);s.m.material.dispose();sparks.splice(i,1);}}
   bldStep(dt);
