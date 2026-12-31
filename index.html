@@ -8597,6 +8597,9 @@ function lunVe(q,e){
   const d=Math.hypot(e.x-q.x,e.z-q.z),eye=hAtPlayer(q,q.x,q.z)+(q.jy||0)+(q.eyU||0)+1.62-.52*(q.cr||0),hd=hAtPlayer(e,e.x,e.z)+(e.jy||0)+(e.eyU||0)+2.0*(1-.3*(e.cr||0))-.15;
   return !doorBlocks(q.x,q.z,e.x,e.z)&&(rayBlock(q.x,q.z,eye,e.x,e.z,hd)>=d||!!q.bodyPt(e,eye,d,1));
 }
+function lunTela(){const S=SCP;if(S.qs)return; // tela que repete a última imagem da luneta
+  S.qc=new THREE.Camera();S.qs=new THREE.Scene();S.qm=new THREE.ShaderMaterial({uniforms:{t:{value:null}},depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}'});
+  const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),S.qm);q.frustumCulled=false;S.qs.add(q);}
 function scopeRender(){
   const S=SCP;if(!S.on||!S.el)return;
   const r=S.el.getBoundingClientRect(),c=renderer.domElement.getBoundingClientRect(),m=meshes[S.p.id],vis=m&&m.g.visible,bg=scene.background,ac=renderer.autoClear,su=renderer.shadowMap.autoUpdate;
@@ -8613,8 +8616,7 @@ function scopeRender(){
   if(n>1){
     if(!S.tx||S.tx.image.width!==w||S.tx.image.height!==h){if(S.tx)S.tx.dispose();
       const t=S.tx=new THREE.DataTexture(new Uint8Array(w*h*3),w,h,THREE.RGBFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.unpackAlignment=1;t.needsUpdate=true;
-      if(!S.qs){S.qc=new THREE.Camera();S.qs=new THREE.Scene();S.qm=new THREE.ShaderMaterial({uniforms:{t:{value:t}},depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}'});
-        const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),S.qm);q.frustumCulled=false;S.qs.add(q);}
+      lunTela();
       S.qm.uniforms.t.value=t;}
     renderer.copyFramebufferToTexture(new THREE.Vector2(Math.floor(x0*pr),Math.floor(y0*pr)),S.tx);
   }
@@ -8624,13 +8626,14 @@ function scopeRender(){
 function renderScene(){
   /* luzes valem para todas as camadas (senão o boneco sai preto); as luzes são fixas, basta uma vez */
   if(!renderScene.k){renderScene.k=1;scene.traverse(o=>{if(o.isLight)o.layers.enableAll();});}
-  smkPass();const ac=renderer.autoClear,su=renderer.shadowMap.autoUpdate;
+  const fz=smkPass(),ac=renderer.autoClear,su=renderer.shadowMap.autoUpdate,mu=scene.autoUpdate;if(fz&&QUAL==='low')scene.autoUpdate=false; // a passada da fumaça já calculou as posições deste quadro
   camera.layers.set(0);renderer.render(scene,camera);
-  const mu=scene.autoUpdate;scene.autoUpdate=false; // nada se move entre as passadas do mesmo quadro: as posições já calculadas na primeira valem para as outras 4
+  scene.autoUpdate=false; // nada se move entre as passadas do mesmo quadro: as posições já calculadas na primeira valem para as outras 4
   renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;const bg=scene.background;scene.background=null;
-  if(!(cam.kb>.05))for(const sd of ['CT','T']){camera.layers.set(SIL_L[sd]);scene.overrideMaterial=SIL_M[sd];renderer.render(scene,camera);}
-  scene.overrideMaterial=null;camera.layers.set(SIL_L.CT);camera.layers.enable(SIL_L.T);renderer.render(scene,camera);
-  camera.layers.set(SMK_L);scene.overrideMaterial=SMK_M;renderer.render(scene,camera);scene.overrideMaterial=null;
+  const tem=l=>{for(const id in meshes){const m=meshes[id];if(m.g&&m.g.visible&&m.inSm===l)return true;}return false;},nC=tem(SIL_L.CT),nT=tem(SIL_L.T); // passada sem ninguém para desenhar não roda
+  if(!(cam.kb>.05))for(const sd of ['CT','T'])if(sd==='CT'?nC:nT){camera.layers.set(SIL_L[sd]);scene.overrideMaterial=SIL_M[sd];renderer.render(scene,camera);}
+  scene.overrideMaterial=null;if(nC||nT){camera.layers.set(SIL_L.CT);camera.layers.enable(SIL_L.T);renderer.render(scene,camera);}
+  if(tem(SMK_L)){camera.layers.set(SMK_L);scene.overrideMaterial=SMK_M;renderer.render(scene,camera);scene.overrideMaterial=null;}
   camera.layers.set(0);scene.background=bg;scene.autoUpdate=mu;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
 }
 /* jogadores */
@@ -9073,6 +9076,8 @@ function poses(){ // depois que as posições do quadro foram calculadas
       if(q.n!==n){n=q.n;_pm.multiplyMatrices(_pi,n.matrixWorld);}const e=_pm.elements;for(let l=0;l<3;l++)for(let c=0;c<4;c++)A[o+l*4+c]=e[c*4+l];});}
   POSE.needsUpdate=true;}
 scene.onBeforeRender=(_,s,c)=>{if(c===camera&&scene.autoUpdate)poses();};
+/* celular: quem está escondido (inimigo que o time não vê, granada guardada) não refaz a posição das peças; ao aparecer, ela é calculada antes do desenho */
+scene.updateMatrixWorld=function(f){if(QUAL!=='low'||f)return THREE.Object3D.prototype.updateMatrixWorld.call(this,f);for(const c of this.children)if(c.visible)c.updateMatrixWorld();};
 for(const m of [SIL_M.CT,SIL_M.T,SMK_M])posa(m);
 const POSE_D=posa(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}));
 function soldierGeo(CTs,v){ // v: variação da cabeça (0 a 3)
@@ -9329,8 +9334,8 @@ function smkNoise(){ // relevo em bolhas (3 tamanhos), repete nas bordas
 const SMK_GEO=new THREE.BoxGeometry(2.7,2.7,2.7),SMK_V=6;
 /* a nuvem é calculada em meia resolução numa imagem à parte (com a profundidade dela) e juntada na tela: 4x menos conta, sem diferença visível porque a fumaça é macia */
 let SMK_RT=null,smkQ=null;const _smS=new THREE.Vector2();
-function smkPass(cm,vp){ // cm e vp: outra câmera e o pedaço da tela dela (luneta)
-  const on=smokeMeshes.some(m=>m.visible);if(smkQ)smkQ.visible=on;if(!on)return;
+function smkPass(cm,vp,pre){ // cm e vp: outra câmera e o pedaço da tela dela (luneta)
+  const on=pre||smokeMeshes.some(m=>m.visible);if(smkQ)smkQ.visible=on;if(!on)return;
   renderer.getDrawingBufferSize(_smS);const K=IS_TOUCH&&QUAL==='low'?.4/renderer.getPixelRatio():.5,W=Math.ceil(_smS.x*K),H=Math.ceil(_smS.y*K); // celular: a fumaça custa o mesmo em qualquer nitidez
   if(!SMK_RT){SMK_RT=new THREE.WebGLRenderTarget(W,H,{depthTexture:new THREE.DepthTexture(W,H,THREE.UnsignedIntType),stencilBuffer:false,generateMipmaps:false});
     smkQ=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,extensions:{fragDepth:true},uniforms:{im:{value:SMK_RT.texture},dp:{value:SMK_RT.depthTexture},sz:{value:_smS}},
@@ -9350,7 +9355,7 @@ function smkPass(cm,vp){ // cm e vp: outra câmera e o pedaço da tela dela (lun
   if(vp)SMK_RT.viewport.set(vp[0]*K,vp[1]*K,vp[2]*K,vp[3]*K);else SMK_RT.viewport.set(0,0,W,H);
   const bg=scene.background,su=renderer.shadowMap.autoUpdate;scene.background=null;renderer.shadowMap.autoUpdate=false;
   renderer.setRenderTarget(SMK_RT);renderer.setClearColor(0,0);renderer.clear();if(cm){const l=cm.layers.mask;cm.layers.set(SMK_V);renderer.render(scene,cm);cm.layers.mask=l;}else{camera.layers.set(SMK_V);renderer.render(scene,camera);}renderer.setRenderTarget(null);
-  scene.background=bg;renderer.shadowMap.autoUpdate=su;
+  scene.background=bg;renderer.shadowMap.autoUpdate=su;return true;
 }
 function smkMat(){
   const g2=!NOGL&&renderer.capabilities.isWebGL2;
@@ -9616,6 +9621,9 @@ function fxWarm(){if(fxWarmed||NOGL)return;fxWarmed=true;const tmp=[];bldInit();
   add(new THREE.Mesh(sparkGeo,new THREE.MeshBasicMaterial({transparent:true})));
   try{renderer.compile(scene,camera);}catch(e){}
   for(const t of [smokeTex,glowTex,flameTex,scorchTex,SMK_NZ])if(t)try{renderer.initTexture(t);}catch(e){}
+  /* a imagem da fumaça e o shader que a junta na tela nasciam na 1ª smoke da partida, no meio do round, e a tela da luneta, na 1ª luneta: agora nascem aqui, com um desenho de verdade que a tela limpa em seguida */
+  try{const v=tmp[1],l=camera.layers.mask;scene.traverse(o=>{if(o.isLight)o.layers.enableAll();}); // com as luzes em todas as camadas, como no jogo: sem isso a placa prepara outra variante
+    v.layers.set(SMK_V);v.frustumCulled=false;v.position.set(0,0,-12).applyMatrix4((camera.updateMatrixWorld(),camera.matrixWorld));v.material.uniforms.ce.value.copy(v.position);smkPass(null,null,1);camera.layers.set(0);renderer.render(smkQ,camera);smkQ.visible=false;camera.layers.mask=l;lunTela();renderer.render(SCP.qs,SCP.qc);}catch(e){}
   for(const o of tmp)scene.remove(o);fxKeep=tmp;} // v222: sem dispose — descartar apagava o shader recém-compilado
 function stepFx2(dt){
   for(let i=scorches.length-1;i>=0;i--){const o=scorches[i];o.t+=dt;o.m.material.opacity=Math.min(.6,o.t*3)*clamp(1-(o.t-30)/12,0,1);if(o.t>42){scene.remove(o.m);o.m.material.dispose();scorches.splice(i,1);}}
@@ -10138,7 +10146,7 @@ function renderWorld(dt){
     P.setXYZ(n*2,q.ax,ay,q.az);P.setXYZ(n*2+1,q.bx,byy,q.bz);
     C.setXYZ(n*2,c[0],c[1],c[2]);C.setXYZ(n*2+1,c[0]*.5,c[1]*.5,c[2]*.5);n++;
   }
-  trGeo.setDrawRange(0,n*2);P.needsUpdate=true;C.needsUpdate=true;
+  trGeo.setDrawRange(0,n*2);if(n)P.needsUpdate=C.needsUpdate=true; // sem tiro no ar, nada a mandar para a placa
   // bomba
   const b=R.bomb;
   if(b.state==='planted'||b.state==='dropped'){
@@ -10683,14 +10691,16 @@ function halfLabel(){
   const h=G.cfg.half;if(G.roundNo>h*2)return 'Prorrogação '+Math.ceil((G.roundNo-h*2)/6);
   return G.roundNo<=h?'Primeiro tempo':'Segundo tempo';
 }
+/* placar: só escreve o que mudou. Escrever o mesmo texto troca o pedaço da página por outro igual e refaz estilo e layout */
+const poe=(e,v)=>{v=String(v);if(e.textContent!==v)e.textContent=v;};
 function updateHUD(){
   const R=G.R;if(!R||!G.human)return;
   const me=G.human,fo=G.ai;
-  $('scL').textContent=me.score;$('scR').textContent=fo.score;
+  poe($('scL'),me.score);poe($('scR'),fo.score);
   {const n=t=>fone()?t.name.replace(/^Team | Team$/,''):t.name,a=n(me),b=n(fo);if($('tnL').textContent!==a||$('tnR').textContent!==b){$('tnL').textContent=a;$('tnR').textContent=b;cabeTudo();}}
   $('tnL').style.color=COLCSS[me.side];$('tnR').style.color=COLCSS[fo.side];
-  const viv=t=>{const n=t.alive().length;return sideName(t.side)+' · '+n+(n===1?' vivo':' vivos');};$('sdL').textContent=viv(me);$('sdR').textContent=viv(fo);
-  $('vL').textContent=me.alive().length;$('vR').textContent=fo.alive().length;$('vL').style.color=COLCSS[me.side];$('vR').style.color=COLCSS[fo.side];
+  const viv=t=>{const n=t.alive().length;return sideName(t.side)+' · '+n+(n===1?' vivo':' vivos');};poe($('sdL'),viv(me));poe($('sdR'),viv(fo));
+  poe($('vL'),me.alive().length);poe($('vR'),fo.alive().length);$('vL').style.color=COLCSS[me.side];$('vR').style.color=COLCSS[fo.side];
   if(document.body.classList.contains('tls')&&G.armR!==G.R){selAll_();refreshSel();} // round novo: ferramentas fecham
   if(G.plQ!==!!R.planted){G.plQ=!!R.planted;G.trocaQ=performance.now()+600;} // os botões trocam no plant: o toque dado na hora da troca não vale
   const ck=$('clock');
@@ -10705,14 +10715,14 @@ function updateHUD(){
   {const h=(G.demo?'Demonstração':('Round '+G.roundNo+'<span class="lg"> · '+halfLabel()+'</span>'))+(bomb?' · bomba':phase);if(h!==lastInfo)$('rinfo').innerHTML=lastInfo=h;}
   const avg=me.players.reduce((a,p)=>a+p.money,0)/5;
   const fa=fo.players.reduce((a,p)=>a+p.money,0)/5;
-  $('econ').textContent=G.demo?'':('Seu dinheiro médio '+fmt$(avg)+' · Rival '+(G.phase==='buy'?'~'+fmt$(Math.round(fa/100)*100):({full:'compra cheia',half:'meio-buy',force:'force buy',eco:'eco',pistol:'pistolas'}[fo.buyMode]||'')));
+  poe($('econ'),G.demo?'':('Seu dinheiro médio '+fmt$(avg)+' · Rival '+(G.phase==='buy'?'~'+fmt$(Math.round(fa/100)*100):({full:'compra cheia',half:'meio-buy',force:'force buy',eco:'eco',pistol:'pistolas'}[fo.buyMode]||''))));
   $('econ').hidden=G.demo;
   // cards
   me.players.forEach((p,i)=>{
     const c=cardEls[i];if(!c)return;
-    c.role.textContent=p.role+(p.rating?' · '+(p.est?'~':'')+p.rating.toFixed(2):'');
-    c.st.textContent=!p.alive?'Eliminado':(G.phase==='buy'?'Comprando':p.flashT>0?'Cego':p.relT>0?'Recarregando':p.saving?'Guardando':p.hunting&&p.steps[p.si]&&p.steps[p.si].t==='go'?'Caçando':p.planting?'Plantando':p.defusing?'Defusando':p.back?'De costas':p.target?'Em combate':p.say);
-    {const am=p.alive?p.amm():null;c.wp.textContent=fone()?(p.alive?WEAPONS[p.primary||p.secondary].tag:''):p.wpn.tag+(am?' '+am.m+'/'+am.r:'')+(p.armor>0?(p.helmet?' ◆':' ◇'):'');}
+    poe(c.role,p.role+(p.rating?' · '+(p.est?'~':'')+p.rating.toFixed(2):''));
+    poe(c.st,!p.alive?'Eliminado':(G.phase==='buy'?'Comprando':p.flashT>0?'Cego':p.relT>0?'Recarregando':p.saving?'Guardando':p.hunting&&p.steps[p.si]&&p.steps[p.si].t==='go'?'Caçando':p.planting?'Plantando':p.defusing?'Defusando':p.back?'De costas':p.target?'Em combate':p.say));
+    {const am=p.alive?p.amm():null;poe(c.wp,fone()?(p.alive?WEAPONS[p.primary||p.secondary].tag:''):p.wpn.tag+(am?' '+am.m+'/'+am.r:'')+(p.armor>0?(p.helmet?' ◆':' ◇'):''));}
     {const k=(p.nades.smoke?'S':'')+(p.nades.molly?'M':'')+(p.nades.he?'H':'')+(p.nades.flash?'F'+p.nades.flash:'')+(p.kit?'K':'')+'|'+fmt$(p.money);
       if(c.utk!==k){c.utk=k;c.ut.innerHTML='<span class="ui">'+(p.nades.smoke?'<i class="u us" title="Smoke"></i>':'')+(p.nades.flash?'<i class="u uf" title="Flash"></i>'+(p.nades.flash>1?'<i class="u uf" title="Flash"></i>':''):'')+(p.nades.he?'<i class="u uh" title="HE"></i>':'')+(p.nades.molly?'<i class="u um" title="Molotov"></i>':'')+(p.kit?'<i class="u uk" title="Kit"></i>':'')+'</span><b class="mo">'+fmt$(p.money)+'</b>';}}
     {const v=p.alive?Math.max(1,Math.round(p.hp))+'%':'0%';if(c.pvk!==v){c.pvk=v;c.pv.textContent=v;}}
@@ -10744,16 +10754,17 @@ function updateHUD(){
   // barra de calls
   const live=G.phase==='live'||G.phase==='freeze';
   $('callbar').classList.toggle('off',!live);
-  document.querySelectorAll('#quick [data-q],#tools [data-tool]').forEach(b=>b.disabled=!live);
-  if(fone()&&(G.ord||document.body.classList.contains('tls'))){const L=me.players.filter(p=>p.alive&&G.sel.has(p.slot));for(const k of UTOOLS.slice(0,4)){const b=document.querySelector('#tools [data-tool="'+k+'"]');if(b&&!L.some(p=>p.nades[k]>0))b.disabled=true;}} // só as granadas que ele tem
-  document.querySelectorAll('#quick [data-q]').forEach(b=>{const c=callNow(me,b.dataset.q),g=c.k+c.l+(c.c||'');if(c.off)b.disabled=true;if(b._g===g)return;
+  const bts=document.querySelectorAll('#quick [data-q],#tools [data-tool]'),qs=[...bts].filter(b=>b.dataset.q);bts.forEach(b=>b._off=!live); // quem fica apagado é decidido antes e escrito uma vez só, no fim
+  if(fone()&&(G.ord||document.body.classList.contains('tls'))){const L=me.players.filter(p=>p.alive&&G.sel.has(p.slot));for(const k of UTOOLS.slice(0,4)){const b=document.querySelector('#tools [data-tool="'+k+'"]');if(b&&!L.some(p=>p.nades[k]>0))b._off=true;}} // só as granadas que ele tem
+  qs.forEach(b=>{const c=callNow(me,b.dataset.q),g=c.k+c.l+(c.c||'');if(c.off)b._off=true;if(b._g===g)return;
     b._o=b._k||c.k;b._k=c.k;b._t=performance.now();b._g=g;b._hot=!!c.hot;b.classList.toggle('hot',b._hot);b.title=c.t||'';b.innerHTML=callL(c.l,c.c)+' <span class="kbd">'+QUICK[me.side].find(q=>q.k===b.dataset.q).h+'</span>';});
-  {const hot=[...document.querySelectorAll('#quick [data-q]')].some(b=>b._hot&&b._k!=='vai');$('bOrd').disabled=!live||hot; // call urgente nunca fica escondida: o "+" fecha
+  {const hot=qs.some(b=>b._hot&&b._k!=='vai');const bo=$('bOrd');if(bo.disabled!==(!live||hot))bo.disabled=!live||hot; // call urgente nunca fica escondida: o "+" fecha
     if(G.ord&&(G.ord!==R||!live||hot||!fone())){ordens(false);G.trocaQ=performance.now()+600;}}
-  const pq=document.querySelector('#quick [data-q="retake"]');if(pq)pq.disabled=!live||!R.planted;
+  const pq=qs.find(b=>b.dataset.q==='retake');if(pq)pq._off=!live||!R.planted;
 
-  const pp=document.querySelector('#quick [data-q="plant"]');if(pp)pp.disabled=!live||R.planted||!me.alive().some(p=>p.hasBomb);
-  $('bPause').firstChild.textContent=G.paused?'Continuar ':'Pausar ';$('bPause').classList.toggle('pz',G.paused);
+  const pp=qs.find(b=>b.dataset.q==='plant');if(pp)pp._off=!live||R.planted||!me.alive().some(p=>p.hasBomb);
+  bts.forEach(b=>{if(b.disabled!==b._off)b.disabled=b._off;});
+  poe($('bPause').firstChild,G.paused?'Continuar ':'Pausar ');$('bPause').classList.toggle('pz',G.paused);
   if(G.paused&&!$('banner')._paused){$('banner')._paused=true;showBanner('Pausado','Dê as calls com calma.'+(fone()?'':' Espaço para continuar.'));}
   else if(!G.paused&&$('banner')._paused){$('banner')._paused=false;showBanner('','');}
 }
