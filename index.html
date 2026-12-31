@@ -5460,7 +5460,7 @@ class Team{
     if(this.pbk&&!/^(exec|vai)/.test(key)){if(key==='fake'||key==='save')this.pbk=null;else this.pbk.sus=1;} // outra ordem: a jogada fica guardada para quando você mandar executar
     switch(key){
       case 'pdef':{comm(this,'IGL','Ataca o defuse!','you','ataca');const bp={x:R.bomb.x,z:R.bomb.z};
-        for(const p of this.alive())if(!p.planting){p.atkR=R;this.give(p,[go(bp,'rush'),hold(null,{x:bp.x,z:bp.z})],{manual:true,ack:'atacando o defuse'});}break;}
+        for(const p of this.alive())if(!p.planting){p.atkR=R;this.give(p,[Object.assign(go(bp,'rush'),{atk:R}),Object.assign(hold(null,{x:bp.x,z:bp.z}),{atk:R})],{manual:true,ack:'atacando o defuse'});}break;}
       case 'phold':{comm(this,'IGL','Segura a C4 em cruzado!','you','segura');const site=R.bomb.site,spots=POST_PLANT[site],bp=PLANT_SPOT[site];
         this.alive().forEach(p=>{const sp=spots[p.slot%spots.length];this.give(p,[go(sp,'run'),hold(sp,{x:bp.x,z:bp.z})],{manual:true,ack:'segurando a C4'});});break;}
       case 'pflee':{comm(this,'IGL','Sai do raio da C4!','you','sai');const bx=R.bomb.x,bz=R.bomb.z;
@@ -6180,6 +6180,7 @@ class Team{
         if(dfr&&dfr!==p&&tl>(dfr.kit?5:10)-(dfr.defP||0)+.25)continue;
         if(!dfr&&tl>Math.hypot(b.x-p.x,b.z-p.z)/7.2+(p.kit?5:10)-(p.defP||0)+.5)continue;
       }
+      if(tl>5-(b.defuser&&b.defuser.alive&&b.defuser.defusing?b.defuser.defP:0)&&this.enemy.alive().length&&p.steps.some((s,i)=>i>=p.si&&s.atk===R))continue; // mandou atacar o defuse: não foge enquanto ainda dá tempo de desarmarem
       if(p.manual&&this.isHuman&&tl>(this.side==='T'?10:6.5))continue;
       const sp=this.blastSafeSpot(p,b.x,b.z,tl,false);if(!sp)continue;
       p.fleeB=R.clock;
@@ -6388,11 +6389,12 @@ function teamPlan(t,key,need,lock){
     for(const c of P){if(c===aw||!free(c)||plan[c.slot].got||plan[c.slot].give.length||c.money<4750+vest(c))continue;
       const m=gun(c)?1:gun(aw)?2:aw.money>=pr(rifle)+vest(aw)?3:c.money>=4750+pr(rifle)+vest(c)?4:aw.money>=pr(mid_)+vest(aw)?5:0;if(!m)continue;
       const v=c.money-(m===4?pr(rifle):0)-(m===3?800:m===5?4000:0);if(!b||v>b.v)b={c,m,v};}
-    if(b){const c=b.c;
+    if(b){const c=b.c,a0=plan[aw.slot],c0=plan[c.slot];
       plan[aw.slot]=mk(aw,b.m===3||b.m===5?{got:'awp',res:pr(b.m===3?rifle:mid_)}:{got:'awp'});if(b.m===2)plan[aw.slot].gone=1;
       plan[c.slot]=mk(c,b.m===2?{got:old,res:4750}:b.m===3||b.m===5?{got:b.m===3?rifle:mid_,res:4750}:{res:4750});
       give(c,aw,'awp',false);if(b.m===2)give(aw,c,old,true);if(b.m===3||b.m===5)give(aw,c,b.m===3?rifle:mid_,false);
-      if(b.m!==2&&old){plan[aw.slot].gone=1;const h=pr(old)>=1800&&(poor().find(q=>q!==c&&q!==aw&&!plan[q.slot].give.length)||(pr(old)>=2700&&buyer(aw)));if(h)take(aw,h,old,true);}}}
+      if(left(aw)<0||left(c)<0){plan[aw.slot]=a0;plan[c.slot]=c0;} // o que você escolheu à mão não cabe junto da troca: cada um fica com a compra dele
+      else if(b.m!==2&&old){plan[aw.slot].gone=1;const h=pr(old)>=1800&&(poor().find(q=>q!==c&&q!==aw&&!plan[q.slot].give.length)||(pr(old)>=2700&&buyer(aw)));if(h)take(aw,h,old,true);}}}
   // comprou arma melhor: a antiga fica para quem está pior
   for(const a of P.filter(p=>p.primary&&!plan[p.slot].gone&&plan[p.slot].pri&&plan[p.slot].pri!==p.primary).sort((x,y)=>pr(y.primary)-pr(x.primary))){
     const b=poor().find(q=>q!==a&&!plan[q.slot].give.length&&pr(a.primary)>pr(plan[q.slot].pri))||(pr(a.primary)>=2700&&buyer(a));if(b){plan[a.slot].gone=1;take(a,b,a.primary,true);}}
@@ -6726,7 +6728,7 @@ Object.assign(Team.prototype,{
   /* execução no meio do round: cada um pega a função que começa mais perto dele (antes era pelo número do jogador, e o time cruzava o mapa) */
   /* v278: fake sem trocar o time de lado: quem já está perto do bomb do fake faz o barulho, quem está perto do outro bate; a C4 vai com quem bate */
   fakeFit(lists,all){
-    const cut=lists.map(L=>{const k=L.findIndex(x=>x.t==='util'||x.t==='sync');let g=null;for(let i=0;i<k;i++)if(L[i].t==='go')g=L[i].to;return typeof g==='string'?{k,g,f:L.find(x=>x.t==='go').to}:null;});
+    const cut=lists.map(L=>{const k=L.findIndex(x=>/^(util|sync|hold)$/.test(x.t));let g=null; /* quem só segura o meio também entra na conta: sem ele o encaixe inteiro era cancelado no fake A */ for(let i=0;i<k;i++)if(L[i].t==='go')g=L[i].to;return typeof g==='string'?{k,g,f:L.find(x=>x.t==='go').to}:null;});
     if(cut.some(c=>!c))return lists;
     const cr=this.alive().find(p=>p.hasBomb&&(all||!p.manual)),P=this.alive().filter(p=>p!==cr&&(all||!p.manual)),J=cr?[0,1,2,3]:[0,1,2,3,4],out=lists.slice();
     const M=P.length?dvMatch(P.map(p=>J.map(j=>dvFrom(p,cut[j].g)+(j<2&&!(p.nades[lists[j][cut[j].k].kind]>0)?12:0)+(j===1?10:0)))):null;
@@ -9700,7 +9702,7 @@ function updateCamera(dt){
     if(!kcClear(K.sp.x,K.sp.y,K.sp.z)){K.sp.x=K.cp.x;K.sp.y=K.cp.y;K.sp.z=K.cp.z;}
     const kpx=K.sp.x,kpy=K.sp.y,kpz=K.sp.z,klx=vx,kly=hAtPlayer(K.v,vx,vz)+1.2,klz=vz;
     px+=(kpx-px)*b;py+=(kpy-py)*b;pz+=(kpz-pz)*b;lx+=(klx-lx)*b;ly+=(kly-ly)*b;lz+=(klz-lz)*b;
-    kcamUI(cam.kb,K);
+    K.u=K.live?0:Math.min(1,(K.u||0)+dt*5);kcamUI(Math.min(cam.kb,K.u),K); // duelo com o round valendo: só a câmera; botões e nomes ficam até o abate que decide
   }else kcamUI(0,null);
   camera.position.set(px,py,pz);
   camera.lookAt(lx,ly,lz);
@@ -9714,7 +9716,7 @@ function kcamUI(v,K){
   if(hu){hu.style.opacity=String(1-Math.min(1,v));const pe=v>.5?'none':'';if(hu._pe!==pe){hu._pe=pe;hu.classList.toggle('semtoque',!!pe);}}if(tg)tg.style.opacity=String(1-Math.min(1,v));
   if(v<.02){kcEl.style.display='none';return;}
   kcEl.style.display='block';kcEl.style.opacity=Math.min(1,v*1.4);
-  if(K){const lb=kcEl.querySelector('#kcLb'),lt=K.live?'DUELO DECISIVO':'ABATE DECISIVO';if(lb.textContent!==lt)lb.textContent=lt;const t=kcEl.querySelector('#kcTx');const s=K.by.name+' → '+K.v.name;if(t.textContent!==s)t.textContent=s;}
+  if(K){const t=kcEl.querySelector('#kcTx');const s=K.by.name+' → '+K.v.name;if(t.textContent!==s)t.textContent=s;}
 }
 /* v275: nomes sem sobrepor: quem está mais embaixo na tela fica no lugar, quem bateria nele sobe; a arma some enquanto o nome está deslocado (está no cartão) */
 const TAGS=[];
