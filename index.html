@@ -2424,7 +2424,7 @@ class Player{
     this.target=null;this.vis=[];this.reactT=0;this.cd=0;this.burst=0;this.sinceShot=9;this.flashT=0;this.utilCool=0;this.alert=null;this.visT=rnd(0,.1);
     this.moving=false;this.walking=false;this.moveAng=this.face;this.planting=false;this.plantP=0;this.defusing=false;this.defP=0;
     this.hasBomb=false;this.muzzleT=0;this.stuckT=0;this.stuckN=0;this.doorWait=0;this.doorCool=0;this.lostT=0;this.tradeT=0;this.cluV=0;this.dmgBy=null;this.flashBy=null;this.roundA=0;this.hurtT=0;this.tagV=1;this.punT=0;this.roundK=0;this.roundDmg=0;this.alertCool=0;this.say='';
-    this.lastX=pos.x;this.lastZ=pos.z;this.ej=null;this.ovT=0;this.idT=0;
+    this.lastX=pos.x;this.lastZ=pos.z;this.ej=null;this.ovT=0;this.idT=0;this.shotFrom=null;this.pkF=null; // o tiro do round passado não vale neste: sem isto ele largava o posto no começo, achando que ainda atiravam nele
     this.sPhase='stand';this.sT=rnd(.3,.7);this.sDir=Math.random()<.5?1:-1;this.csT=0;this.cr=0;this.crouching=false;this.crPref=Math.random()<.6;this.airT=0;this.vj=null;this.jy=0;this.jumpCd=0;this.strafeNow=false;this.strafing=false;
     this.chkT=0;this.chkCd=0;this.chkDone={};this.coverCd=0;this.covT=0;this.saving=false;this.hunting=false;this.fleeB=0;this.melee=0;this.mcd=0;this.pfDefer=null;this.fleeW=0;this.dgo=0;this.expCd=rnd(1,5);this.expT=0;
   }
@@ -3006,8 +3006,8 @@ class Player{
     hpd=Math.min(hpd,this.hp);
     this.hp-=hpd;by.dmg+=hpd;by.roundDmg+=hpd;this.hurtT=.3;if(part)by.lastHit={p:part,d:Math.round(h0)-Math.round(Math.max(0,this.hp)),t:G.now};
     G.fx.push({k:'hit',x:this.x,z:this.z,armor:this.armor>0,bx:by.x,bz:by.z,head:!!head,p:this,w,part,sd:sd||0,dm:hpd});
-    if(!this.alert||this.alert.t<.5)this.alert={x:by.x,z:by.z,t:1.2};
-    if((by.team!==this.team)&&G.R){this.team.tell(by.id,{x:by.x,z:by.z,t:G.R.clock,src:'shot'},this);this.shotFrom={x:by.x,z:by.z,t:G.R.clock};dgAdd(this.team.side,by.x,by.z,.25);}
+    if(w!==HE_W&&(!this.alert||this.alert.t<.5))this.alert={x:by.x,z:by.z,t:1.2}; // a explosão não conta onde está quem jogou
+    if((by.team!==this.team)&&w!==HE_W&&G.R){this.team.tell(by.id,{x:by.x,z:by.z,t:G.R.clock,src:'shot'},this);this.shotFrom={x:by.x,z:by.z,t:G.R.clock};dgAdd(this.team.side,by.x,by.z,.25);}
     /* v217: quem acerta avisa o dano ("tá com 20!") e um colega perto vai finalizar */
     if((this.hp>.5)&&this.hp<=45&&by&&by.team!==this.team&&G.R&&this.lowCall!==G.roundNo){this.lowCall=G.roundNo;
       by.team.tell(this.id,{x:this.x,z:this.z,t:G.R.clock,src:'see'},by,Math.max(1,Math.round(this.hp)));}
