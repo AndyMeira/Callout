@@ -318,6 +318,7 @@ body.nogl #nogl-note{display:block}
   #hud #bMais{right:var(--R);font:700 15px/1 var(--ui);letter-spacing:.5px}
   #mais{display:none;position:absolute;right:var(--R);top:calc(var(--T) + 36px);width:212px;padding:8px;background:rgba(12,15,20,.95);border-radius:12px;z-index:6;grid-template-columns:repeat(4,1fr);gap:8px}
   #mais.on{display:grid}
+  @media (orientation:portrait){#mais{top:calc(var(--T) + 50px)}} /* em pé, aberto, ele cobria a contagem de vivos do placar */
   #mais .btn{height:36px}#mais .btn::after{inset:-4px}#mais .btn:not([data-spd]){grid-column:1/-1}
   /* jogadores */
   #cards{display:flex;position:absolute;left:var(--L);width:auto}
@@ -9603,10 +9604,13 @@ function exMesh(){
     fragmentShader:'uniform sampler2D map;varying vec2 u;varying vec4 c;void main(){vec2 v=u*2.-1.;float d=length(v),t=texture2D(map,u).a*(1.-smoothstep(.35,.98,d));gl_FragColor=vec4(c.rgb*(1.+.28*(v.y-v.x*.6)),c.a*t);}'}));
   m.frustumCulled=false;m.renderOrder=5;m.visible=false;scene.add(m);return m;}
 function exWarm(){EX.o=new THREE.Object3D();for(let i=0;i<2;i++)EX.L.push({m:exMesh(),t:9,d:1});
-  EX.m=new THREE.InstancedMesh(scorchGeo,new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,opacity:.8,depthWrite:false}),10);EX.m.count=0;EX.m.frustumCulled=false;EX.m.renderOrder=1;scene.add(EX.m);}
+  EX.m=new THREE.InstancedMesh(scorchGeo,new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,opacity:.45,depthWrite:false}),10);EX.m.count=0;EX.m.frustumCulled=false;EX.m.renderOrder=1;scene.add(EX.m);}
 function exGo(x,z,r,d){if(NOGL||QUAL!=='low'||!EX.m)return;
   const o=EX.L[0].t/EX.L[0].d>EX.L[1].t/EX.L[1].d?EX.L[0]:EX.L[1],y=hAt(x,z);o.t=0;o.d=d;o.m.position.set(x,y+.3,z);o.m.material.uniforms.s.value=r;
-  EX.q.push([x,y+.07,z,r*.62]);if(EX.q.length>10)EX.q.shift();exMarca();}
+  /* a marca só fica onde o chão embaixo dela inteira é plano: numa beirada ela vazava para o vazio e parecia sombra solta. Diminui até caber; se não couber, não tem marca */
+  let q=r*.62;const cabe=R=>{for(let i=0;i<16;i++){const a=i*.3927,X=x+Math.cos(a)*R,Z=z+Math.sin(a)*R;if(Math.abs(hAt(X,Z)-y)>.4||solidTall(X,Z))return false;}return true;};
+  while(q>1.2&&!(cabe(q*.9)&&cabe(q*.5)))q*=.8;if(q<=1.2)return;
+  EX.q.push([x,y+.07,z,q]);if(EX.q.length>10)EX.q.shift();exMarca();}
 function exMarca(){const o=EX.o;EX.q.forEach((q,i)=>{o.position.set(q[0],q[1],q[2]);o.rotation.set(-Math.PI/2,0,q[0]*7);o.scale.setScalar(q[3]);o.updateMatrix();EX.m.setMatrixAt(i,o.matrix);});EX.m.count=EX.q.length;EX.m.instanceMatrix.needsUpdate=true;}
 function exStep(dt){if(!EX.m)return;if(EX.R!==G.R){EX.R=G.R;EX.q=[];EX.m.count=0;}EX.m.visible=EX.m.count>0;for(const o of EX.L){const v=o.t<o.d;o.m.visible=v;if(v){o.m.material.uniforms.p.value=o.t/o.d;o.t+=dt;}}}
 let fxWarmed=false,fxKeep=null; // fxKeep segura os materiais para o shader compilado não ser apagado
