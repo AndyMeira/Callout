@@ -200,7 +200,7 @@ table.bt .cost{font:600 12px var(--mono);color:var(--mute);white-space:nowrap}
 .bar .sp{flex:1}
 #buyGo{grid-column:1/-1;margin:0}
 @media (max-width:700px),(max-height:520px){#buyGo{position:sticky;bottom:-14px;margin:0 -14px -14px;padding:10px 14px;background:#0e131a;border-top:1px solid var(--line);z-index:2}
-#menuGo{position:fixed;left:0;right:0;bottom:0;z-index:2;padding:10px 4vw calc(10px + env(safe-area-inset-bottom)) calc(16px + max(16px,6vw));background:rgba(14,19,26,.97);border-top:1px solid var(--line)}#buy .card{padding:14px}#menu .in{padding-bottom:84px}
+#menuGo{position:fixed;left:0;right:0;bottom:0;z-index:2;padding:10px 4vw calc(10px + env(safe-area-inset-bottom)) calc(16px + max(16px,6vw));background:rgba(14,19,26,.97);border-top:1px solid var(--line)}#buy .card{padding:14px}#menu .in{padding-bottom:84px}#menu .btn{min-height:36px}#tunReset{padding:2px 12px!important}#menu label.btn{padding:9px 12px}.tunRow input{height:36px}
 .tunRow span{flex:1 1 0;min-width:0}.tunRow input{flex:0 1 38%;min-width:0}}
 #bt-time{font:600 13px var(--mono);color:var(--mute);min-width:9em;text-align:right;white-space:nowrap}
 
@@ -214,7 +214,9 @@ table.bt .cost{font:600 12px var(--mono);color:var(--mute);white-space:nowrap}
 .ecr div{background:#121821;border:1px solid var(--line);padding:6px 8px;font:600 12px var(--ui)}
 .ecr small{display:block;font:600 11px var(--mono);color:var(--mute)}
 #mend .card{width:min(780px,100%)}
-#mSub{margin-bottom:10px}
+#mend{align-items:flex-start}#mend .card{margin:auto 0}#mSub{margin-bottom:10px} /* deitado o cartão é mais alto que a tela: centrado, o título ficava fora do alcance */
+@media (max-width:1100px),(max-height:520px) and (orientation:landscape){#bMenu{min-height:36px}}
+@media (max-width:700px){#mend .card{padding:18px 12px}#mend table.st th,#mend table.st td{padding-left:3px;padding-right:3px;letter-spacing:0}#mend table.st td .lbl{letter-spacing:.04em}}
 #mend .res{font:800 76px/.9 var(--display);text-transform:uppercase}
 table.st{border-collapse:collapse;width:100%;margin:12px 0;font:500 13px var(--ui)}
 table.st th{font:600 10px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);text-align:right;padding:4px 8px;border-bottom:1px solid var(--line)}
@@ -356,6 +358,13 @@ body.nogl #nogl-note{display:block}
   .tag{font-size:7px}
   #buy .card{grid-template-columns:minmax(0,1fr)}#buy .card>div{min-width:0;overflow-x:auto}
 }
+/* compra no celular: tudo cabe na largura (a tabela tinha o dobro e escondia colete e granadas) e o dedo acerta */
+@media (max-width:1100px),(max-height:520px) and (orientation:landscape){#buy table.bt select,#buy table.bt select.sec,#buy .tg,#buy [data-auto]{height:36px}#buy .tg{min-width:38px}#buy table.bt td{padding:5px 2px}#buy table.bt select{max-width:118px}}
+@media (max-width:700px){#buy table.bt,#buyRows{display:block}#buy table.bt thead{display:none}
+#buyRows tr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:9px 0;border-bottom:1px solid #1a222d}#buy #buyRows td{padding:0;border:0}
+#buyRows td:nth-child(1){order:1;flex:1 1 0;min-width:0}#buyRows td:nth-child(2){order:2}#buyRows td.cost{order:4;text-align:right;min-width:68px}#buyRows td:nth-child(5):nth-last-child(6){order:3}
+#buyRows td:nth-child(3){order:5;flex:1 0 100%;display:flex;gap:6px}#buyRows td:nth-child(4){order:6;flex:1 1 0;min-width:0}#buyRows td:nth-last-child(-n+5):not(.cost){order:7}
+#buy #buyRows td select{flex:1 1 0;width:100%;min-width:0;max-width:none;margin:0;font-size:13px}#buy #buyRows td:nth-child(4) select{font-size:12px;padding:4px 0 4px 7px}}
 #bOrd{display:none}
 body.tls #mini,body.ord #mini{display:none}
 @media (max-width:1100px),(max-height:520px) and (orientation:landscape){#bOrd{display:inline-flex}}
@@ -6796,6 +6805,14 @@ function pbSpot(q,k,x,z){ // perto deste ponto da rota, de onde a granada cai no
     if(s&&Math.hypot(s.x-x,s.z-z)<2)r={x:l.x,z:l.z};
     else{const n=planNade(k,q.x,q.z,x,z,nadeT0(k,d),nadeEye(k,q.x,q.z,d));if(n&&n.err<=(k==='flash'?2.6:2))r=o;else r=nadeSpot(k,o,tg);}}
   PB_SPOT.set(key,r);return r;}
+/* os pontos de arremesso das jogadas são fixos no mapa: na compra, um por passo. Antes a conta inteira caía no toque que escolhe a jogada ou manda executar, e o jogo engasgava */
+function pbPre(){
+  if(!pbPre.f){pbPre.f=[];pbPre.q=[];pbPre.n=new Map();pbPre.a=new Map();for(const s of ['A','B'])for(const pl of PB[s]||[]){pbPre.f.push([pl,()=>s==='A'?execA(pl.st):execB(pl.st)]);for(const d of Object.values(T_STRATS))if(d.site===s)pbPre.f.push([pl,d.build]);}return true;}
+  while(pbPre.q.length){const [r,u]=pbPre.q.shift();if(!PB_SPOT.has(u[0]+[r.x,r.z,u[1],u[2]].map(v=>v.toFixed(1)).join())){const a=NPLAN,b=ARC;NPLAN=pbPre.n;ARC=pbPre.a;try{pbSpot(r,u[0],u[1],u[2]);}finally{NPLAN=a;ARC=b;}return true;}} // memória à parte: não muda o que os bots consultam
+  const n=pbPre.f.shift();if(!n)return false;
+  const sorte=Math.random;let L;Math.random=()=>.5;try{L=n[1]();}finally{Math.random=sorte;} // montar a jogada não gasta o sorteio da partida
+  for(const l of L)for(const p of l||[])if(p.t==='go'&&!p.win&&p.mode!=='rush'){const r=resolve(p.to);if(r)for(const u of n[0].u)pbPre.q.push([r,u]);}
+  return true;}
 /* o dinheiro do time paga as granadas da jogada: smokes, depois molotov, depois flash. Quem vai jogar compra; se não dá, um colega passa a que tem sobrando ou compra para ele */
 function pbFund(t,plan,need,lk,mk,mode,res,pb){
   const P=t.players,K=PB_ORD.slice(0,3),cap=k=>k==='flash'?2:1,pr=k=>nadePrice(k,t.side),own=(p,k)=>(need[p.slot]||{})[k]||0,tot=q=>q.smoke+q.flash+q.molly+q.he,
@@ -7995,9 +8012,9 @@ function stepSim(dt){
   G.now+=dt;PF.used=0;
   const R=G.R;if(!R)return;
   switch(G.phase){
-    case 'buy':G.phaseT-=dt;dvPre();if(G.phaseT<=0)beginFreeze();break;
+    case 'buy':G.phaseT-=dt;if(!(G.human.side==='T'&&pbPre()))dvPre();if(G.phaseT<=0)beginFreeze();break;
     case 'freeze':
-      for(const t of G.teams)for(const p of t.players)p.idle(dt);giftStep(dt);
+      for(const t of G.teams)for(const p of t.players)p.idle(dt);giftStep(dt);if(!G.demo&&!G.human.ai&&!(G.human.side==='T'&&pbPre()))dvPre();
       G.phaseT-=dt;if(G.phaseT<=0)beginLive();break;
     case 'live':
       R.update(dt);
@@ -8163,7 +8180,7 @@ function proThrow(kind,p,tg,far){
   return b;
 }
 function luNade(l){const s=simNade(l.k,l.x,l.z,hAt(l.x,l.z)+l.h,l.vx,l.vy,l.vz);s.err=Math.hypot(s.x-l.tx,s.z-l.tz);return s;}
-const ARC=new Map();
+let ARC=new Map();
 function arcOK(x0,z0,x1,z1,kind){
   const fz=kind==='flash'||kind==='he',R=Math.round,k=(((R(x0)+128)*256+R(z0)+128)*256+R(x1)+128)*512+(R(z1)+128)*2+(fz?1:0);let v=ARC.get(k);if(v!==undefined)return v;v=false;
   const d=Math.hypot(x1-x0,z1-z0),jp=!fz&&d>18?40/HU:0,y0=hAt(x0,z0)+NADE_EYE+jp,y1=hAt(x1,z1)+(fz?1.2:.3);
@@ -8174,7 +8191,7 @@ function arcOK(x0,z0,x1,z1,kind){
     if(ok){v=true;break;}}
   if(ARC.size>6000)ARC.clear();ARC.set(k,v);return v;
 }
-const NPLAN=new Map(),NADE_TOL={smoke:3,molly:3,flash:5,he:4};
+let NPLAN=new Map();const NADE_TOL={smoke:3,molly:3,flash:5,he:4};
 /* Mirage: pontos de arremesso conferidos na malha, para onde o ponto de espera fica embaixo de parede: no fim da Rampa e no Palácio nenhum
    arco chega em Entrada CT, Selva e Escadas; uns passos para o lado, chega. (B: lado da Van, para a molotov dos Apartamentos) */
 /* com alvo (x, z, alvo x, alvo z): ponto conferido só para aquela granada do caderno; os outros alvos nem são calculados */
@@ -9725,7 +9742,7 @@ function updateCamera(dt){
     if(!kcClear(K.sp.x,K.sp.y,K.sp.z)){K.sp.x=K.cp.x;K.sp.y=K.cp.y;K.sp.z=K.cp.z;}
     const kpx=K.sp.x,kpy=K.sp.y,kpz=K.sp.z,klx=vx,kly=hAtPlayer(K.v,vx,vz)+1.2,klz=vz;
     px+=(kpx-px)*b;py+=(kpy-py)*b;pz+=(kpz-pz)*b;lx+=(klx-lx)*b;ly+=(kly-ly)*b;lz+=(klz-lz)*b;
-    K.u=K.live?0:Math.min(1,(K.u||0)+dt*5);kcamUI(Math.min(cam.kb,K.u),K); // duelo com o round valendo: só a câmera; botões e nomes ficam até o abate que decide
+    K.u=K.live||G.phase!=='live'&&G.phase!=='end'?0:Math.min(1,(K.u||0)+dt*5);kcamUI(Math.min(cam.kb,K.u),K); // duelo com o round valendo: só a câmera; botões e nomes ficam até o abate que decide
   }else kcamUI(0,null);
   camera.position.set(px,py,pz);
   camera.lookAt(lx,ly,lz);
@@ -10782,7 +10799,7 @@ function renderBuy(){
     for(const k of ['',...['p250','deagle'].filter(k=>k!==p.secondary)]){const o=document.createElement('option');o.value=k;o.textContent=k?WEAPONS[k].n+' · $'+WEAPONS[k].price:WEAPONS[p.secondary].n;o.disabled=!!k&&!ok({sec:k});pis.appendChild(o);}
     pis.value=plan.sec||'';pis.onchange=()=>{SFX.click();set({sec:pis.value||null});renderBuy();};
     const arm=document.createElement('select');arm.id='a'+p.slot;arm.setAttribute('aria-label','Colete de '+p.name);
-    [['Sem colete',0],['Colete · $650',1],['Colete + capacete · $1000',2]].forEach(([l,v])=>{const o=document.createElement('option');o.value=v;o.textContent=l;o.disabled=v<armorLevel(p)||!ok({armor:v});arm.appendChild(o);});
+    [['Sem colete',0],['Colete · $650',1],['Completo · $1000',2]].forEach(([l,v])=>{const o=document.createElement('option');o.value=v;o.textContent=l;o.disabled=v<armorLevel(p)||!ok({armor:v});arm.appendChild(o);});
     arm.value=plan.armor;arm.onchange=()=>{SFX.click();set({armor:+arm.value});renderBuy();};
     const tg=(label,on,dis,fn)=>{const b=document.createElement('button');b.className='tg'+(on?' on':'');b.textContent=label;b.disabled=dis;b.onclick=()=>{SFX.click();fn();renderBuy();};return b;};
     const kit=side==='CT'?tg('Kit',plan.kit,p.kit||(!plan.kit&&!ok({kit:true})),()=>{set({kit:!plan.kit});}):document.createElement('span');
