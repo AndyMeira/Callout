@@ -8482,8 +8482,17 @@ const planta=async()=>{try{
         {float y=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(vec3(y),gl_FragColor.rgb,1.22)*1.1;
          gl_FragColor.rgb*=1.-.33*smoothstep(.02,.42,texture2D(uAO,(vW.xz+76.8)/153.6).r)*(1.-smoothstep(.2,1.3,vW.y-(upper?hh.g:hh.r)));}
         if(capF)gl_FragColor.rgb=hh.b>0.?vec3(.4,.33,.25):vec3(.245,.225,.205);`);};
-  const nm=new THREE.Mesh(g,mat);nm.name='planta';nm.receiveShadow=true;nm.castShadow=false;nm.frustumCulled=false;solta(g);
-  scene.add(nm);
+  /* a câmera de cima corta o cenário logo acima da cabeça: metade dos triângulos (parede alta, telhado) era mandada para a placa só para ser jogada fora.
+     Quem fica inteiro acima do corte vai numa malha à parte, que só a luneta desenha; sem área ou fora do mapa, sai de vez */
+  const ga=new THREE.BufferGeometry();{const I=g.index.array,lim=new Float32Array(N*N),A=[],cel=v=>Math.max(0,Math.min(N-1,Math.floor((v+HALF)/CELL)));let n=0;
+    for(let k=0;k<N*N;k++)lim[k]=Math.max(TX[4*k]+TX[4*k+2],TX[4*k+1]>-900?TX[4*k+1]:-1e9)+U.uCut.value+.01;
+    for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=pos[a],ay=pos[a+1],az=pos[a+2],ux=pos[b]-ax,uy=pos[b+1]-ay,uz=pos[b+2]-az,vx=pos[c]-ax,vy=pos[c+1]-ay,vz=pos[c+2]-az;
+      const x0=ax+Math.min(0,ux,vx),x1=ax+Math.max(0,ux,vx),z0=az+Math.min(0,uz,vz),z1=az+Math.max(0,uz,vz),y=ay+Math.min(0,uy,vy);
+      if(x0>HALF||x1<-HALF||z0>HALF||z1<-HALF||Math.abs(uy*vz-uz*vy)+Math.abs(uz*vx-ux*vz)+Math.abs(ux*vy-uy*vx)<1e-9)continue;
+      let alto=true;for(let q=cel(z0-.1),q1=cel(z1+.1);alto&&q<=q1;q++)for(let i=cel(x0-.1),i1=cel(x1+.1);i<=i1;i++)if(y<=lim[q*N+i]){alto=false;break;}
+      if(alto)A.push(I[t],I[t+1],I[t+2]);else{I[n]=I[t];I[n+1]=I[t+1];I[n+2]=I[t+2];n+=3;}}
+    for(const k in g.attributes)ga.setAttribute(k,g.attributes[k]);ga.setIndex(new THREE.BufferAttribute(new Uint32Array(A),1));g.setIndex(new THREE.BufferAttribute(I.slice(0,n),1));}
+  for(const [q,n] of [[g,'planta'],[ga,'planta alta']]){const nm=new THREE.Mesh(q,mat);nm.name=n;nm.receiveShadow=true;nm.castShadow=false;nm.frustumCulled=false;solta(q);scene.add(nm);if(q===ga){nm.visible=false;SCP.alta=nm;}}
   /* v233: portas inteiras (folha, batente e arco), sem o corte da planta: malha à parte (tools/d2_visual/mkdoors.py) */
   (async()=>{try{
     const r=await rp;if(!r.ok)throw 0;
@@ -8501,7 +8510,7 @@ const planta=async()=>{try{
   REAL.ground.position.y=mn-.6;REAL.ground.material.color.setHex(0x1c1e22);
 }catch(e){mapaOk();try{console.warn('d2 planta: falhou',e&&e.message||e);}catch(_){}}};
 if(!NOGL&&typeof DecompressionStream!=='undefined'){planta();
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{const L=['planta','portas'].map(n=>scene.getObjectByName(n)).filter(Boolean);if(!L.length)return;for(const o of L)scene.remove(o);planta();});}else mapaOk();
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{const L=['planta','planta alta','portas'].map(n=>scene.getObjectByName(n)).filter(Boolean);if(!L.length)return;for(const o of L)scene.remove(o);planta();});}else mapaOk();
 /* v207e: silhueta de quem está embaixo de outro andar (Passagem do Rato, Sala da Escada, Varanda):
    3 passadas — mapa; silhueta com teste de profundidade invertido (só onde o mapa tapa o boneco); boneco */
 const SIL_L={CT:3,T:4};
@@ -8567,7 +8576,7 @@ function scopeRender(){
     renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.setViewport(x0,y0,r.width,r.height);renderer.render(S.qs,S.qc);
     renderer.setViewport(0,0,c.width,c.height);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;return;}
   const oc=S.p.team.enemy.players.filter(e=>e.alive&&meshes[e.id]&&meshes[e.id].g.visible&&!(lunVe(S.p,e)?S.lv[e.id]=G.now:G.now-(S.lv[e.id]||-9)<.15)).flatMap(e=>[meshes[e.id].g,meshes[e.id].tring]).filter(o=>o&&o.visible);for(const o of oc)o.visible=false;
-  if(m)m.g.visible=false;S.cam.updateMatrixWorld();smkPass(S.cam,[x0*pr,y0*pr,r.width*pr,r.height*pr]);if(S.cut)S.cut.value=99;scene.background=S.sky;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
+  if(m)m.g.visible=false;S.cam.updateMatrixWorld();smkPass(S.cam,[x0*pr,y0*pr,r.width*pr,r.height*pr]);if(S.cut)S.cut.value=99;if(S.alta)S.alta.visible=true;scene.background=S.sky;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
   renderer.setScissorTest(true);renderer.setScissor(r.left-c.left,c.bottom-r.bottom,r.width,r.height);renderer.setViewport(r.left-c.left,c.bottom-r.bottom,r.width,r.height);
   renderer.render(scene,S.cam);
   S.fr=0;S.tp=S.p;
@@ -8580,7 +8589,7 @@ function scopeRender(){
     renderer.copyFramebufferToTexture(new THREE.Vector2(Math.floor(x0*pr),Math.floor(y0*pr)),S.tx);
   }
   renderer.setScissorTest(false);renderer.setViewport(0,0,c.width,c.height);
-  for(const o of oc)o.visible=true;if(m)m.g.visible=vis;if(S.cut)S.cut.value=1.1;scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
+  for(const o of oc)o.visible=true;if(m)m.g.visible=vis;if(S.cut)S.cut.value=1.1;if(S.alta)S.alta.visible=false;scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
 }
 function renderScene(){
   /* luzes valem para todas as camadas (senão o boneco sai preto); as luzes são fixas, basta uma vez */
@@ -9004,6 +9013,38 @@ const sdBox=(b,c,w,h,d,x,y,z,rx,ry,rz)=>sdAdd(b,sdChamf(w,h,d),c,sdMx(x,y,z,1,1,
 function sdDone(b){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(b.Nn,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(b.U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(b.C,3));g.setIndex(b.I);g.computeBoundingSphere();return g;}
 const SDC={};
 let SDGEAR=null;
+/* o corpo do boneco (24 peças) vai para a placa numa malha só, uma chamada em vez de 24 por passada. pc diz de que peça é cada ponto e se é equipamento
+   (outro brilho, sem camuflagem); a posição de cada peça, relativa ao boneco, vai em POSE: uma linha por peça, 24 linhas por boneco */
+const PN=24,POSE=new THREE.DataTexture(new Float32Array(PN*10*12),3,PN*10,THREE.RGBAFormat,THREE.FloatType);POSE.magFilter=POSE.minFilter=THREE.NearestFilter;
+function posa(m){m.onBeforeCompile=sh=>{sh.uniforms.uPose={value:POSE};const v=sh.vertexShader,luz=v.includes('#include <beginnormal_vertex>')&&m.isMeshStandardMaterial;
+  sh.vertexShader=v.replace('#include <common>',`#include <common>
+    attribute float pc;uniform highp sampler2D uPose;varying float vEq;
+    vec4 pL(float i){return texture2D(uPose,vec2((i+.5)/3.,(floor(pc*.5)-.5)/${PN*10}.));}`)
+   .replace('#include <beginnormal_vertex>',luz?`#include <beginnormal_vertex>
+    vEq=mod(pc,2.);if(pc>1.){vec3 a=pL(0.).xyz,b=pL(1.).xyz,c=pL(2.).xyz;objectNormal=vec3(dot(cross(b,c),objectNormal),dot(cross(c,a),objectNormal),dot(cross(a,b),objectNormal));}`:'#include <beginnormal_vertex>')
+   .replace('#include <begin_vertex>',`#include <begin_vertex>
+    if(pc>1.){vec4 q=vec4(position,1.);transformed=vec3(dot(pL(0.),q),dot(pL(1.),q),dot(pL(2.),q));}`);
+  if(luz)sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vEq;')
+   .replace('#include <map_fragment>','vec4 cam=mapTexelToLinear(texture2D(map,vUv));if(vEq>.5)diffuseColor=vec4(1.);else diffuseColor*=cam;')
+   .replace('#include <roughnessmap_fragment>','float roughnessFactor=vEq>.5?.72:roughness;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vEq>.5?.05:metalness;');
+ };return m;}
+function corpoGeo(SG_,P,k){ // junta as peças; só pc muda de um boneco para outro
+  const c=SG_['b'+k];if(c)return c;const g=new THREE.BufferGeometry();
+  if(!SG_.junto){const o=SG_.junto={},I=[];let n=0;for(const q of P){for(const i of q.ge.index.array)I.push(n+i);n+=q.ge.attributes.position.count;}
+    for(const a of ['position','normal','uv','color']){const t=P[0].ge.attributes[a].itemSize,A=new Float32Array(n*t);let j=0;for(const q of P){A.set(q.ge.attributes[a].array,j);j+=q.ge.attributes[a].array.length;}o[a]=new THREE.BufferAttribute(A,t);}
+    o.I=new THREE.BufferAttribute(new Uint16Array(I),1);}
+  const C=[];P.forEach((q,i)=>{for(let j=q.ge.attributes.position.count;j--;)C.push((k*PN+i+1)*2+(q.eq?1:0));});
+  for(const a of ['position','normal','uv','color'])g.setAttribute(a,SG_.junto[a]);g.setAttribute('pc',new THREE.Float32BufferAttribute(C,1));g.setIndex(SG_.junto.I);
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.2,0),3.6);g.boundingBox=new THREE.Box3(new THREE.Vector3(-2,-1,-2),new THREE.Vector3(2,3,2));return SG_['b'+k]=g;}
+const _pi=new THREE.Matrix4(),_pm=new THREE.Matrix4();
+function poses(){ // depois que as posições do quadro foram calculadas
+  const A=POSE.image.data;for(const id in meshes){const m=meshes[id];if(!m.P||!m.g.visible)continue;_pi.copy(m.g.matrixWorld).invert();let n=null;
+    m.P.forEach((q,i)=>{const o=(m.k*PN+i)*12;if(!q.visible||!q.n.visible){A.fill(0,o,o+12);return;}
+      if(q.n!==n){n=q.n;_pm.multiplyMatrices(_pi,n.matrixWorld);}const e=_pm.elements;for(let l=0;l<3;l++)for(let c=0;c<4;c++)A[o+l*4+c]=e[c*4+l];});}
+  POSE.needsUpdate=true;}
+scene.onBeforeRender=(_,s,c)=>{if(c===camera&&scene.autoUpdate)poses();};
+for(const m of [SIL_M.CT,SIL_M.T,SMK_M])posa(m);
+const POSE_D=posa(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}));
 function soldierGeo(CTs,v){ // v: variação da cabeça (0 a 3)
   const key=(CTs?'c':'t')+v+QUAL;if(SDC[key])return SDC[key];
   const W=0xffffff,L=(r,c,seg)=>[sdLoft(r,seg),c],o={},mk=(...l)=>{const b=sdNew();for(const [g,c,M] of l)sdAdd(b,g,c,M);return b;};
@@ -9077,13 +9118,13 @@ function soldierGeo(CTs,v){ // v: variação da cabeça (0 a 3)
   {const q=sdNew();sdBox(q,CTs?0x2a3446:0x54492f,.42,.56,.2,0,1.5,-.35);sdBox(q,pal.web,.43,.03,.21,0,1.62,-.352);sdAdd(q,CYL,CTs?0x3a4a66:0x6f6040,sdMx(0,1.83,-.34,.16,.46,.16,0,0,Math.PI/2));o.pack=sdDone(q);}
   return SDC[key]=o;
 }
-function makeMesh(p){
+function makeMesh(p,ord){
   const side=p.team.side,CTs=side==='CT';
   const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);inner.scale.setScalar(1.22); // v176: proporção de adulto (era 1.3 com cabeça de boneco)
   const bodyMat=new THREE.MeshStandardMaterial({color:CTs?0x7487a2:0x9a8762,roughness:.75,metalness:0,map:camoTex(CAMO_KINDS[p.slot%CAMO_KINDS.length])}); // v176: farda sóbria (CT cinza-azulado, TR terra)
   const hv=(()=>{let h=7;for(const ch of String(p.id)+p.name)h=(h*31+ch.charCodeAt(0))>>>0;return [(h%97)/97,((h>>>3)%89)/89,((h>>>6)%83)/83];})();
-  bodyMat.vertexColors=true;if(!SDGEAR)SDGEAR=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.72,metalness:.05});
-  const SG_=soldierGeo(CTs,Math.floor(hv[1]*4)),part=(par,ge,m)=>{const o=new THREE.Mesh(ge,m);o.castShadow=true;par.add(o);return o;};
+  bodyMat.vertexColors=true;posa(bodyMat);if(!SDGEAR)SDGEAR=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.72,metalness:.05});
+  const SG_=soldierGeo(CTs,Math.floor(hv[1]*4)),P=[],part=(n,ge,eq)=>{const q={n,ge,eq,visible:true};P.push(q);return q;}; // peça: presa ao grupo n; eq = equipamento
   // grupos: pernas/quadril (giram para a direção do movimento) e tronco (vira para onde mira); cabeça e arma em pivôs próprios
   const lowr=new THREE.Group();inner.add(lowr);
   const up=new THREE.Group();up.position.y=1.2;inner.add(up); // v176: quadril 20 cm mais alto (pernas mais longas)
@@ -9092,21 +9133,21 @@ function makeMesh(p){
   const Hd=new THREE.Group();Hd.position.y=2.0;Cc.add(Hd);const Hc=new THREE.Group();Hc.position.y=-2.0;Hd.add(Hc);
   const Wp=new THREE.Group();Wp.position.y=1.6;Cc.add(Wp);const Wc=new THREE.Group();Wc.position.y=-1.6;Wp.add(Wc);
   // pernas: pivô no quadril, joelho, tornozelo e bico da bota
-  const mkLeg=x=>{const l=new THREE.Group();l.position.set(x,1.2,0);part(l,SG_.thigh,bodyMat);
-    const k=new THREE.Group();k.position.y=-.66;l.add(k);part(k,SG_.shin,bodyMat);part(k,SG_.shinG,SDGEAR);
-    const an=new THREE.Group();an.position.y=-.52;k.add(an);part(an,SG_.foot,SDGEAR);
-    const to=new THREE.Group();to.position.set(0,0,.2);an.add(to);part(to,SG_.toe,SDGEAR);
+  const mkLeg=x=>{const l=new THREE.Group();l.position.set(x,1.2,0);part(l,SG_.thigh);
+    const k=new THREE.Group();k.position.y=-.66;l.add(k);part(k,SG_.shin);part(k,SG_.shinG,1);
+    const an=new THREE.Group();an.position.y=-.52;k.add(an);part(an,SG_.foot,1);
+    const to=new THREE.Group();to.position.set(0,0,.2);an.add(to);part(to,SG_.toe,1);
     l.userData.knee=k;l.userData.an=an;l.userData.to=to;lowr.add(l);return l;};
   const legL=mkLeg(-.125),legR=mkLeg(.125);
-  part(lowr,SG_.hips,bodyMat);part(lowr,SG_.belt,SDGEAR);part(Cc,SG_.torso,bodyMat);part(Cc,SG_.vest,SDGEAR);
+  part(lowr,SG_.hips);part(lowr,SG_.belt,1);part(Cc,SG_.torso);part(Cc,SG_.vest,1);
   const shL=new THREE.Object3D(),shR=new THREE.Object3D(); // só a altura do ombro (respiração, recuo)
-  const packG=new THREE.Group();packG.visible=false;Cc.add(packG);part(packG,SG_.pack,SDGEAR); // mochila só em quem leva a bomba (a C4 vai presa nela)
-  part(Hc,SG_.head,SDGEAR).position.y=2.17;
+  const packG=new THREE.Group();packG.visible=false;Cc.add(packG);part(packG,SG_.pack,1); // mochila só em quem leva a bomba (a C4 vai presa nela)
+  {const h=new THREE.Object3D();h.position.y=2.17;Hc.add(h);part(h,SG_.head,1);}
   // braços: ombro-cotovelo-mão resolvidos por IK a cada quadro
-  const seg=(a,b)=>{const o=part(Cc,a,bodyMat);if(b)part(o,b,SDGEAR);return o;};
+  const seg=(a,b)=>{const o=new THREE.Object3D();Cc.add(o);const q=part(o,a);if(b)q.junto=part(o,b,1);return o;};
   const uaR=seg(SG_.uarm),faR=seg(SG_.farm,SG_.cuff),uaL=seg(SG_.uarm),faL=seg(SG_.farm,SG_.cuff);
   const elR=new THREE.Object3D(),elL=new THREE.Object3D();Cc.add(elR);Cc.add(elL);
-  const mkHand=(ge,x,y,z)=>{const h=new THREE.Group();h.position.set(x,y,z);Wc.add(h);part(h,ge,SDGEAR);return h;};
+  const mkHand=(ge,x,y,z)=>{const h=new THREE.Group();h.position.set(x,y,z);Wc.add(h);part(h,ge,1);return h;};
   const handR=mkHand(SG_.handR,.34,1.5,.84),handL=mkHand(SG_.handL,-.04,1.46,.94);
   const wgrp=new THREE.Group();wgrp.position.set(.3,1.5,.55);Wc.add(wgrp);
   const sling=new THREE.Group();sling.position.set(-.12,1.5,-.5);sling.rotation.z=.5;Cc.add(sling); // arma longa nas costas
@@ -9116,6 +9157,7 @@ function makeMesh(p){
    const pg=new THREE.PlaneGeometry(1,1);const f0=new THREE.Mesh(pg,mzm);mz.add(f0);const f1=new THREE.Mesh(pg,mzm);f1.rotation.y=Math.PI/2;f1.scale.set(1.8,.8,1);f1.position.z=.35;mz.add(f1);const f2=new THREE.Mesh(pg,mzm);f2.rotation.set(Math.PI/2,0,Math.PI/2);f2.scale.set(1.8,.8,1);f2.position.z=.35;mz.add(f2);
    mz.visible=false;mz.renderOrder=4;Wc.add(mz);flash.userData.mz=mz;
    const mg=new THREE.Mesh(WBOXS,wmat('steel'));mg.visible=false;handL.add(mg);flash.userData.mag=mg;}
+  const corpo=new THREE.Mesh(corpoGeo(SG_,P,ord),bodyMat);corpo.castShadow=true;corpo.customDepthMaterial=POSE_D;g.add(corpo);
   const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false}));
   ring.rotation.x=-Math.PI/2;ring.position.y=.08;ring.renderOrder=3;ring.visible=false;scene.add(ring);
   /* v176: farda sóbria se confunde com o chão visto de cima — anel discreto
@@ -9133,7 +9175,7 @@ function makeMesh(p){
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(18*3),3));lg.setDrawRange(0,0);
   const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.6,depthTest:false}));line.renderOrder=2;line.frustumCulled=false;scene.add(line);
   const dest=new THREE.Mesh(new THREE.RingGeometry(.7,1.1,16),new THREE.MeshBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.7,depthTest:false}));dest.rotation.x=-Math.PI/2;dest.position.y=.1;dest.renderOrder=2;dest.visible=false;scene.add(dest);
-  return {g,inner,bodyMat,bomb,flash,uaR,faR,uaL,faL,elR,elL,legL,legR,kneeL:legL.userData.knee,kneeR:legR.userData.knee,anL:legL.userData.an,anR:legR.userData.an,toL:legL.userData.to,toR:legR.userData.to,C,shL,shR,lowr,up,U,Hd,Wp,packG,wgrp,sling,hv:hv,wk:null,t:Math.random()*6,handR,handL,ring,tring,tag,line,dest,nm:tag.children[0],hp:tag.children[1].firstChild,prog:tag.children[2],progI:tag.children[2].firstChild,sx:tag.children[3],side:p.team.side};
+  return {P,k:ord,g,inner,bodyMat,bomb,flash,uaR,faR,uaL,faL,elR,elL,legL,legR,kneeL:legL.userData.knee,kneeR:legR.userData.knee,anL:legL.userData.an,anR:legR.userData.an,toL:legL.userData.to,toR:legR.userData.to,C,shL,shR,lowr,up,U,Hd,Wp,packG,wgrp,sling,hv:hv,wk:null,t:Math.random()*6,handR,handL,ring,tring,tag,line,dest,nm:tag.children[0],hp:tag.children[1].firstChild,prog:tag.children[2],progI:tag.children[2].firstChild,sx:tag.children[3],side:p.team.side};
 }
 /* v225: corpo com física (ragdoll). 13 pontos ligados por hastes (Verlet): gravidade, empurrão da bala, embalo de quem corria,
    colisão com chão, degrau e parede, joelho que só dobra para a frente. Substitui a queda fixa que deixava o corpo no ar e as
@@ -9224,7 +9266,7 @@ function ragPose(m){
 function syncMeshes(){
   // recria quando times mudam (nova partida / troca de lado)
   for(const k in meshes){if(k==='_for'){continue;}const m=meshes[k];scene.remove(m.g);scene.remove(m.ring);if(m.tring)scene.remove(m.tring);scene.remove(m.line);scene.remove(m.dest);m.line.geometry.dispose();m.dest.geometry.dispose();m.tag.remove();delete meshes[k];}
-  for(const t of G.teams)for(const p of t.players)meshes[p.id]=Object.assign(makeMesh(p),{ // campos que o desenho acrescenta: todos os bonecos iguais por dentro (ver Player)
+  let ord=0;for(const t of G.teams)for(const p of t.players)meshes[p.id]=Object.assign(makeMesh(p,ord++),{ // campos que o desenho acrescenta: todos os bonecos iguais por dentro (ver Player)
     det:undefined,far:undefined,g0:undefined,inSm:undefined,rag:undefined,wz:undefined,mvK:undefined,lx:undefined,lz:undefined,slZ:undefined,fF:undefined,hipY:undefined,stepT:undefined,bkw:undefined,im:undefined,_go:undefined,_px:undefined,_py:undefined,_cn:undefined,_tc:undefined,lastLabel:undefined,_w:undefined,_hw:undefined,hpc:undefined,sxt:undefined,_h:undefined,_rk:undefined,_up:undefined,_sv:undefined,_tx:undefined,_ty:undefined,
     gf:0,hl:0,lean:0,rk:0,wl:0,rel:0,vx:0,vz:0,ck:0,ak:0,runK:0,mzT:0,_oy:0,shotN:0,relT:0,mvA:0});
   meshes._for=G.teams.map(t=>t.id+t.side).join();
@@ -9836,7 +9878,8 @@ function renderWorld(dt){
     m.g.visible=seen;
     // nível de detalhe: de longe, as peças minúsculas (dedos, fivelas, detalhes) somem; a silhueta e as cores continuam iguais
     if(seen&&!NOGL){
-      if(!m.det){m.det=[];m.g.updateMatrixWorld(true);const bb=new THREE.Box3(),vv=new THREE.Vector3();
+      if(!m.det){m.det=[];m.g.updateMatrixWorld(true);const bb=new THREE.Box3(),b2=new THREE.Box3(),vv=new THREE.Vector3();
+        for(const q of m.P){bb.makeEmpty();for(const w of q.junto?[q,q.junto]:[q]){if(!w.ge.boundingBox)w.ge.computeBoundingBox();bb.union(b2.copy(w.ge.boundingBox).applyMatrix4(w.n.matrixWorld));}bb.getSize(vv);if(Math.max(vv.x,vv.y,vv.z)<.2)m.det.push(q);}
         m.g.traverse(o=>{if(!o.isMesh||!o.visible)return;let q=o.parent,inW=false;while(q){if(q===m.wgrp){inW=true;break;}q=q.parent;}if(inW)return;bb.setFromObject(o);bb.getSize(vv);if(Math.max(vv.x,vv.y,vv.z)<.2)m.det.push(o);});}
       const far=Math.hypot(camera.position.x-p.x,camera.position.y,camera.position.z-p.z)>(QUAL==='low'?32:64);
       if(m.far!==far){m.far=far;for(const o of m.det)o.visible=!far;}
