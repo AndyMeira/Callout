@@ -2475,6 +2475,21 @@ const OLHAR=IS_MIR?{"T":"0_0_0_0Xw1Y0I1240TLd-RR_-dcSSSUTUU_NaaNNN-aaNNNUNNN05wY
 function olharTab(sd){if(OLH[sd])return OLH[sd];const AB='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_',t=OLHAR[sd],g=new Uint8Array(9600).fill(255);
   for(let k=0,i=0;k<t.length;){const m=AB.indexOf(t[k++]);if(!m){i+=AB.indexOf(t[k++]);continue;}for(let b=0;b<6;b++)if(m>>b&1)g[i*6+b]=AB.indexOf(t[k++]);i++;}return OLH[sd]=g;}
 const BODY=[[1.9,0],[1.25,0],[1.25,.36],[1.25,-.36],[1.85,.22],[1.85,-.22],[.6,0]]; // altura e lado de cada pedaço do corpo (os mesmos limites que a bala acerta)
+/* até o segundo t do round, um inimigo (lado sd) correndo de faca pelo caminho mais curto das casas que ele usa já pode ver (x,z)? Por casa e andar guarda até onde já olhou (uma casa sim, outra não): cada raio sai uma vez por mapa */
+const PAS_CHEGA={};
+function pasContato(sd,x,z,t){
+  let o=PAS_CHEGA[sd];
+  if(!o){const g=pasSeed(sd),n=g.length,D=new Float32Array(n).fill(1e9),s=(sd==='T'?T_SPAWNS:CT_SPAWNS)[2],Q=[],O=[],V=[1,-1,PAS_W,-PAS_W,PAS_W+1,-PAS_W-1,PAS_W-1,1-PAS_W];let b=1e9,i0=0;
+    for(let i=0;i<n;i++)if(g[i]>0){const d=(PAS_X[i]-s.x)**2+(PAS_Z[i]-s.z)**2;if(d<b){b=d;i0=i;}}
+    D[i0]=0;Q.push(i0);while(Q.length){let b=0;for(let k=1;k<Q.length;k++)if(D[Q[k]]<D[Q[b]])b=k;const i=Q[b];Q[b]=Q[Q.length-1];Q.pop();if((i+(i/PAS_W|0))%2<1)O.push(i);
+      for(let q=0;q<8;q++){const j=i+V[q],c=q<4?1:1.41;if(!(g[j]>0)||D[i]+c>=D[j]-.001)continue;if(D[j]===1e9)Q.push(j);D[j]=D[i]+c;}}
+    for(const i of O)D[i]*=2/(250*UPS);o=PAS_CHEGA[sd]={D,O,C:[0,1].map(()=>new Int16Array(n))};}
+  const i=pasI(x,z),C=o.C[CURL],H=PAS_H[CURL],N=o.O.length;let k=C[i]; // k: as k primeiras casas não veem esta; -1-k: a casa k vê
+  if(k<0)return t>=o.D[o.O[-1-k]];
+  if(k<N&&o.D[o.O[k]]>t)return false;const ey=hAtGround(x,z)+1.62;
+  for(;k<N;k++){const j=o.O[k],X=PAS_X[j],Z=PAS_Z[j];if(o.D[j]>t)break;if((X-x)**2+(Z-z)**2>=VIS_RANGE*VIS_RANGE)continue;let h=H[j];if(h!==h)h=H[j]=hAtGround(X,Z);if(pasRaio(x,z,ey,X,Z,h+1.5)){C[i]=-1-k;return true;}}
+  C[i]=k;return false;
+}
 const FOV_HALF=1.15,VIS_RANGE=74,VIS_AWP=120,THROW_R=52; /* v200: alcance medido nas demos: mediana 35–46, p75 ~60 (antes 40) */
 const DIFF={easy:{react:1.25,learn:.15},normal:{react:1,learn:.5},hard:{react:.85,learn:.9}};
 
@@ -2593,12 +2608,18 @@ class Player{
     // não leva faca para perto do perigo: o destino não pode estar colado num ponto de contato conhecido
 
   }
+  /* AWP na largada: o inimigo mais rápido ainda não pode ver o lugar onde ele vai estar daqui a m segundos? (relógio do round e caminho mais curto do outro lado) */
+  semContato(m){
+    const t=G.R.clock+m;if(t>25)return false;const sd=this.team.enemy.side;if(pasContato(sd,this.x,this.z,t))return false;
+    let x=this.x,z=this.z,L=m*250*UPS;for(let i=this.pi;this.path&&i<this.path.length;i++){const q=this.path[i],d=Math.hypot(q.x-x,q.z-z);if(d>=L){x+=(q.x-x)*L/d;z+=(q.z-z)*L/d;break;}L-=d;x=q.x;z=q.z;}
+    return !pasContato(sd,x,z,t);
+  }
   /* v219: faca como nas demos — corre de faca enquanto o contato ainda não é possível e vai trocando para a arma (ou granada)
      conforme a distância provável do inimigo cai. Só usa o que o jogador sabe: calls, relógio e pontos de perigo */
   foeEst(){
     const R=G.R;let d=1e9;for(const v of this.team.intel.values())if(R.clock-v.t<10&&v.src!=='kill')d=Math.min(d,Math.hypot(v.x-this.x,v.z-this.z));
     const e=PLACES[this.team.side==='T'?'Spawn CT':'Spawn TR']||PLACES['Spawn T'],reach=e?Math.hypot(e.x-this.x,e.z-this.z)*1.15-7*R.clock:0;
-    let n=80;for(const k of DANGER){const q=PLACES[k];if(q)n=Math.min(n,Math.hypot(q.x-this.x,q.z-this.z)+18);}
+    let b=1e9;for(const k of DANGER){const q=PLACES[k];if(q){const X=q.x-this.x,Z=q.z-this.z,w=X*X+Z*Z;if(w<b)b=w;}}const n=Math.min(80,Math.sqrt(b)+18);
     return Math.min(d,Math.max(reach,n));
   }
   knifePro(dt){
@@ -2606,6 +2627,17 @@ class Player{
     const s=this.steps[this.si],n=this.steps[this.si+1];
     const go_=s&&(s.t==='go'||(s.t==='until'&&n&&n.t==='go'));
     const bad=this.target||this.vis.length||this.alert||this.hurtT>0||this.planting||this.defusing||this.manual||this.flashT>0||(s&&s.t==='util');
+    /* AWP e scout: uma decisão só. Corre de faca enquanto o contato não é possível, guarda uma vez ao entrar onde alguém pode aparecer
+       e não volta atrás em menos de 3 s, nem para um trecho curto. Na largada, quem diz se é possível é o relógio (semContato) */
+    if(this.primary==='awp'||this.primary==='scout'){
+      if(this.knife){if(bad||!go_||!this.semContato(1)&&(this.team.side==='CT'&&G.R.clock<25||this.foeEst()<42)){this.knife=false;this.swapT=s&&s.t==='util'?.2:.65;this.knT=3;}return;}
+      if(bad||this.swapT>0||!s||s.t!=='go'||!this.moving||this.walking||this.curMode()==='walk')return;
+      if(G.R.clock<25&&this.semContato(2.5)){this.knife=true;return;}
+      if(this.knT>0)return;this.knT=.3;if(this.foeEst()<54)return;
+      let x=this.x,z=this.z,L=0;for(let i=this.pi;this.path&&i<this.path.length&&L<20;i++){const q=this.path[i];L+=Math.hypot(q.x-x,q.z-z);x=q.x;z=q.z;}
+      if(L>=20||n&&n.t==='go')this.knife=true;
+      return;
+    }
     if(this.knife){
       if(bad||!go_||this.knT<=0){const m=s&&s.t==='go'&&!bad&&Math.random()<this.knP();if(m)this.knT=rnd(1,2.6);else{this.knife=false;this.swapT=s&&s.t==='util'?.2:.65;this.knT=bad?1.5:rnd(.8,1.8);}}
       return;
@@ -2803,7 +2835,7 @@ class Player{
     if(!fighting&&this.cnLook==null&&this.apz>0&&this.wpn===WEAPONS.awp&&this.cnAng!=null)goal=this.cnAng;
     if(!fighting&&this.cnLook!=null&&an_===null)goal=this.cnLook;
     if(!fighting&&this.sq)goal=this.sq.a;
-    if(this.wpn===WEAPONS.awp&&!fighting&&!this.moving&&!this.sq&&!(this.st&&this.st.gq)&&!(this.flashT>0)&&!this.planting&&!this.defusing)goal=this.livre(goal);
+    if(this.wpn===WEAPONS.awp&&!fighting&&!this.moving&&!this.sq&&!(this.st&&this.st.gq)&&!(this.flashT>0)&&!this.planting&&!this.defusing){const g=this.emG,x=g&&g.ok&&g.b?g.b.x-this.x:0,z=x?g.b.z-this.z:0;goal=this.livre(goal,x&&Math.abs(angDiff(goal,Math.atan2(x,z)))<.1?clamp(Math.hypot(x,z),4,8):8);}
     const df=angDiff(this.face,goal),turn=fighting&&this.reactT>0?Math.abs(df)*dt/(this.reactT+dt):(fighting?16:9)*dt; // a mira vai chegando e o tiro sai quando ela chega
     this.face+=clamp(df,-turn,turn);
     if(this.face>Math.PI)this.face-=2*Math.PI;else if(this.face<-Math.PI)this.face+=2*Math.PI;
@@ -2841,9 +2873,9 @@ class Player{
     return pasRaio(this.x,this.z,e,x,z,y);
   }
   /* AWP parado: se o ângulo dá em parede a menos de 8 u, a mira encosta no vão mais perto (até 70°; com ordem da pessoa, 35°) e fica nele enquanto ele não muda de lugar */
-  livre(a){
+  livre(a,L=8){
     const R=G.R,g=this.lvG||(this.lvG={R:null,a:0,o:0,t:0}),m=g.R===R;if(m&&R.clock<g.t&&Math.abs(angDiff(g.a,a))<.03)return a+g.o;
-    let o=0;if(!this.aberto(a,8)){const n=this.ord()?8:17,v=m&&Math.abs(angDiff(g.a,a))<.3?g.o:0,s=v<0?-1:1;
+    let o=0;if(!this.aberto(a,L)){const n=this.ord()?8:17,v=m&&Math.abs(angDiff(g.a,a))<.3?g.o:0,s=v<0?-1:1;
       if(v&&this.aberto(a+v,8))o=v;else for(let k=1;k<=n&&!o;k++)for(let q=s,j=0;j<2;j++,q=-s)if(this.aberto(a+q*k*.07,8)){o=q*(k*.07+(this.aberto(a+q*(k*.07+.03),8)?.03:0));break;}}
     g.R=R;g.a=a;g.o=o;g.t=R.clock+.3;return a+o;
   }
@@ -2956,16 +2988,25 @@ class Player{
     let g=this.emG;const a0=this.lookBase,h=this.cr>.5,P=pasFor(this.team);
     if(!g||g.P!==P||(g.x-this.x)**2+(g.z-this.z)**2>3.24||g.cr!==h||g.a0!==a0&&Math.abs(angDiff(g.a0,a0))>.03){
       const cs=this.steps[this.si],pa=!!(cs&&cs.pa||cs&&cs.aw),V=g?g.V.fill(0):new Uint8Array(PAS_W*PAS_W); // pa: no posto de um pro, primeiro em volta do ângulo dele (8 graus)
-      g=this.emG={P,x:this.x,z:this.z,a0,aL:null,cr:h,V,i:0,C:[],top:0,b:null,ok:false,rt:null,ri:0,r0:-1,rc:-1,s:-1,ma:pa?.15:this.ord()?.6:3.2,e:rnd(-1,1)*.05*clamp(1.3-this.aim,.05,.6)};} // e: quem tem menos mira crava um pouco fora do ponto
-    if(!g.ok&&!this.emBusca(g,a0))return null;
-    return g.b?Math.atan2(g.b.x-this.x,g.b.z-this.z)+g.e:null;
+      g=this.emG={P,x:this.x,z:this.z,a0,aL:null,cr:h,V,i:0,C:[],top:0,b:null,ok:false,rt:null,r:[],ri:0,r0:-1,rc:-1,s:-1,bp:g&&g.P===P&&g.a0===a0&&(g.x-this.x)**2+(g.z-this.z)**2<1?g.b||g.bp:null,ma:pa?.15:this.ord()?.6:3.2,e:rnd(-1,1)*.05*clamp(1.3-this.aim,.05,.6)};} // e: quem tem menos mira crava um pouco fora do ponto
+    const b=g.ok||this.emBusca(g,a0)?g.b:g.bp; // bp: agachou ou levantou no mesmo lugar, fica no alvo de antes até achar o novo
+    return b?Math.atan2(b.x-this.x,b.z-this.z)+g.e:null;
   }
   /* a procura, até 36 raios por passo; V: 0 não olhou, 1 vê, 2 não vê */
   emBusca(g,a0){
-    const gx=g.x,gz=g.z,V=g.V,C=g.C,U=g.P.g,L=g.P.L,N=L.length,H=PAS_H[CURL],ey=hAtPlayer(this,gx,gz)+(this.eyU||0)+1.62-.52*(this.cr||0),volta=g.ma>3.15;let k=0;
+    const gx=g.x,gz=g.z,V=g.V,C=g.C,U=g.P.g,L=g.P.L,N=L.length,H=PAS_H[CURL],ey=hAtPlayer(this,gx,gz)+(this.eyU||0)+1.62-.52*(this.cr||0),R2=VIS_RANGE*VIS_RANGE;let k=0;
     const olha=i=>{const x=PAS_X[i],z=PAS_Z[i];let h=H[i];if(h!==h)h=H[i]=hAtGround(x,z);k++;return V[i]=pasRaio(gx,gz,ey,x,z,h+1.5)?1:2;};
-    if(g.aL===null)g.aL=a0;
-    if(g.i<N){const aL=g.aL,ux=Math.sin(aL),uz=Math.cos(aL),cm=Math.cos(Math.min(g.ma,Math.PI))-1e-6,R2=VIS_RANGE*VIS_RANGE,A2=VIS_AWP*VIS_AWP;let j=g.i;
+    if(g.aL===null){ // primeiro as rotas, em toda a volta: onde um caminho dele entra na vista. O setor abre até ter um (8 graus no posto de um pro, 63, a volta toda)
+      const r=g.rt||(g.rt=pasRota(this.team.enemy.side)),E=r.E,F=r.F,M=E.length;if(g.r0<0)g.rc=g.r0=r.perto(this);
+      for(;k<36;){let i,j;const e=g.ri<M?8:.8;if(g.ri<M){i=E[g.ri];j=E[g.ri+1];g.ri+=2;}else{i=g.rc;j=F[i];if(j<0)break;g.rc=j;} // as rotas, depois a que vem até ele, que vale menos
+        const q=(PAS_X[i]-gx)**2+(PAS_Z[i]-gz)**2;if(q<16||q>R2||(V[i]||olha(i))===2||(V[j]||olha(j))===1)continue;
+        g.r.push({a:Math.atan2((PAS_X[i]+PAS_X[j])/2-gx,(PAS_Z[i]+PAS_Z[j])/2-gz),i,j,e});}
+      if(g.ri<M||F[g.rc]>=0)return false;
+      while(g.ma<3.2&&!g.r.some(c=>Math.abs(angDiff(a0,c.a))<=g.ma))g.ma=g.ma<.5?1.1:3.2;
+      g.aL=a0;
+    }
+    const volta=g.ma>3.15;
+    if(g.i<N){const aL=g.aL,ux=Math.sin(aL),uz=Math.cos(aL),cm=Math.cos(Math.min(g.ma,Math.PI))-1e-6,A2=VIS_AWP*VIS_AWP;let j=g.i;
       for(;j<N;j++){const i=L[j],dx=PAS_X[i]-gx,dz=PAS_Z[i]-gz,q=dx*dx+dz*dz;if(q<16||q>A2)continue;
         if(q>R2||!volta){const d=Math.sqrt(q),e=dx*ux+dz*uz;if(e<cm*d||q>R2&&e<.98*d)continue;const w=Math.abs(angDiff(aL,Math.atan2(dx,dz)));if(w>g.ma||q>R2&&w>.19)continue;}
         if(k>=36){g.i=j;return false;}
@@ -2976,14 +3017,8 @@ class Player{
           if(c)c.w+=w*.5;else C.push(c={a,w,i,j:o,r:0,v:0});g.top=Math.max(g.top,c.w*Math.exp(-Math.abs(angDiff(a0,c.a))/.45));}}
       g.i=N;}
     if(g.s<0){
-      const r=g.rt||(g.rt=pasRota(this.team.enemy.side)),E=r.E,F=r.F,M=E.length;if(g.r0<0)g.rc=g.r0=r.perto(this);
-      for(;k<36;){let i,j;if(g.ri<M){i=E[g.ri];j=E[g.ri+1];g.ri+=2;}else{i=g.rc;j=F[i];if(j<0)break;g.rc=j;} // as rotas, depois a que vem até ele
-        if((PAS_X[i]-gx)**2+(PAS_Z[i]-gz)**2<16)continue;const x=(PAS_X[i]+PAS_X[j])/2-gx,z=(PAS_Z[i]+PAS_Z[j])/2-gz; // onde um caminho dele entra na vista vale mais
-        if(!volta&&Math.abs(angDiff(a0,Math.atan2(x,z)))>g.ma||(V[i]||olha(i))===2||(V[j]||olha(j))===1)continue;
-        const a=Math.atan2(x,z),w=Math.max(Math.min(U[i],U[j]),g.top*.3)*8;let c=null;for(let m=0;m<C.length;m++)if(Math.abs(angDiff(C[m].a,a))<.07){c=C[m];break;}
-        if(!c)C.push({a,w,i,j,r:1,v:0});else if(!c.r){c.r=1;c.w=Math.max(c.w*8,w);}}
-      if(g.ri<M||F[g.rc]>=0)return false;
-      if(!C.length&&g.ma<3.2){g.ma=g.ma<.5?1.1:3.2;g.aL=null;g.i=g.ri=0;g.rc=g.r0;return false;} // desse lado não vem ninguém: procura em volta
+      for(const c0 of g.r){if(g.ma<3.2&&Math.abs(angDiff(a0,c0.a))>g.ma)continue;const w=Math.max(Math.min(U[c0.i],U[c0.j]),g.top*.3)*c0.e;let c=null;for(let m=0;m<C.length;m++)if(Math.abs(angDiff(C[m].a,c0.a))<.07){c=C[m];break;}
+        if(!c)C.push({a:c0.a,w,i:c0.i,j:c0.j,r:1,v:0});else if(!c.r){c.r=1;c.w=Math.max(c.w*8,w);}}
       for(const c of C)c.v=c.w*Math.exp(-Math.abs(angDiff(a0,c.a))/.9);C.sort((p,q)=>q.v-p.v);g.s=0;
     }
     const n=Math.min(8,C.length),c=C[g.s];let ab=false;
@@ -3803,6 +3838,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         /* v207: espera o trade. Na execução, quem vai na frente segura o passo (até 1,4 s por trecho) até o parceiro
            encostar a ~7 m: entrar sozinho com o colega a 20 m não deixa troca (era 16% das mortes com alguém a <10 m) */
 
+        if(s.mode==='walk'&&G.R.clock<25&&this.wpn===WEAPONS.awp&&this.team.side==='CT'&&!this.ord()&&!this.manual&&this.semContato(2.5))this.steps[this.si]={...s,mode:'run'}; // ninguém pode ver nem ouvir ainda: chega logo
         if(!this.ord()&&s.mode!=='save')this.preEntry(dt);
         this.say='Indo: '+(typeof s.to==='string'?s.to:nearestPlace(this.path&&this.path.length?this.path[this.path.length-1].x:this.x,this.path&&this.path.length?this.path[this.path.length-1].z:this.z));
         {const nx_=this.steps[this.si+1],via=!this.manual&&s.mode!=='rush'&&typeof s.to==='string'&&nx_&&(nx_.t==='go'||nx_.t==='hold');
@@ -3862,6 +3898,7 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
         break;}
       case 'wait':this.say='Aguardando';this.desc(st);this.vivo(dt,st,null);if(st.t>=s.dur)this.next();break;
       case 'until':{if(s.pa&&this.voltaPosto(dt,stop,s,st))break; // saiu para jogar granada: volta
+        if(!st.nc){st.nc=1;const n=this.steps[this.si+1];if(!s.aw&&n&&n.t==='go'&&s.T<25&&this.wpn===WEAPONS.awp&&this.team.side==='CT'&&!this.ord()&&!this.target&&!pasContato('T',this.x,this.z,s.T)){this.next();break;}} // o TR mais rápido não chega a ver este ponto enquanto ele esperaria aqui: segue para o próximo
         this.say='Segurando';if(s.eu&&!st.eu){st.eu=1;this.euP={x:this.x,z:this.z,h:s.eu,R:G.R};}if(s.look&&!st.lk){st.lk=1;this.lookBase=this.lookAt(s.look);}if(s.aw&&!st.a0){st.a0=G.R.clock;}
         this.vivo(dt,st,s.look);
         if(this.wpn===WEAPONS.awp&&!this.ord())this.awpGuess(st);
@@ -8986,7 +9023,7 @@ function scopeRender(){
   if(n>1&&S.tx&&S.tx.image.width===w&&S.tx.image.height===h&&S.tp===S.p&&!(S.sh&&S.sh.t<.05)&&++S.fr<n){ // repete a última imagem
     renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.setViewport(x0,y0,r.width,r.height);renderer.render(S.qs,S.qc);
     renderer.setViewport(0,0,c.width,c.height);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;return;}
-  const oc=S.p.team.enemy.players.filter(e=>e.alive&&meshes[e.id]&&meshes[e.id].g.visible&&!(lunVe(S.p,e)?S.lv[e.id]=G.now:G.now-(S.lv[e.id]||-9)<.15)).flatMap(e=>[meshes[e.id].g,meshes[e.id].tring]).filter(o=>o&&o.visible);for(const o of oc)o.visible=false;for(const g of fireMeshes)g.userData.por.visible=false; // através do piso, só na vista de cima
+  const oc=S.p.team.enemy.players.filter(e=>e.alive&&meshes[e.id]&&meshes[e.id].g.visible&&!(lunVe(S.p,e)?S.lv[e.id]=G.now:G.now-(S.lv[e.id]||-9)<.15)).map(e=>meshes[e.id].g);for(const o of oc)o.visible=false;for(const g of fireMeshes)g.userData.por.visible=false; // através do piso, só na vista de cima
   if(m)m.g.visible=false;S.cam.updateMatrixWorld();smkPass(S.cam,[x0*pr,y0*pr,r.width*pr,r.height*pr]);if(S.cut)S.cut.value=99;if(S.alta)S.alta.visible=true;scene.background=S.sky;const gc=REAL.ground.material.color,gv=gc.getHex();gc.setHex(CHAO_FORA); // pela luneta, o que aparece atrás de uma fresta é areia, e não o fundo escuro da vista de cima
   renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
   renderer.setScissorTest(true);renderer.setScissor(r.left-c.left,c.bottom-r.bottom,r.width,r.height);renderer.setViewport(r.left-c.left,c.bottom-r.bottom,r.width,r.height);
@@ -9006,7 +9043,7 @@ function renderScene(){
   /* luzes valem para todas as camadas (senão o boneco sai preto); as luzes são fixas, basta uma vez */
   if(!renderScene.k){renderScene.k=1;scene.traverse(o=>{if(o.isLight)o.layers.enableAll();});}
   const fz=smkPass(),ac=renderer.autoClear,su=renderer.shadowMap.autoUpdate,mu=scene.autoUpdate;if(fz&&QUAL==='low')scene.autoUpdate=false; // a passada da fumaça já calculou as posições deste quadro
-  camera.layers.set(0);renderer.render(scene,camera);
+  camera.layers.set(0);camera.layers.enable(7);renderer.render(scene,camera);
   scene.autoUpdate=false; // nada se move entre as passadas do mesmo quadro: as posições já calculadas na primeira valem para as outras 4
   renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;const bg=scene.background;scene.background=null;
   const tem=l=>{for(const id in meshes){const m=meshes[id];if(m.g&&m.g.visible&&m.inSm===l)return true;}return false;},nC=tem(SIL_L.CT),nT=tem(SIL_L.T); // passada sem ninguém para desenhar não roda
@@ -9573,11 +9610,11 @@ function makeMesh(p,ord){
    const mg=new THREE.Mesh(WBOXS,wmat('steel'));mg.visible=false;handL.add(mg);flash.userData.mag=mg;}
   const corpo=new THREE.Mesh(corpoGeo(SG_,P,ord),bodyMat);corpo.castShadow=true;corpo.customDepthMaterial=POSE_D;g.add(corpo);
   const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false}));
-  ring.rotation.x=-Math.PI/2;ring.position.y=.08;ring.renderOrder=3;ring.visible=false;scene.add(ring);
+  ring.rotation.x=-Math.PI/2;ring.position.y=.08;ring.renderOrder=3;ring.visible=false;ring.layers.set(7);scene.add(ring);
   /* v176: farda sóbria se confunde com o chão visto de cima — anel discreto
      na cor do time no pé de cada soldado mantém a leitura tática */
   const tring=new THREE.Mesh(TRING_GEO,new THREE.MeshBasicMaterial({color:COL[side],transparent:true,opacity:.8,depthWrite:false}));
-  tring.rotation.x=-Math.PI/2;tring.renderOrder=2;tring.visible=false;scene.add(tring);
+  tring.rotation.x=-Math.PI/2;tring.renderOrder=2;tring.visible=false;tring.layers.set(7);scene.add(tring);
   scene.add(g);
   /* v207e: o boneco vive numa camada própria por time: o mapa é desenhado antes, depois a SILHUETA
      (só onde o boneco está atrás/embaixo de algo: piso de cima, laje, mureta) e por fim o boneco normal */
@@ -9587,8 +9624,8 @@ function makeMesh(p,ord){
   $('tags').appendChild(tag);
   // linha de ordem
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(18*3),3));lg.setDrawRange(0,0);
-  const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.6,depthTest:false}));line.renderOrder=2;line.frustumCulled=false;scene.add(line);
-  const dest=new THREE.Mesh(new THREE.RingGeometry(.7,1.1,16),new THREE.MeshBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.7,depthTest:false}));dest.rotation.x=-Math.PI/2;dest.position.y=.1;dest.renderOrder=2;dest.visible=false;scene.add(dest);
+  const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.6,depthTest:false}));line.renderOrder=2;line.frustumCulled=false;line.layers.set(7);scene.add(line); // camada 7: só a vista de cima desenha, a luneta não
+  const dest=new THREE.Mesh(new THREE.RingGeometry(.7,1.1,16),new THREE.MeshBasicMaterial({color:COL[p.team.side],transparent:true,opacity:.7,depthTest:false}));dest.rotation.x=-Math.PI/2;dest.position.y=.1;dest.renderOrder=2;dest.visible=false;dest.layers.set(7);scene.add(dest);
   return {P,k:ord,g,inner,bodyMat,bomb,flash,uaR,faR,uaL,faL,elR,elL,legL,legR,kneeL:legL.userData.knee,kneeR:legR.userData.knee,anL:legL.userData.an,anR:legR.userData.an,toL:legL.userData.to,toR:legR.userData.to,C,shL,shR,lowr,up,U,Hd,Wp,packG,wgrp,sling,hv:hv,wk:null,t:Math.random()*6,handR,handL,ring,tring,tag,line,dest,nm:tag.children[0],hp:tag.children[1].firstChild,prog:tag.children[2],progI:tag.children[2].firstChild,sx:tag.children[3],side:p.team.side};
 }
 /* v225: corpo com física (ragdoll). 13 pontos ligados por hastes (Verlet): gravidade, empurrão da bala, embalo de quem corria,
@@ -10214,7 +10251,7 @@ function lostAt(p){const it=p._ls;return !G.demo&&p.alive&&it&&it.r===G.R&&G.now
 
 const _v=new THREE.Vector3();
 const duelGeo=new THREE.BufferGeometry();duelGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
-const duelLine=new THREE.Line(duelGeo,new THREE.LineBasicMaterial({color:0xff5442,transparent:true,opacity:.9,depthTest:false}));duelLine.renderOrder=6;duelLine.frustumCulled=false;duelLine.visible=false;scene.add(duelLine);
+const duelLine=new THREE.Line(duelGeo,new THREE.LineBasicMaterial({color:0xff5442,transparent:true,opacity:.9,depthTest:false}));duelLine.renderOrder=6;duelLine.layers.set(7);duelLine.frustumCulled=false;duelLine.visible=false;scene.add(duelLine);
 const ringFx=[],heFx=[],boomFx=[];
 function makeShock(x,z){
   if(NOGL)return null;
