@@ -8790,7 +8790,7 @@ const planta=async()=>{const vez=++PL_V;try{
       for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const c2=c+dc,r2=rr+dr;if(c2<0||r2<0||c2>=N||r2>=N)continue;const k2=r2*N+c2;if(!own[k2]&&UP0[k]>UP[k2])UP[k2]=UP0[k];}}}
   if(SG)for(let k=0;k<N*N;k++)if(SG[k]>0&&SG[k]-HT[k]>2){const c=k%N,rr=(k/N)|0;
     for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){const c2=c+dc,r2=rr+dr;if(c2<0||r2<0||c2>=N||r2>=N)continue;const k2=r2*N+c2;if(SG[k]>UP[k2])UP[k2]=SG[k];}}
-  const TX=new Float32Array(N*N*4);for(let k=0;k<N*N;k++){TX[4*k]=F[k];TX[4*k+1]=UP[k];TX[4*k+3]=1;}
+  PISO_UP=UP;const TX=new Float32Array(N*N*4);for(let k=0;k<N*N;k++){TX[4*k]=F[k];TX[4*k+1]=UP[k];TX[4*k+3]=1;}
   return {N,HALF,CELL,mir:IS_MIR,solid,F,D,TX,corte:1.1};})();
   const {raw,pos,nor,nv,hasM,TX,AT:ATu,alto,baixo}=await oficina(comp,1,grades),co=8+nv*6,mo=co+nv*3;GRD=null; // solta as grades (1,5 MB)
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
@@ -8830,7 +8830,7 @@ const planta=async()=>{const vez=++PL_V;try{
         vec3 hh=texture2D(uH,(vW.xz+76.8)/153.6).rgb;
         bool upper=hh.g>-900.&&vW.y>=hh.g-.5&&vW.y<=hh.g+uCut;
         if(!upper&&vW.y>hh.r+uCut+hh.b)discard;
-        bool capF=!gl_FrontFacing;`)
+        bool capF=!gl_FrontFacing&&uCut<50.;`) // o corte escuro é só da vista de cima: na luneta a parede vista por trás leva a textura dela
       .replace('#include <dithering_fragment>',`#include <dithering_fragment>
         gl_FragColor.rgb*=(.64+.3*clamp((vW.y-uHmin)/(uHmax-uHmin),0.,1.))*vec3(1.05,.98,.88);
         {float y=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(vec3(y),gl_FragColor.rgb,1.22)*1.1;
@@ -8847,7 +8847,7 @@ const planta=async()=>{const vez=++PL_V;try{
     dg.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(raw,8+nv*6,nv*3),3,true));dg.setAttribute('mid',new THREE.BufferAttribute(new Uint8Array(raw,8+nv*9,nv),1));
     dg.setIndex(new THREE.BufferAttribute(new Uint32Array(raw,io,ni),1));
     const dm=mat.clone();dm.polygonOffset=true;dm.polygonOffsetFactor=dm.polygonOffsetUnits=-2;
-    dm.onBeforeCompile=sh=>{mat.onBeforeCompile(sh);sh.uniforms.uCut={value:99};sh.fragmentShader=sh.fragmentShader.replace('bool capF=!gl_FrontFacing;','bool capF=false;');};
+    dm.onBeforeCompile=sh=>{mat.onBeforeCompile(sh);sh.uniforms.uCut={value:99};sh.fragmentShader=sh.fragmentShader.replace('bool capF=!gl_FrontFacing&&uCut<50.;','bool capF=false;');};
     dm.customProgramCacheKey=()=>'portas';
     const d=new THREE.Mesh(dg,dm);d.name='portas';d.receiveShadow=true;d.frustumCulled=false;solta(dg);if(vez!==PL_V)return;scene.add(d);MAPA_NA_TELA=true;
   }catch(e){try{console.warn('portas: falhou',e&&e.message||e);}catch(_){}}})();
@@ -8926,7 +8926,7 @@ function scopeRender(){
   if(n>1&&S.tx&&S.tx.image.width===w&&S.tx.image.height===h&&S.tp===S.p&&!(S.sh&&S.sh.t<.05)&&++S.fr<n){ // repete a última imagem
     renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.setViewport(x0,y0,r.width,r.height);renderer.render(S.qs,S.qc);
     renderer.setViewport(0,0,c.width,c.height);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;return;}
-  const oc=S.p.team.enemy.players.filter(e=>e.alive&&meshes[e.id]&&meshes[e.id].g.visible&&!(lunVe(S.p,e)?S.lv[e.id]=G.now:G.now-(S.lv[e.id]||-9)<.15)).flatMap(e=>[meshes[e.id].g,meshes[e.id].tring]).filter(o=>o&&o.visible);for(const o of oc)o.visible=false;
+  const oc=S.p.team.enemy.players.filter(e=>e.alive&&meshes[e.id]&&meshes[e.id].g.visible&&!(lunVe(S.p,e)?S.lv[e.id]=G.now:G.now-(S.lv[e.id]||-9)<.15)).flatMap(e=>[meshes[e.id].g,meshes[e.id].tring]).filter(o=>o&&o.visible);for(const o of oc)o.visible=false;for(const g of fireMeshes)g.userData.por.visible=false; // através do piso, só na vista de cima
   if(m)m.g.visible=false;S.cam.updateMatrixWorld();smkPass(S.cam,[x0*pr,y0*pr,r.width*pr,r.height*pr]);if(S.cut)S.cut.value=99;if(S.alta)S.alta.visible=true;scene.background=S.sky;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
   renderer.setScissorTest(true);renderer.setScissor(r.left-c.left,c.bottom-r.bottom,r.width,r.height);renderer.setViewport(r.left-c.left,c.bottom-r.bottom,r.width,r.height);
   renderer.render(scene,S.cam);
@@ -9903,8 +9903,8 @@ const scorchTex=(()=>{const c=document.createElement('canvas');c.width=c.height=
   return new THREE.CanvasTexture(c);})();
 const scorchGeo=new THREE.PlaneGeometry(2,2),shockGeo=new THREE.RingGeometry(.9,1,48);
 const scorches=[],shocks=[];
-function spawnScorch(x,z,r){if(NOGL||QUAL==='low')return;if(scorches.length>=10){const o=scorches.shift();scene.remove(o.m);o.m.material.dispose();}
-  const m=new THREE.Mesh(scorchGeo,new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,opacity:0,depthWrite:false}));m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*6.28;m.position.set(x,hAt(x,z)+.07,z);m.scale.setScalar(r);m.renderOrder=1;scene.add(m);scorches.push({m,t:0});}
+function spawnScorch(x,z,r,y){if(NOGL||QUAL==='low')return;if(scorches.length>=10){const o=scorches.shift();scene.remove(o.m);o.m.material.dispose();}
+  const m=new THREE.Mesh(scorchGeo,new THREE.MeshBasicMaterial({map:scorchTex,transparent:true,opacity:0,depthWrite:false}));m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*6.28;m.position.set(x,(y!=null?y:hAt(x,z))+.07,z);m.scale.setScalar(r);m.renderOrder=1;scene.add(m);scorches.push({m,t:0});}
 function spawnShock(x,z,r,color){if(NOGL||QUAL==='low')return;const m=new THREE.Mesh(shockGeo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
   m.rotation.x=-Math.PI/2;m.position.set(x,hAt(x,z)+.25,z);scene.add(m);shocks.push({m,t:0,r});}
 function spawnPop(x,z,color,size,dur){
@@ -10210,6 +10210,19 @@ function getProj(i){
 }
 function camFocus(x,z,d,t){cam.focus={x,z,d,t};}
 const fireMeshes=[];
+let PISO_UP=null; // altura do andar de cima em cada célula de dois andares
+/* v333: piso da malha 3D mais perto da altura y; null dentro de parede. O fogo era um disco numa altura só: na ladeira e no degrau metade dele queimava escondida debaixo do chão */
+function pisoPerto(x,z,y){const V=REAL.vox,s=solidAt(x,z);if(!V)return s?null:hAt(x,z);
+  const k=colV(x,z);let b=null,bd=3.7;if(k<0)return null;
+  for(let l=Math.max(0,nivV(y)-13),e=Math.min(VXL-4,nivV(y)+12);l<=e;l++)if(temV(V,k,l)&&!temV(V,k,l+1)&&!temV(V,k,l+2)&&!temV(V,k,l+3)){const h=(l+1)*VXD-3,d=Math.abs(h-y);if(d<bd){bd=d;b=h;}}
+  if(b===null||s&&bd>.6)return null;const f=flAt(x,z);return f!==null&&Math.abs(f-b)<.5?f:b;}
+/* acende: cada labareda e cada pedaço da poça vão para o chão que está debaixo deles; o que tem outro andar por cima aparece também em silhueta, como os jogadores */
+function fogoChao(g,f){const u=g.userData,y0=g.position.y,A=u.y,P=u.base.geometry,p=P.attributes.position,R=f.r*1.2,H=new Float32Array(p.count),I=P.index.array;let n=0,cob=0;
+  const up=(x,z,h)=>PISO_UP&&PISO_UP[z2r(z)*N+x2c(x)]>h+1.3;
+  for(let k=0;k<FL_N;k++){const a=FIRE_G.attributes.a.array,x=f.x+a[k*16]*f.r,z=f.z+a[k*16+1]*f.r,h=pisoPerto(x,z,y0),c=h!==null&&up(x,z,h)?1:0;cob+=c;for(let j=0;j<4;j++){A.array[(k*4+j)*2]=h===null?-99:h-y0;A.array[(k*4+j)*2+1]=c;}}
+  for(let i=0;i<p.count;i++){const h=pisoPerto(f.x+p.getX(i)*R,f.z-p.getY(i)*R,y0);H[i]=h===null?NaN:h-y0;p.setZ(i,h===null?0:h-y0);}
+  for(let j=0;j<FOGO_Q;j++)for(let i=0;i<FOGO_Q;i++){const a=j*(FOGO_Q+1)+i,b=a+1,c=a+FOGO_Q+1,d=c+1,q=Math.max(H[a],H[b],H[c],H[d])-Math.min(H[a],H[b],H[c],H[d]);if(q<1){I[n++]=a;I[n++]=c;I[n++]=b;I[n++]=c;I[n++]=d;I[n++]=b;}} // degrau alto e parede não ganham poça em pé
+  P.setDrawRange(0,n);A.needsUpdate=p.needsUpdate=P.index.needsUpdate=true;u.cob=cob>2;}
 const FL_N=38;
 /* fogo da molotov: poça queimando com borda irregular e línguas de fogo num desenho só (eram 38 chamadas, agora 2). As labaredas sobem num ruído contínuo, sem piscar */
 let FIRE_G=null,FIRE_N=null;
@@ -10220,18 +10233,21 @@ function fireGeo(){if(FIRE_G)return FIRE_G;let sd=5;const rn=()=>{sd=(sd*16807)%
   const L=[];for(let k=0;k<FL_N;k++){const r=Math.sqrt((k+.5)/FL_N)*.9,a=k*2.4;L.push([Math.cos(a)*r,Math.sin(a)*r,rn(),(.75+.55*rn())*(1.15-r*.55)]);}L.sort((a,b)=>a[1]-b[1]); // de trás para a frente
   L.forEach((l,k)=>{for(const [x,y] of [[-.5,0],[.5,0],[.5,1],[-.5,1]]){P.push(x,y,0);A.push(...l);}I.push(k*4,k*4+1,k*4+2,k*4,k*4+2,k*4+3);});
   FIRE_G=new THREE.BufferGeometry();FIRE_G.setAttribute('position',new THREE.Float32BufferAttribute(P,3));FIRE_G.setAttribute('a',new THREE.Float32BufferAttribute(A,4));FIRE_G.setIndex(I);return FIRE_G;}
-function fireMats(){const g=fireGeo(),mix={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor},U={n:{value:FIRE_N},t:{value:0},r:{value:1},k:{value:1}};
-  const base=new THREE.Mesh(scorchGeo,new THREE.ShaderMaterial({...mix,uniforms:U,vertexShader:'varying vec2 u;void main(){u=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+const FOGO_Q=16;
+function fireMats(){const g0=fireGeo(),g=new THREE.BufferGeometry(),y=new THREE.BufferAttribute(new Float32Array(FL_N*8),2),bg=new THREE.PlaneGeometry(2,2,FOGO_Q,FOGO_Q),mix={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor},U={n:{value:FIRE_N},t:{value:0},r:{value:1},k:{value:1}};
+  g.setAttribute('position',g0.attributes.position);g.setAttribute('a',g0.attributes.a);g.setAttribute('y',y);g.setIndex(g0.index);
+  const base=new THREE.Mesh(bg,new THREE.ShaderMaterial({...mix,uniforms:U,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,vertexShader:'varying vec2 u;void main(){u=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`uniform sampler2D n;uniform float t,k;varying vec2 u;void main(){float q=texture2D(n,u*.55+.3).r,e=texture2D(n,u*.9+vec2(t*.05,-t*.07)).r,d=length(u)+(q-.5)*.5,i=1.-smoothstep(.62,.86,d);
       float f=smoothstep(.42,.75,e)*(1.-smoothstep(.45,.8,d));vec3 c=vec3(1.,.36,.06)*(.28*i+.75*f)+vec3(1.,.7,.25)*f*f*.6;gl_FragColor=vec4(c*k,i*.62*k);}`}));
-  base.rotation.x=-Math.PI/2;base.position.y=.12;base.renderOrder=4;
-  const fl=new THREE.Mesh(g,new THREE.ShaderMaterial({...mix,uniforms:U,vertexShader:`attribute vec4 a;uniform float r,k,t;varying vec2 u;varying float h;void main(){float z=a.w*k*(2.15+.3*sin(t*3.+a.z*40.));vec4 m=modelViewMatrix*vec4(a.x*r*k,.1,a.y*r*k,1.);
+  base.rotation.x=-Math.PI/2;base.position.y=.12;base.renderOrder=4;base.frustumCulled=false;
+  const mf=sil=>({...mix,uniforms:{...U,s:{value:sil}},vertexShader:`attribute vec4 a;attribute vec2 y;uniform float r,k,t,s;varying vec2 u;varying float h;void main(){float z=y.x<-90.||s>0.&&y.y<.5?0.:a.w*k*(2.15+.3*sin(t*3.+a.z*40.));vec4 m=modelViewMatrix*vec4(a.x*r*k,.1+y.x,a.y*r*k,1.);
       m.xy+=vec2(position.x*z*1.05*1.25,position.y*z*1.35-.2*z);u=vec2(position.x,position.y);h=a.z;gl_Position=projectionMatrix*m;}`,
-    fragmentShader:`uniform sampler2D n;uniform float t,k;varying vec2 u;varying float h;void main(){float q=texture2D(n,vec2(u.x*.5+h*7.,u.y*.55-t*.6+h*3.)).r,x=abs(u.x+(q-.5)*1.1*u.y)*2.;
+    fragmentShader:`uniform sampler2D n;uniform float t,k,s;varying vec2 u;varying float h;void main(){float q=texture2D(n,vec2(u.x*.5+h*7.,u.y*.55-t*.6+h*3.)).r,x=abs(u.x+(q-.5)*1.1*u.y)*2.;
       float w=sqrt(max(0.,1.-u.y))*(.45+.55*smoothstep(0.,.3,u.y))*.8,v=clamp((w-x)*1.25+(q-.52)*1.9*(.25+u.y)-.35*u.y*u.y,0.,1.);v*=smoothstep(0.,.18,u.y);
-      vec3 c=mix(vec3(.7,.12,.01),vec3(1.,.4,.05),smoothstep(.05,.5,v));c=mix(c,vec3(1.,.78,.34),smoothstep(.55,1.,v));float o=smoothstep(.02,.55,v)*k*.85;gl_FragColor=vec4(c*o,o*.42);}`}));fl.renderOrder=5;fl.frustumCulled=false;
-  return {base,fl,U};}
-function getFire(i){if(!fireMeshes[i]){const g=new THREE.Group(),{base,fl,U}=fireMats();g.add(base,fl);g.userData={base,U,smk:0,sc:false};scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
+      vec3 c=mix(vec3(.7,.12,.01),vec3(1.,.4,.05),smoothstep(.05,.5,v));c=mix(c,vec3(1.,.78,.34),smoothstep(.55,1.,v));float o=smoothstep(.02,.55,v)*k*(s>0.?.5:.85);gl_FragColor=vec4(c*o,o*.42);}`}),fl=new THREE.Mesh(g,new THREE.ShaderMaterial(mf(0))),por=new THREE.Mesh(g,new THREE.ShaderMaterial({...mf(1),depthFunc:THREE.GreaterDepth}));
+  fl.renderOrder=5;por.renderOrder=6;fl.frustumCulled=por.frustumCulled=por.visible=false;
+  return {base,fl,por,U,y};}
+function getFire(i){if(!fireMeshes[i]){const g=new THREE.Group(),{base,fl,por,U,y}=fireMats();g.add(base,fl,por);g.userData={base,por,U,y,f:null,cob:false,smk:0,sc:false};scene.add(g);fireMeshes[i]=g;}return fireMeshes[i];}
 
 const _lgQ=new THREE.Quaternion(),_lgF=new THREE.Quaternion(),_lgE=new THREE.Euler(0,0,0,'YXZ'),_lgX=new THREE.Vector3(),_lgD=new THREE.Vector3(),_lgZ=new THREE.Vector3(),_lgA=new THREE.Matrix4(),_lgB=new THREE.Matrix4(),_lgO=[0,0];
 const LEG_A=.66,LEG_B=.52,LEG_H=1.2,ANK_Y=.02;
@@ -10473,11 +10489,11 @@ function renderWorld(dt){
       tm.geometry.setDrawRange(0,Math.max(0,Math.ceil(m.userData.tmN*fr)+1));tm.position.y=.12;
       tm.material.opacity=(left<4?.35+.3*(.5+.5*Math.sin(now*6)):.42)*Math.min(1,s.t*2)*Math.min(1,left);tm.visible=!s.cut&&s.t>.6;}}});
   for(let i=R.smokes.length;i<smokeMeshes.length;i++)smokeMeshes[i].visible=false;
-  R.fires.forEach((f,i)=>{const g=getFire(i),u=g.userData,k=Math.min(1,f.t/.5)*(f.t>f.life-1.2?Math.max(0,(f.life-f.t)/1.2):1);g.visible=true;g.position.set(f.x,f.y!=null?f.y-NADE_R:hAt(f.x,f.z),f.z);
-    if(f.t<.3&&!u.sc){u.sc=true;spawnScorch(f.x,f.z,f.r*1.05);}if(f.t>f.life-.1)u.sc=false;
+  R.fires.forEach((f,i)=>{const g=getFire(i),u=g.userData,k=Math.min(1,f.t/.5)*(f.t>f.life-1.2?Math.max(0,(f.life-f.t)/1.2):1);g.visible=true;g.position.set(f.x,f.y!=null?f.y-NADE_R:hAt(f.x,f.z),f.z);if(u.f!==f){u.f=f;fogoChao(g,f);}u.por.visible=u.cob;
+    if(f.t<.3&&!u.sc){u.sc=true;spawnScorch(f.x,f.z,f.r*1.05,g.position.y);}if(f.t>f.life-.1)u.sc=false;
     u.base.scale.set(f.r*1.2,f.r*1.2,1);u.U.r.value=f.r;u.U.k.value=k;u.U.t.value=G.now+i*3;
     envQ.push({c:0xff8a2a,d:16,x:g.position.x,y:g.position.y+1.6,z:g.position.z,i:k*(1.1+.4*Math.sin(G.now*19+i*3))});
-    u.smk-=dt;if(u.smk<=0&&k>.5){u.smk=.35;spawnPuff(f.x+rnd(-f.r,f.r)*.6,1.6,f.z+rnd(-f.r,f.r)*.6,0x2e2925,.8,3.2,2.2,rnd(1.6,2.6),.32,rnd(-.3,.3),rnd(-.3,.3));}});
+    u.smk-=dt;if(u.smk<=0&&k>.5){u.smk=.35;spawnPuff(f.x+rnd(-f.r,f.r)*.6,g.position.y+1.6,f.z+rnd(-f.r,f.r)*.6,0x2e2925,.8,3.2,2.2,rnd(1.6,2.6),.32,rnd(-.3,.3),rnd(-.3,.3));}});
   for(let i=R.fires.length;i<fireMeshes.length;i++)fireMeshes[i].visible=false;
   // tracers
   let n=0;const P=trGeo.attributes.position,C=trGeo.attributes.color;
@@ -10555,8 +10571,18 @@ const SFX=(()=>{
   try{muted=localStorage.getItem('callout.mute')==='1';}catch(e){}
   /* mobile: o áudio só destrava num gesto (toque/clique), o iOS ainda ignora a chave de silêncio se não houver um <audio> tocando */
   let silentEl=null;
-  function kick(){
+  /* v333: o iPhone corta a saída de som quando o app sai da frente ou a partida fica pausada, e às vezes não devolve (o contexto diz que toca e fica mudo): na volta, o próximo toque monta uma saída nova com os mesmos sons já carregados */
+  let fora=false,pz=null;
+  function refaz(){const c=ctx,fim=()=>{try{c.close().catch(()=>{});}catch(e){}};fora=false;pz=null;try{comp.disconnect();}catch(e){}if(packOk)fim();else setTimeout(fim,9000); // o que ainda estava sendo decodificado termina antes de fechar
+    pdec.clear();
+    ctx=gBus=null;gunV.length=0;vBusy=vGap=0;for(const k in vLast)delete vLast[k];
+    try{if(liga()&&ctx.state!=='running')ctx.resume();}catch(e){ctx=null;}
+    if(silentEl)try{silentEl.pause();}catch(e){}}
+  function pausa(p){if(!ctx)return;const t=performance.now(),c=ctx.currentTime;if(p){pz=[t,c];return;}const q=pz;pz=null;if(!q)return;const d=(t-q[0])/1000;
+    if(d>1&&(IS_TOUCH||c-q[1]<d*.5))refaz();kick();}
+  function kick(ev){
     try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+    if(ctx&&fora&&(!ev||/end|up|click|key/.test(ev)))refaz();
     if(!ctx){init();}
     if(!ctx)return;
     try{if(ctx.state!=='running')ctx.resume();}catch(e){}
@@ -10569,30 +10595,37 @@ const SFX=(()=>{
     }catch(e){silentEl=null;}}
     if(silentEl&&silentEl.paused){const pr=silentEl.play();if(pr&&pr.catch)pr.catch(()=>{});}
   }
-  ['touchstart','touchend','pointerdown','pointerup','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!muted||!ctx)kick();},{passive:true,capture:true}));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.state!=='running'){try{ctx.resume();}catch(e){}}});
+  ['touchstart','touchend','pointerdown','pointerup','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!muted||!ctx)kick(ev);},{passive:true,capture:true}));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(IS_TOUCH&&ctx)fora=true;}else if(ctx&&ctx.state!=='running'){try{ctx.resume();}catch(e){}}});
   function init(){
     if(ctx){if(ctx.state!=='running')ctx.resume();return;}
     try{
-      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-      ctx=new AC();
-      comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.2;
-      master=ctx.createGain();master.gain.value=muted?0:.8*TUNE.vol;master.connect(comp);comp.connect(ctx.destination);
-      noiseBuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
-      const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-      // reverb por convolução (impulso gerado: ruído com decaimento)
-      const L=Math.floor(ctx.sampleRate*1.5),ir=ctx.createBuffer(2,L,ctx.sampleRate);
-      for(let c=0;c<2;c++){const ch=ir.getChannelData(c);for(let i=0;i<L;i++){const t=i/L;ch[i]=(Math.random()*2-1)*Math.pow(1-t,3.2)*(i<200?i/200:1);}}
+      if(!liga())return;
       // amostras reais (CC0) embutidas: SMG, pistola, rifle, Deagle e AWP
       try{for(const k in SND_B64){bank[k]=[];SND_B64[k].forEach(b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
         ctx.decodeAudioData(u.buffer,buf=>bank[k].push(buf),()=>{});});}}catch(e){}
-      rev=ctx.createConvolver();rev.buffer=ir;revG=ctx.createGain();revG.gain.value=.5;rev.connect(revG);revG.connect(master);
       loadPack();
     }catch(e){ctx=null;}
   }
+  /* contexto e cadeia de saída (o ruído e o eco são reaproveitados quando a saída é refeita) */
+  let irB=null;
+  function liga(){
+      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+      ctx=new AC();
+      comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.2;
+      master=ctx.createGain();master.gain.value=muted?0:.8*TUNE.vol;master.connect(comp);comp.connect(ctx.destination);
+      if(!irB||irB.sampleRate!==ctx.sampleRate){
+        noiseBuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+        const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+        // reverb por convolução (impulso gerado: ruído com decaimento)
+        const L=Math.floor(ctx.sampleRate*1.5),ir=irB=ctx.createBuffer(2,L,ctx.sampleRate);
+        for(let c=0;c<2;c++){const ch=ir.getChannelData(c);for(let i=0;i<L;i++){const t=i/L;ch[i]=(Math.random()*2-1)*Math.pow(1-t,3.2)*(i<200?i/200:1);}}}
+      rev=ctx.createConvolver();rev.buffer=irB;revG=ctx.createGain();revG.gain.value=.5;rev.connect(revG);revG.connect(master);
+      return true;
+  }
   /* v202: pacote de sons reais (CC0: The Free Firearm Sound Library, OpenGameArt) + rádio (vozes neurais CC0/domínio público).
      Carrega depois do início, decodifica um por vez (não trava o celular). Sem o pacote, o jogo usa os sons sintetizados. */
-  const pack={},praw={},pdec=new Map();let packP=null;
+  const pack={},praw={},pdec=new Map();let packP=null,packOk=false;
   let gunSet='classic';try{gunSet=localStorage.getItem('callout.guns')||'classic';}catch(e){}
   /* falas de rádio ficam comprimidas na memória e só decodificam na hora (decodificadas seriam ~130 MB) */
   function rawBuf(k,ti){const id=k+'#'+ti;let p=pdec.get(id);if(p){pdec.delete(id);pdec.set(id,p);return p;}
@@ -10614,7 +10647,7 @@ const SFX=(()=>{
     }).catch(()=>{});
     /* efeitos primeiro; o rádio (3 vozes por lado, várias frases por fala) vem depois, em arquivo próprio */
     const tr=()=>get('tiros.json?v=300'),rd=()=>MAPA.then(()=>get('radio.json?v=203'));
-    packP=get('sfx.json?v=300').then(()=>gunSet==='real'?tr().then(rd):rd().then(tr));
+    packP=get('sfx.json?v=300').then(()=>gunSet==='real'?tr().then(rd):rd().then(tr));packP.then(()=>{packOk=true;});
   }
   function pk(key,x,z,v,o){
     const arr=pack[key];if(!arr||!arr.length||!ctx)return null;o=o||{};
@@ -10731,7 +10764,7 @@ const SFX=(()=>{
   };
   const CLS={glock:'pistol',usp:'pistol',p250:'pistol',deagle:'deagle',mac10:'smg',mp9:'smg',galil:'rifle',famas:'rifle',ak:'ak',m4:'rifle',awp:'awp',scout:'awp',g3sg1:'ak',scar20:'ak',nova:'deagle',xm1014:'deagle'};
   return {
-    init,async loadFiles(files){
+    init,pausa,async loadFiles(files){
       init();if(!ctx)return 0;
       const W={ak:['ak47','ak-47','ak'],m4:['m4a4','m4a1','m4'],awp:['awp'],glock:['glock'],usp:['usp','hkp2000'],p250:['p250'],deagle:['deagle','deserteagle'],mac10:['mac10','mac-10'],mp9:['mp9'],galil:['galil'],famas:['famas']};
       const E={hit:['hit','impact'],headshot:['headshot','hs'],die:['die','death'],step:['step','foot'],smoke:['smoke'],flash:['flash','flashbang'],he:['hegrenade','frag','grenade'],molly:['molotov','molly','fire'],boom:['boom','explod'],plant:['plant']};
@@ -11350,7 +11383,7 @@ document.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{
 /* ---------- controles de tempo / câmera / radar ---------- */
 function setSpeedBtn(v){document.querySelectorAll('[data-spd]').forEach(b=>b.classList.toggle('on',+b.dataset.spd===v));}
 document.querySelectorAll('[data-spd]').forEach(b=>b.onclick=()=>{SFX.click();G.speed=+b.dataset.spd;setSpeedBtn(G.speed);});
-function togglePause(){G.paused=!G.paused;SFX.click();}
+function togglePause(){G.paused=!G.paused;SFX.pausa(G.paused);SFX.click();}
 $('bPause').onclick=togglePause;
 $('bMais').onclick=()=>{SFX.click();$('mais').classList.toggle('on');};
 function toggleCam(){cam.mode=cam.mode==='auto'?'free':'auto';$('bCam').firstChild.textContent='Câmera: '+(cam.mode==='auto'?'auto ':'livre ');SFX.click();}
