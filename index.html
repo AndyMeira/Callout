@@ -1664,10 +1664,12 @@ function baseCost(L){if(PCOST[L])return;PCOST[L]=1;const W=ML?ML.NW[L]:nearWall,
   for(let i=0;i<N*N;i++){const v=1+(!ML&&CLIMB[i]?-.5:W[i]*.55)+Math.max(0,2*GS+1-C[i])/GS*.25;let k=0;while(k<CUS_N&&CUSTO[k]!==v)k++;if(k===CUS_N)CUSTO[CUS_N++]=v;CASA[(L*N*N+i)*4+3]=k|LAN_I[i]<<8;}}
 const FIREG=new Uint8Array(N*N);let FIREB=[];
 let FIREK=[]; // o fogo não mudou desde a última busca: a grade dele já está pronta
+/* a casa está a até duas casas de onde o fogo corre */
+function fogoBeira(m,c,r){for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const C=c-m.c+i,R=r-m.r+j;if(C>=0&&R>=0&&C<m.n&&R<m.n&&m.h[R*m.n+C]===m.h[R*m.n+C])return true;}return false;}
 function fireGrid(){const n=FIREZ.length;if(!n)return null;let o=FIREK.length===3*n;for(let i=0;i<n&&o;i++){const f=FIREZ[i];o=FIREK[3*i]===f.x&&FIREK[3*i+1]===f.z&&FIREK[3*i+2]===f.r;}if(o)return FIREG;
   FIREK=[];for(const f of FIREZ)FIREK.push(f.x,f.z,f.r);for(const i of FIREB)FIREG[i]=0;FIREB=[];
   for(const f of FIREZ){const q=f.r+1.2,k=Math.ceil(q/CELL)+1,c0=x2c(f.x),r0=z2r(f.z);
-    for(let r=Math.max(0,r0-k);r<=Math.min(N-1,r0+k);r++)for(let c=Math.max(0,c0-k);c<=Math.min(N-1,c0+k);c++)if(dist2(f.x-c2x(c),f.z-r2z(r))<q){FIREG[r*N+c]+=12;FIREB.push(r*N+c);}}
+    for(let r=Math.max(0,r0-k);r<=Math.min(N-1,r0+k);r++)for(let c=Math.max(0,c0-k);c<=Math.min(N-1,c0+k);c++)if(dist2(f.x-c2x(c),f.z-r2z(r))<q&&(!f.m||fogoBeira(f.m,c,r))){FIREG[r*N+c]+=12;FIREB.push(r*N+c);}}
   return FIREG;}
 /* v222: destino inalcançável (topo de caixa, parapeito) fazia varrer o mapa inteiro até 9 vezes na mesma ordem (travada de até 0,1 s).
    Guarda as varreduras que falharam: quem sai de dentro de uma área já varrida também não chega lá */
@@ -5769,8 +5771,8 @@ class Team{
         const hotB=R.timeLeft>25&&this.alive().length<this.enemy.alive().length&&[...this.intel.values()].some(v=>R.clock-v.t<5&&Math.hypot(v.x-R.bomb.x,v.z-R.bomb.z)<24);
 
         if(!hotB&&ready.length&&!this.alive().some(p=>p.steps[p.si]&&p.steps[p.si].t==='pickup')){
-          ready.sort((a,b)=>Math.hypot(a.x-R.bomb.x,a.z-R.bomb.z)-Math.hypot(b.x-R.bomb.x,b.z-R.bomb.z));
-          const p=ready[0],B=R.bomb,c=ready[1];p.steps.splice(p.si,0,{t:'pickup'},{t:'plant'});p.st=null;p.path=null;
+          const dB=new Map(ready.map(q=>[q,Math.hypot(q.x-R.bomb.x,q.z-R.bomb.z)+(this.pbVez(q,1)>q.si?20:0)]));ready.sort((a,b)=>dB.get(a)-dB.get(b)); // quem está para jogar uma granada da jogada só vai se não houver outro perto
+          const p=ready[0],B=R.bomb,c=ready[1],vz=this.pbVez(p,1);p.steps.splice(vz,0,{t:'pickup'},{t:'plant'});if(vz===p.si){p.st=null;p.path=null;}
           if(c&&!c.manual&&!c.saving&&!c.pending&&!c.vis.length&&Math.hypot(c.x-B.x,c.z-B.z)<45&&!/^(util|cover|grab)$/.test((c.steps[c.si]||{}).t)){
             let b=null,bs=1e9;for(let j=0;j<20;j++){const a=Math.random()*6.283,r=4+Math.random()*7,x=B.x+Math.cos(a)*r,z=B.z+Math.sin(a)*r,s=Math.hypot(x-c.x,z-c.z);if(s<bs&&clearAt(x,z,.95)&&!climbAt(x,z)&&gridLOS(x,z,B.x,B.z)){bs=s;b={x,z};}}
             const v=[...this.intel.values()].filter(v=>R.clock-v.t<8&&Math.hypot(v.x-B.x,v.z-B.z)<40).sort((a,b)=>b.t-a.t)[0];
@@ -7016,7 +7018,7 @@ Object.assign(Team.prototype,{
   dvPlant(){
     const R=G.R;if(this.side==='T'&&R&&R.live&&!R.over&&!R.planted&&!this.execd&&!R.fires.length&&R.clock-(this.dvW||0)>.2||R&&R.clock<(this.dvW||0)){this.dvW=R.clock;this.dvWarm();}
     if(this.side!=='T'||!R||!R.live||R.over||R.planted||R.clock-(this.dvR===R?this.dvT:-9)<.4)return;this.dvR=R;this.dvT=R.clock;
-    const c=this.alive().find(p=>p.hasBomb);if(!c||c.manual||c.pending||c.saving||c.planting||c.target||c.vis.length||c.alert||c.flashT>0||c.hurtT>0)return;
+    const c=this.alive().find(p=>p.hasBomb);if(!c||c.manual||c.pending||c.saving||c.planting||c.target||c.vis.length||c.alert||c.flashT>0||c.hurtT>0||this.pbVez(c)>c.si)return;
     const cs=c.steps[c.si];if(cs&&(cs.t==='plant'||cs.t==='cover'&&!(c.st&&c.st.done)))return;
     const S=['A','B'].find(k=>siteAt(c.x,c.z)===k||Math.hypot(c.x-SITE_CENTER[k].x,c.z-SITE_CENTER[k].z)<18);if(!S)return;
     const own=this.execd===S;if(!own&&!this.ai)return; // sem IGL do jogo, a escolha do bomb é do jogador
@@ -7174,6 +7176,12 @@ Object.assign(Team.prototype,{
     if(this.players.some(way)&&(st.t<3.5||B.items.some(u=>!u.st&&!u.f&&u.by&&way(u.by)))&&st.t<20&&R.timeLeft>38)return false;
     B.t0=R.clock;return true;
   },
+  /* a bomba caiu ou acabou de ser pega: em que passo p vai buscar ou plantar. Quem já está no ponto com a granada da jogada joga primeiro (largava a flash na mão e entrava sem ela);
+     e antes do seu "vai", quem pegou a bomba espera o sinal com o time */
+  pbVez(p,pega){
+    const B=this.pbk,R=G.R,P=this.prepA();let n=p.si;if(R.planted||R.timeLeft<30)return n;const esp=P&&!P.go&&!pega,b=B&&B.R===R&&!B.off&&!B.sus&&(B.t0!=null||esp);if(!b&&!esp)return n;
+    for(let i=p.si;i<p.steps.length;i++){const s=p.steps[i],u=s.pu;if(s.t==='sync'&&esp)n=i+1;else if(u){if(b&&!u.st&&u.by===p&&p.nades[u.k]>0&&(!u.fr||n>p.si||Math.hypot(u.fr.x-p.x,u.fr.z-p.z)<10))n=i+1;}else if(s.t!=='pbw'&&!s.pf&&!/^(pickup|grab|cover)$/.test(s.t))break;}
+    return n;},
   /* segundos até esta granada abrir (a smoke leva até 6 s do arremesso ao chão). Se 5 s depois do sinal o dono ainda não está armando o arremesso, o time não espera mais por ela */
   pbFalta(u){const B=this.pbk;return !u.st?(B.t0!=null&&G.R.clock-B.t0>5&&u.k!=='flash'&&!(u.by&&u.by.alive&&u.by.st&&u.by.st.q)?0:1e9):u.st!=='done'?0:Math.max(0,u.t+u.T+(u.k==='smoke'?.5:0)-G.R.clock);},
   /* v290: nas demos o exec é encaixado, não em fila: quem entra chega ao bomb uns 2,4 s depois de a última smoke abrir, com a flash estourando meio segundo antes.
@@ -7710,7 +7718,11 @@ Object.assign(Team.prototype,{
   /* utilitária que não faz sentido agora: bomba já plantada em outro lugar, ou alvo no site que o inimigo não está atacando */
   sitBlocks(kind,tg){
 
-    const R=G.R,S=this.sitGet();
+    /* sobrou um inimigo e o time tem 3 ou mais: granada só onde ele foi visto ou ouvido há pouco, ou em cima da bomba plantada. O resto é jogar fora */
+    const R=G.R,L=this.enemy.alive();
+    if(L.length===1&&this.alive().length>2&&!(R.planted&&Math.hypot(tg.x-R.bomb.x,tg.z-R.bomb.z)<8)){
+      const v=this.intel.get(L[0].id);if(!v||v.src==='kill'||R.clock-v.t>8||Math.hypot(v.x-tg.x,v.z-tg.z)>30)return true;}
+    const S=this.sitGet();
     const hot=[...this.intel.values()].some(v=>R.clock-v.t<10&&Math.hypot(v.x-tg.x,v.z-tg.z)<15);
     // economia: não empilha fumaça onde já tem smoke ativa (do time) nem joga flash/HE para dentro da smoke do rival
     if(!hot&&R.smokes&&R.smokes.length){
@@ -7785,7 +7797,6 @@ Object.assign(Team.prototype,{
     const R=G.R;if(!R||!R.live||R.over||R.planted&&this.side==="CT")return;
     const alive=this.alive(),en=this.enemy.alive().length;if(!alive.length||!en)return;
     const avg=this.players.reduce((a,p)=>a+(p.money||0),0)/Math.max(1,this.players.length);
-    [...this.intel.values()].filter(v=>R.clock-v.t<15);
     for(const p of alive){
       if(p.saving||p.manual||p.hasBomb||p.planting||p.defusing||p.target||(p.vis&&p.vis.length)||p.pending)continue;
       const val=loadoutValue(p);if(val<1500||!this.worthSave(p))continue;
@@ -7835,7 +7846,7 @@ function newRound(){
             if(q.kind==='flash'){const tm_=q.by&&q.by.team,k_=q.side+'_'+(R.planted?'P':tm_&&tm_.side==='T'&&tm_.execd?'X':'D')+'_'+(q.src||'?')+(q.org?'@'+q.org:'');(R.flog||(R.flog=[])).push({t:R.clock,x,z,side:q.side,k:k_,ok:0});}}
 
           if(q.kind==='smoke'){R.smokes.push({x,z,y:q.y1!=null?q.y1-NADE_R:null,r:0,maxR:SMK_R,t:0,life:20,side:q.side});G.fx.push({k:'smoke',x,z});R.fires=R.fires.filter(f=>Math.hypot(f.x-x,f.z-z)>7||(q.y1!=null&&f.y!=null&&Math.abs(f.y-q.y1)>3.5));}
-          else if(q.kind==='molly'){if(!R.smokes.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*.88&&(m.y==null||q.y1==null||Math.abs(m.y-q.y1)<3.5))){R.fires.push({x,z,y:q.y1,r:4.4,t:0,life:7,by:q.by});G.fx.push({k:'molly',x,z});}} // CS2: molotov dentro da smoke nem acende
+          else if(q.kind==='molly'){if(!R.smokes.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*.88&&(m.y==null||q.y1==null||Math.abs(m.y-q.y1)<3.5))){R.fires.push(fogoCorre({x,z,y:q.y1,r:4.4,t:0,life:7,by:q.by}));G.fx.push({k:'molly',x,z});}} // CS2: molotov dentro da smoke nem acende
           else if(q.kind==='he')R.heBlast(x,z,q.by,q.src,q);
           else R.flashPop(x,z,q.by,q.y1);
         }
@@ -7850,7 +7861,7 @@ function newRound(){
             p.hasBomb=true;R.bomb.state='carried';
             comm(p.team,p.name,'Peguei a bomba.','T','c4');
             const o=p.team.ordS,S=p.team.ai||p.steps[p.si]&&p.steps[p.si].t==='plant'?'':o&&o.R===R?o.s:p.team.execd; // time da pessoa: a ordem de ir plantar passa para quem pegou
-            if(S){p.steps.splice(p.si,0,{t:'plant',site:S,mode:'run'});p.st=null;p.path=null;}
+            if(S){const vz=o&&o.R===R&&o.s?p.si:p.team.pbVez(p);p.steps.splice(vz,0,{t:'plant',site:S,mode:'run'});if(vz===p.si){p.st=null;p.path=null;}}
             else if(!p.steps.slice(p.si).some(s=>s.t==='plant'))p.steps.push({t:'plant'});
             break;}
       }
@@ -7870,7 +7881,7 @@ function newRound(){
       for(const k of ['smoke','flash','molly','he'])for(let n=0;n<(p.nades[k]||0);n++)R.addDrop({type:'nade',key:k,side:p.team.side,snd:.5+.12*Math.random(),...off()});
       if(p.kit)R.addDrop({type:'kit',key:'kit',...off()});
     },
-    fireAt(x,z,p){for(const f of this.fires)if(Math.hypot(f.x-x,f.z-z)<f.r&&!(p&&f.y!=null&&lgSep(f.x,f.z,f.y,p)))return f;return null;},
+    fireAt(x,z,p){for(const f of this.fires)if(Math.hypot(f.x-x,f.z-z)<f.r&&fogoPega(f,x,z,p))return f;return null;},
     heBlast(x,z,by,src,pr){
       const R=this;G.fx.push({k:'he',x,z});
       // HE abre buraco na smoke: ela encolhe e some mais rápido
@@ -8132,6 +8143,26 @@ function lgWrongFloor(pl_,tg,thr){
   const ty=SG&&SG[k]>0&&SG[k]-HT[k]>2&&thr.upper?SG[k]:hAtGround(tg.x,tg.z);
   return Math.abs(surf-ty)>3.5;
 }
+/* v335: até onde o fogo corre. Sai do ponto em que a molotov quebrou e anda pelo chão da malha 3D, no máximo o raio dele: desce degrau, sobe no máximo 60 cm de uma vez e não passa por parede.
+   Guarda a altura do chão e o caminho andado até cada casa; a casa da beirada que cai dentro da parede conta como a vizinha */
+function fogoCorre(f){
+  const V=REAL.vox;if(!V||f.y==null)return f;
+  const k=Math.ceil(f.r/CELL)+2,n=2*k+1,c0=x2c(f.x)-k,r0=z2r(f.z)-k,h=new Float32Array(n*n).fill(NaN),d=new Float32Array(n*n).fill(9e9),q=[k*n+k],lim=f.r*1.35;
+  const livre=(x,z,y)=>{const j=colV(x,z);return j>=0&&!temV(V,j,nivV(y));};
+  const piso=(x,z,y)=>{const j=colV(x,z);let b=NaN,bd=9;if(j<0)return b;for(let l=Math.max(0,nivV(y-3.2)),e=Math.min(VXL-4,nivV(y+.65));l<=e;l++)if(temV(V,j,l)&&!temV(V,j,l+1)&&!temV(V,j,l+2)&&!temV(V,j,l+3)){const a=(l+1)*VXD-3,w=Math.abs(a-y);if(w<bd){bd=w;b=a;}}return b;};
+  {const j=colV(f.x,f.z);for(let l=nivV(f.y+.6);l>=0;l--)if(temV(V,j,l)&&!temV(V,j,l+1)){const b=(l+1)*VXD-3;if(f.y-b>.9)f.y=b+NADE_R;break;}} // quebrou no ar ou raspando a parede: cai e queima no chão
+  h[q[0]]=f.y-NADE_R;d[q[0]]=0;
+  for(let i=0;i<q.length;i++){const a=q[i],c=a%n,r=(a/n)|0,x=c2x(c+c0),z=r2z(r+r0);
+    for(const [dc,dr,w] of DIRS){const C=c+dc,R=r+dr,e=R*n+C,t=d[a]+w*CELL;if(C<0||R<0||C>=n||R>=n||t>lim||t>=d[e]-1e-6)continue;
+      const X=c2x(C+c0),Z=r2z(R+r0),y=piso(X,Z,h[a]);if(y!==y)continue;const m=Math.max(y,h[a])+.75;if(!livre(X,Z,m)||!livre((x+X)/2,(z+Z)/2,m))continue;
+      d[e]=t;h[e]=y;q.push(e);}}
+  for(const a of new Set(q)){const c=a%n,r=(a/n)|0;for(const [dc,dr] of DIRS){const C=c+dc,R=r+dr,e=R*n+C;if(C<0||R<0||C>=n||R>=n||h[e]===h[e])continue;
+    const X=c2x(C+c0),Z=r2z(R+r0),y=piso(X,Z,h[a]);if(y!==y||!livre(X,Z,y+.75)){h[e]=h[a];d[e]=d[a]+CELL;}}}
+  f.m={c:c0,r:r0,n,h,d};return f;
+}
+const fogoEm=(f,x,z,lim)=>{const m=f.m,c=Math.floor((x+HALF)/CELL)-m.c,r=Math.floor((z+HALF)/CELL)-m.r;return c<0||r<0||c>=m.n||r>=m.n||lim&&m.d[r*m.n+c]>lim?NaN:m.h[r*m.n+c];};
+/* quem está em (x,z) queima? p = o jogador, para o andar dele contar */
+function fogoPega(f,x,z,p){if(!f.m)return !(p&&f.y!=null&&lgSep(f.x,f.z,f.y,p));const h=fogoEm(f,x,z,f.r*1.15);return h===h&&!(p&&Math.abs(hAtPlayer(p,x,z)-h)>1.7);}
 /* efeito de granada em (x,z,y) não chega em q se estão em andares diferentes
    da Varanda ou se a laje/prédio fica no meio (só na região da Varanda) */
 function lgSep(x,z,y,q){
@@ -10218,9 +10249,9 @@ function pisoPerto(x,z,y){const V=REAL.vox,s=solidAt(x,z);if(!V)return s?null:hA
   if(b===null||s&&bd>.6)return null;const f=flAt(x,z);return f!==null&&Math.abs(f-b)<.5?f:b;}
 /* acende: cada labareda e cada pedaço da poça vão para o chão que está debaixo deles; o que tem outro andar por cima aparece também em silhueta, como os jogadores */
 function fogoChao(g,f){const u=g.userData,y0=g.position.y,A=u.y,P=u.base.geometry,p=P.attributes.position,R=f.r*1.2,H=new Float32Array(p.count),I=P.index.array;let n=0,cob=0;
-  const up=(x,z,h)=>PISO_UP&&PISO_UP[z2r(z)*N+x2c(x)]>h+1.3;
-  for(let k=0;k<FL_N;k++){const a=FIRE_G.attributes.a.array,x=f.x+a[k*16]*f.r,z=f.z+a[k*16+1]*f.r,h=pisoPerto(x,z,y0),c=h!==null&&up(x,z,h)?1:0;cob+=c;for(let j=0;j<4;j++){A.array[(k*4+j)*2]=h===null?-99:h-y0;A.array[(k*4+j)*2+1]=c;}}
-  for(let i=0;i<p.count;i++){const h=pisoPerto(f.x+p.getX(i)*R,f.z-p.getY(i)*R,y0);H[i]=h===null?NaN:h-y0;p.setZ(i,h===null?0:h-y0);}
+  const chao=(x,z)=>{if(!f.m)return pisoPerto(x,z,y0);const h=fogoEm(f,x,z),p=h===h?pisoPerto(x,z,h):null;return p!==null&&Math.abs(p-h)<.8?p:null;},up=(x,z,h)=>PISO_UP&&PISO_UP[z2r(z)*N+x2c(x)]>h+1.3;
+  for(let k=0;k<FL_N;k++){const a=FIRE_G.attributes.a.array,x=f.x+a[k*16]*f.r,z=f.z+a[k*16+1]*f.r,h=chao(x,z),c=h!==null&&up(x,z,h)?1:0;cob+=c;for(let j=0;j<4;j++){A.array[(k*4+j)*2]=h===null?-99:h-y0;A.array[(k*4+j)*2+1]=c;}}
+  for(let i=0;i<p.count;i++){const h=chao(f.x+p.getX(i)*R,f.z-p.getY(i)*R);H[i]=h===null?NaN:h-y0;p.setZ(i,h===null?0:h-y0);}
   for(let j=0;j<FOGO_Q;j++)for(let i=0;i<FOGO_Q;i++){const a=j*(FOGO_Q+1)+i,b=a+1,c=a+FOGO_Q+1,d=c+1,q=Math.max(H[a],H[b],H[c],H[d])-Math.min(H[a],H[b],H[c],H[d]);if(q<1){I[n++]=a;I[n++]=c;I[n++]=b;I[n++]=c;I[n++]=d;I[n++]=b;}} // degrau alto e parede não ganham poça em pé
   P.setDrawRange(0,n);A.needsUpdate=p.needsUpdate=P.index.needsUpdate=true;u.cob=cob>2;}
 const FL_N=38;
