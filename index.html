@@ -1334,6 +1334,8 @@ function hAtBeira(H,x,z){
   if(p-b>1.35||b-p>1.35)p=b;if(q-b>1.35||b-q>1.35)q=b;if(r-b>1.35||b-r>1.35)r=b;if(s-b>1.35||b-s>1.35)s=b;
   return (p*(1-tc)+q*tc)*(1-tr)+(r*(1-tc)+s*tc)*tr;
 }
+/* chão do desenho (a partida usa hAtPlayer e hAt). Na Dust2 a altura da grade mistura a da célula da parede, e perto dela o boneco e a C4 flutuavam até 0,9: vale o piso fino da malha */
+const chaoFino=(h,x,z)=>{if(ML)return h;const f=flAt(x,z);return f!==null&&Math.abs(f-h)<1?f:h;},chaoVe=(p,x,z)=>chaoFino(hAtPlayer(p,x,z),x,z),chaoCoisa=(x,z)=>chaoFino(hAt(x,z),x,z);
 function hAtPlayer(p,x,z){
   if(ML){if(p&&p.vj){const v=p.vj;return v.h+(v.h1-v.h)*(1-Math.max(0,v.t)/v.T);} // na escada de mão ou no pulo da Van: sobe aos poucos, em vez de pular de andar na chegada
     const L=p?(p.L|0):CURL,h=hAtBeira(ML.H[L],x,z),f=REAL.fl?flAt(x,z):null;return f!==null&&Math.abs(f-h)<1.6?f:h;}
@@ -8656,7 +8658,7 @@ if(!NOGL){try{
   motes.userData.seed=pa;motes.frustumCulled=false;motes.renderOrder=4;scene.add(motes);motes.visible=QUAL!=='low';
 }catch(e){motes=null;}}
 
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshBasicMaterial({color:IS_MIR?0x8c7b5e:0x8f7a58}));
+const CHAO_FORA=IS_MIR?0x8c7b5e:0x8f7a58,ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshBasicMaterial({color:CHAO_FORA}));
 ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
 const REAL={ground};
 /* ================= T5: GEOMETRIA REAL do CS2 (física) =================
@@ -8686,15 +8688,15 @@ async function preparaMalha(comp,malha,grades){
   /* as contas por triângulo também: precisam das grades do fio principal (e da laje, que vem com a malha de visão) */
   const {N,HALF,CELL,mir,solid,F,D,TX,corte}=await grades(),pos=p;
   /* v274: caixa, carro e mureta não são cortados: acha a tampa de cada célula sólida perto do jogo (até 3,8 acima do chão) e corta logo acima dela */
-  {const TP=new Float32Array(N*N),c_=v=>(v+HALF)/CELL-.5;
+  {const TP=new Float32Array(N*N),FL=new Uint8Array(N*N),c_=v=>(v+HALF)/CELL-.5;
     for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=c_(pos[a]),az=c_(pos[a+2]),bx=c_(pos[b]),bz=c_(pos[b+2]),cx=c_(pos[c]),cz=c_(pos[c+2]);
       const A=(bz-az)*(cx-ax)-(bx-ax)*(cz-az);if(A<=1e-6)continue; // só faces viradas para cima
       const ya=pos[a+1],yb=pos[b+1],yc=pos[c+1];if(Math.max(ya,yb,yc)-Math.min(ya,yb,yc)>1.2)continue;
       for(let z=Math.max(0,Math.ceil(Math.min(az,bz,cz)-.3)),z1=Math.min(N-1,Math.floor(Math.max(az,bz,cz)+.3));z<=z1;z++)for(let x=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.3)),x1=Math.min(N-1,Math.floor(Math.max(ax,bx,cx)+.3));x<=x1;x++){
-        const k=z*N+x;if(solid[k]<(mir?1:2)||D[k]>9)continue;const u=((bz-z)*(cx-x)-(bx-x)*(cz-z))/A,v=((cz-z)*(ax-x)-(cx-x)*(az-z))/A,w=1-u-v;if(u<-.15||v<-.15||w<-.15)continue;
-        const h=u*ya+v*yb+w*yc-F[k];if(h>.9&&h<3.8&&h>TP[k])TP[k]=h;}}
+        const k=z*N+x;if(solid[k]<(mir?1:2)||D[k]>80)continue;const u=((bz-z)*(cx-x)-(bx-x)*(cz-z))/A,v=((cz-z)*(ax-x)-(cx-x)*(az-z))/A,w=1-u-v;if(u<-.15||v<-.15||w<-.15)continue;
+        const h=u*ya+v*yb+w*yc-F[k];if(h>-1&&h<.9)FL[k]=1;if(h>.9&&h<3.8&&h>TP[k])TP[k]=h;}}
     {const V=new Uint8Array(N*N);for(let k0=0;k0<N*N;k0++)if(TP[k0]&&!V[k0]){const q=[k0];V[k0]=1;let perto=99,x0=N,x1=0,z0=N,z1=0;for(let i=0;i<q.length;i++){const k=q[i],x=k%N,z=(k/N)|0;perto=Math.min(perto,D[k]);x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);for(const d of [1,-1,N,-N])if(TP[k+d]&&!V[k+d]){V[k+d]=1;q.push(k+d);}}
-      const w=x1-x0+1,l=z1-z0+1;if(perto>1||q.reduce((a,k)=>a+(D[k]<3),0)<q.length*.4||q.length>110||q.length<9||Math.min(w,l)<3||Math.max(w,l)>16)for(const k of q)if(solid[k]<2)TP[k]=0;}} // laje, beiral e telhado não são objeto
+      const w=x1-x0+1,l=z1-z0+1;if(perto>1?q.length>260||q.length<9||Math.min(w,l)<3||Math.max(w,l)>32||q.reduce((a,k)=>a+FL[k],0)<q.length*.6:q.reduce((a,k)=>a+(D[k]<3),0)<q.length*.4||q.length>110||q.length<9||Math.min(w,l)<3||Math.max(w,l)>16)for(const k of q)if(solid[k]<2)TP[k]=0;}} // laje, beiral e telhado não são objeto
     for(let k=0;k<N*N;k++){let h=TP[k];for(const d of [1,-1,N,-N,N+1,N-1,1-N,-N-1])h=Math.max(h,TP[k+d]||0);if(h)TX[4*k+2]=Math.max(0,h-1);}}
   /* v274: contorno de parede e caixa a 1 m do chão (onde cada triângulo cruza essa altura), borrado: a sombra só nasce no pé de coisa de pé */
   let AO=new Float32Array(N*N);{const cel=v=>Math.max(0,Math.min(N-1,Math.floor((v+HALF)/CELL)));
@@ -8703,14 +8705,39 @@ async function preparaMalha(comp,malha,grades){
       for(const [u,v] of [[a,b],[b,c],[c,a]]){const p=pos[u+1]-h,q=pos[v+1]-h;if(p<0!==q<0){const f=p/(p-q);P.push(pos[u]+(pos[v]-pos[u])*f,pos[u+2]+(pos[v+2]-pos[u+2])*f);}}
       const n=Math.ceil(Math.hypot(P[2]-P[0],P[3]-P[1])/.3)||1;for(let i=0;i<=n;i++)AO[cel(P[1]+(P[3]-P[1])*i/n)*N+cel(P[0]+(P[2]-P[0])*i/n)]=1;}}
   for(let p=0;p<4;p++){const B=new Float32Array(N*N),d=p&1?N:1;for(let k=0;k<N*N;k++)B[k]=(AO[k]*2+(k<d?0:AO[k-d])+(k+d<N*N?AO[k+d]:0))/4;AO=B;}
+  /* altura do corte lisa: a grade tem um valor por célula e a parede saía serrada, em degraus. Na parede o valor é suavizado entre as células vizinhas, e a placa interpola */
+  const F0=F.slice();{let A_=F,G=F.slice();for(let p=0;p<24;p++){for(let r=1;r<N-1;r++)for(let k=r*N+1,z=k+N-2;k<z;k++){const l=D[k];if(!l||p>5&&l<4)continue;const v=A_[k],a=A_[k+1],b=A_[k-1],c=A_[k+N],d=A_[k-N];
+      if(l>3)G[k]=(v*2+a+b+c+d)/6;else{let s=v*2,w=2;if(a-v<1.3&&v-a<1.3){s+=a;w++;}if(b-v<1.3&&v-b<1.3){s+=b;w++;}if(c-v<1.3&&v-c<1.3){s+=c;w++;}if(d-v<1.3&&v-d<1.3){s+=d;w++;}G[k]=s/w;}}
+      if(p===5)for(let k=0;k<N*N;k++)if(D[k]<4)A_[k]=G[k];const t=A_;A_=G;G=t;}}
+  let yM=-1e9;for(let k=0;k<N*N;k++)yM=Math.max(yM,F0[k]+TX[4*k+2]);yM+=corte+.1; // triângulo miúdo no meio do jogo, ou acima de todo corte: não entra nas duas contas abaixo
+  const perto=(a,b,c)=>{if(Math.min(pos[a+1],pos[b+1],pos[c+1])>yM)return true;const x=pos[a],z=pos[a+2];if(Math.abs(pos[b]-x)+Math.abs(pos[c]-x)+Math.abs(pos[b+2]-z)+Math.abs(pos[c+2]-z)>1.2)return false;const q=Math.floor((x+HALF)/CELL),r=Math.floor((z+HALF)/CELL);return q<0||r<0||q>=N||r>=N||D[r*N+q]<2;};
+  {const V=new Uint8Array(N*N),UP=new Float32Array(N*N).fill(-1e9); // telhado que o corte antigo escondia, e que não continua um chão já à vista, segue escondido. 1: apareceu agora, 2: já se via
+    for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3;if((pos[b+2]-pos[a+2])*(pos[c]-pos[a])-(pos[b]-pos[a])*(pos[c+2]-pos[a+2])<=1e-4)continue;
+      if(perto(a,b,c))continue;
+      const n=Math.min(200,Math.ceil(Math.max(Math.abs(pos[a]-pos[b]),Math.abs(pos[a+2]-pos[b+2]),Math.abs(pos[a]-pos[c]),Math.abs(pos[a+2]-pos[c+2]),Math.abs(pos[b]-pos[c]),Math.abs(pos[b+2]-pos[c+2]))/.58))||1;
+      for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const u=i/n,v=j/n,w=1-u-v,r=Math.floor((pos[a+2]*u+pos[b+2]*v+pos[c+2]*w+HALF)/CELL),q=Math.floor((pos[a]*u+pos[b]*v+pos[c]*w+HALF)/CELL),k=r*N+q,y=pos[a+1]*u+pos[b+1]*v+pos[c+1]*w;if(r<1||q<1||r>=N-1||q>=N-1||!D[k])continue;const l=corte+TX[4*k+2];if(D[k]<4){if(y<=F0[k]+l&&y-l+.08>UP[k])UP[k]=y-l+.08;continue;}if(y<=F0[k]+l)V[k]|=2;else if(y<=F[k]+l+.1)V[k]|=1;}}
+    for(let k0=0;k0<N*N;k0++)if(V[k0]===1){const q=[k0];V[k0]=4;let vis=false;for(let i=0;i<q.length;i++)for(const d of [1,-1,N,-N]){const e=q[i]+d;if(V[e]===1){V[e]=4;q.push(e);}else if(V[e]===2||V[e]===3)vis=true;}
+      if(!vis)for(const k of q)for(const d of [0,1,-1,N,-N])if(D[k+d]>3)F[k+d]=Math.min(F[k+d],F0[k+d]);}
+    /* topo de parede que o corte antigo mostrava inteiro, caixa e carro: o corte liso não passa por baixo deles (ficavam mordidos) */
+    for(let k=N+1;k<N*N-N-1;k++){if(D[k]&&D[k]<4&&TX[4*k+2]&&F0[k]>UP[k])UP[k]=F0[k];if(UP[k]>F[k])for(const d of [0,1,-1,N,-N,N+1,N-1,1-N,-N-1])if(D[k+d]&&D[k+d]<4&&F[k+d]<UP[k]&&UP[k]-F[k+d]<1)F[k+d]=UP[k];}}
+  for(let k=0;k<N*N;k++)TX[4*k]=F[k];
+  /* pedaço de prédio solto no vazio, longe de onde se joga: some da vista de cima (a luneta continua desenhando) */
+  {const O=new Uint8Array(N*N),cel=v=>Math.max(0,Math.min(N-1,Math.floor((v+HALF)/CELL))),Q=[];
+    for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3;if(perto(a,b,c))continue;const n=Math.min(200,Math.ceil(Math.max(Math.abs(pos[a]-pos[b]),Math.abs(pos[a+2]-pos[b+2]),Math.abs(pos[a]-pos[c]),Math.abs(pos[a+2]-pos[c+2]),Math.abs(pos[b]-pos[c]),Math.abs(pos[b+2]-pos[c+2]))/.58))||1;
+      for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const u=i/n,v=j/n,w=1-u-v,k=cel(pos[a+2]*u+pos[b+2]*v+pos[c+2]*w)*N+cel(pos[a]*u+pos[b]*v+pos[c]*w);if(D[k]>3&&!O[k]&&pos[a+1]*u+pos[b+1]*v+pos[c+1]*w<=F[k]+TX[4*k+2]+corte+.05)O[k]=1;}}
+    for(let k=0;k<N*N;k++)if(D[k]<4)O[k]=2;
+    for(let k=0;k<N*N;k++)if(O[k]===1){let q=[k],s=false;O[k]=3;for(let i=0;i<q.length;i++)for(const d of [1,-1,N,-N,N+1,N-1,1-N,-N-1]){const e=q[i]+d;if(O[e]===2)s=true;else if(O[e]===1){O[e]=3;q.push(e);}}if(!s&&q.length<700)Q.push(...q);}
+    for(const k of Q)F[k]=TX[4*k]=-29;}
+  const LC=new Uint8Array(N*N*2);let mn=1e9,mx=-1e9;for(let k=0;k<N*N;k++)if(!D[k]){mn=Math.min(mn,F[k]);mx=Math.max(mx,F[k]);}
+  for(let k=0;k<N*N;k++){LC[2*k]=Math.round(AO[k]*255);LC[2*k+1]=Math.round(Math.max(0,Math.min(1,(F[k]-mn)/(mx-mn)))*255);} // sombra do pé da parede e altura do corte, na mesma textura
   const A=[];let n_=0;{const lim=new Float32Array(N*N),cel=v=>Math.max(0,Math.min(N-1,Math.floor((v+HALF)/CELL)));
-    for(let k=0;k<N*N;k++)lim[k]=Math.max(TX[4*k]+TX[4*k+2],TX[4*k+1]>-900?TX[4*k+1]:-1e9)+corte+.01;
+    for(let k=0;k<N*N;k++){let m=TX[4*k];for(const d of [1,-1,N,-N,N+1,N-1,1-N,-N-1]){const v=F[k+d];if(v-TX[4*k]<1.01&&v>m)m=v;}lim[k]=Math.max((m+TX[4*k])/2+TX[4*k+2],TX[4*k+1]>-900?TX[4*k+1]:-1e9)+corte+.02;}
     for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=pos[a],ay=pos[a+1],az=pos[a+2],ux=pos[b]-ax,uy=pos[b+1]-ay,uz=pos[b+2]-az,vx=pos[c]-ax,vy=pos[c+1]-ay,vz=pos[c+2]-az;
       const x0=ax+Math.min(0,ux,vx),x1=ax+Math.max(0,ux,vx),z0=az+Math.min(0,uz,vz),z1=az+Math.max(0,uz,vz),y=ay+Math.min(0,uy,vy);
       if(x0>HALF||x1<-HALF||z0>HALF||z1<-HALF||Math.abs(uy*vz-uz*vy)+Math.abs(uz*vx-ux*vz)+Math.abs(ux*vy-uy*vx)<1e-9)continue;
       let alto=true;for(let q=cel(z0-.1),q1=cel(z1+.1);alto&&q<=q1;q++)for(let i=cel(x0-.1),i1=cel(x1+.1);i<=i1;i++)if(y<=lim[q*N+i]){alto=false;break;}
       if(alto)A.push(I[t],I[t+1],I[t+2]);else{I[n_]=I[t];I[n_+1]=I[t+1];I[n_+2]=I[t+2];n_+=3;}}}
-  return {raw,pos:p,nor:n,nv,hasM,TX,AT:Uint8Array.from(AO,v=>Math.round(v*255)),alto:new Uint32Array(A),baixo:I.slice(0,n_)};}
+  return {raw,pos:p,nor:n,nv,hasM,TX,AT:LC,alto:new Uint32Array(A),baixo:I.slice(0,n_)};}
 let OFI_URL=null;const OFI_W=new Set(); // as que estão trabalhando: presas aqui, o navegador não as recolhe no meio
 /* sinais da tarefa: 0 começou, 2 espera as grades (sem prazo: quem deve é a página), 1 deu errado. Fora da espera, 4 s sem notícia e a página faz a conta */
 const oficina=(comp,malha,grades)=>new Promise((ok,no)=>{
@@ -8799,7 +8826,7 @@ const soltaT=t=>{t.onUpdate=()=>{t.image={data:null,width:t.image.width,height:t
 let PL_V=0; // placa caiu no meio da montagem: as portas da montagem velha não entram
 const planta=async()=>{const vez=++PL_V;try{
   const tag=QUAL==='low'?'lite':'full';
-  const baixa=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return new Uint8Array(await r.arrayBuffer());},comp=await baixa((IS_MIR?'mir-':'d2-')+tag+(IS_MIR?'.bin?v=333':'.bin?v=315'));
+  const baixa=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return new Uint8Array(await r.arrayBuffer());},comp=await baixa((IS_MIR?'mir-':'d2-')+tag+'.bin?v=335');
   let mn=1e9,mx=-1e9;const img=new Image();img.onload=img.onerror=mapaOk;img.src=(IS_MIR?'mir':'d2')+'-tex.jpg?v=206';
   let rp=baixa((IS_MIR?'mir':'d2')+'-doors.bin?v=238').then(c=>oficina(c,2));rp.catch(()=>{});
   let GRD=null;const grades=()=>GRD=GRD||(async()=>{await GEO;
@@ -8839,20 +8866,21 @@ const planta=async()=>{const vez=++PL_V;try{
     TA=new THREE.DataTexture2DArray(new Uint8Array(px.buffer),S,S,L);TA.format=THREE.RGBAFormat;TA.wrapS=TA.wrapT=THREE.RepeatWrapping;
     TA.minFilter=THREE.LinearMipmapLinearFilter;TA.magFilter=THREE.LinearFilter;TA.generateMipmaps=true;TA.anisotropy=4;TA.needsUpdate=true;soltaT(TA);
   }catch(e){TA=null;try{console.warn('texturas: falhou',e&&e.message||e);}catch(_){}}
-  const AT=new THREE.DataTexture(ATu,N,N,THREE.LuminanceFormat);AT.magFilter=AT.minFilter=THREE.LinearFilter;AT.needsUpdate=true;
+  const AT=new THREE.DataTexture(ATu,N,N,THREE.LuminanceAlphaFormat);AT.magFilter=AT.minFilter=THREE.LinearFilter;AT.needsUpdate=true;
   const T=new THREE.DataTexture(TX,N,N,THREE.RGBAFormat,THREE.FloatType);T.magFilter=T.minFilter=THREE.NearestFilter;T.needsUpdate=true;soltaT(T);
   const U={uAO:{value:AT},uH:{value:T},uCut:{value:1.1},uHmin:{value:mn},uHmax:{value:mx},uTex:{value:TA},uTile:{value:IS_MIR?3.2:3.6},uGen:{value:new THREE.Vector2(0,2)}};
   SCP.cut=U.uCut;
   const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   if(TA)mat.defines={USE_TEXARR:''};
   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;\n#ifdef USE_TEXARR\nattribute float mid;varying float vMid;varying vec3 vNw;\n#endif').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#ifdef USE_TEXARR\nvMid=mid;vNw=normalize(mat3(modelMatrix)*objectNormal);\n#endif');
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;\n#ifdef USE_TEXARR\nattribute float mid;varying float vMid;varying vec3 vNw;\n#endif').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#ifdef USE_TEXARR\nvMid=mid;vNw=normalize(mat3(modelMatrix)*objectNormal);\n#endif')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_TEXARR\nif(mid>253.5&&objectNormal.y>.7)transformed.y-=.012;\n#endif'); // o mapa tem chão em dobro no mesmo lugar: o genérico fica 1 cm atrás do que tem textura, e os dois param de piscar
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW;uniform sampler2D uH,uAO;uniform float uCut,uHmin,uHmax;\n#ifdef USE_TEXARR\nprecision highp sampler2DArray;uniform sampler2DArray uTex;uniform float uTile;uniform vec2 uGen;varying float vMid;varying vec3 vNw;\n#endif')
       .replace('#include <color_fragment>',`#include <color_fragment>
         #ifdef USE_TEXARR
         {float m=floor(vMid+.5);vec3 n=normalize(vNw);
          if(m>254.5)m=abs(n.y)>.6?uGen.x:uGen.y;
-         if(m<253.5){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;vec3 q=vW/uTile;
+         if(m<253.5){vec3 w=n*n;w*=w;w/=w.x+w.y+w.z;vec3 q=vW/uTile;
            vec3 t=texture(uTex,vec3(q.zy,m)).rgb*w.x+texture(uTex,vec3(q.xz,m)).rgb*w.y+texture(uTex,vec3(q.xy,m)).rgb*w.z;
            diffuseColor.rgb=t*1.3;}}
         #endif`)
@@ -8860,12 +8888,13 @@ const planta=async()=>{const vez=++PL_V;try{
         if(abs(vW.x)>76.8||abs(vW.z)>76.8)discard;
         vec3 hh=texture2D(uH,(vW.xz+76.8)/153.6).rgb;
         bool upper=hh.g>-900.&&vW.y>=hh.g-.5&&vW.y<=hh.g+uCut;
-        if(!upper&&vW.y>hh.r+uCut+hh.b)discard;
+        vec4 ao=texture2D(uAO,(vW.xz+76.8)/153.6);ao.g=mix(uHmin,uHmax,ao.a);
+        if(!upper&&vW.y>(hh.b>0.||abs(ao.g-hh.r)>1.?hh.r:ao.g)+uCut+hh.b)discard; // caixa, carro ou mudança de andar: vale a altura da própria célula
         bool capF=!gl_FrontFacing&&uCut<50.;`) // o corte escuro é só da vista de cima: na luneta a parede vista por trás leva a textura dela
       .replace('#include <dithering_fragment>',`#include <dithering_fragment>
         gl_FragColor.rgb*=(.64+.3*clamp((vW.y-uHmin)/(uHmax-uHmin),0.,1.))*vec3(1.05,.98,.88);
         {float y=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(vec3(y),gl_FragColor.rgb,1.22)*1.1;
-         gl_FragColor.rgb*=1.-.33*smoothstep(.02,.42,texture2D(uAO,(vW.xz+76.8)/153.6).r)*(1.-smoothstep(.2,1.3,vW.y-(upper?hh.g:hh.r)));}
+         gl_FragColor.rgb*=1.-.33*smoothstep(.02,.42,ao.r)*(1.-smoothstep(.2,1.3,vW.y-(upper?hh.g:hh.r)));}
         if(capF)gl_FragColor.rgb=hh.b>0.?vec3(.4,.33,.25):vec3(.245,.225,.205);`);};
   /* a câmera de cima corta o cenário logo acima da cabeça: metade dos triângulos (parede alta, telhado) era mandada para a placa só para ser jogada fora.
      Quem fica inteiro acima do corte vai numa malha à parte, que só a luneta desenha; sem área ou fora do mapa, sai de vez */
@@ -8958,7 +8987,8 @@ function scopeRender(){
     renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.setViewport(x0,y0,r.width,r.height);renderer.render(S.qs,S.qc);
     renderer.setViewport(0,0,c.width,c.height);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;return;}
   const oc=S.p.team.enemy.players.filter(e=>e.alive&&meshes[e.id]&&meshes[e.id].g.visible&&!(lunVe(S.p,e)?S.lv[e.id]=G.now:G.now-(S.lv[e.id]||-9)<.15)).flatMap(e=>[meshes[e.id].g,meshes[e.id].tring]).filter(o=>o&&o.visible);for(const o of oc)o.visible=false;for(const g of fireMeshes)g.userData.por.visible=false; // através do piso, só na vista de cima
-  if(m)m.g.visible=false;S.cam.updateMatrixWorld();smkPass(S.cam,[x0*pr,y0*pr,r.width*pr,r.height*pr]);if(S.cut)S.cut.value=99;if(S.alta)S.alta.visible=true;scene.background=S.sky;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
+  if(m)m.g.visible=false;S.cam.updateMatrixWorld();smkPass(S.cam,[x0*pr,y0*pr,r.width*pr,r.height*pr]);if(S.cut)S.cut.value=99;if(S.alta)S.alta.visible=true;scene.background=S.sky;const gc=REAL.ground.material.color,gv=gc.getHex();gc.setHex(CHAO_FORA); // pela luneta, o que aparece atrás de uma fresta é areia, e não o fundo escuro da vista de cima
+  renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
   renderer.setScissorTest(true);renderer.setScissor(r.left-c.left,c.bottom-r.bottom,r.width,r.height);renderer.setViewport(r.left-c.left,c.bottom-r.bottom,r.width,r.height);
   renderer.render(scene,S.cam);
   S.fr=0;S.tp=S.p;
@@ -8970,7 +9000,7 @@ function scopeRender(){
     renderer.copyFramebufferToTexture(new THREE.Vector2(Math.floor(x0*pr),Math.floor(y0*pr)),S.tx);
   }
   renderer.setScissorTest(false);renderer.setViewport(0,0,c.width,c.height);
-  for(const o of oc)o.visible=true;if(m)m.g.visible=vis;if(S.cut)S.cut.value=1.1;if(S.alta)S.alta.visible=false;scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
+  for(const o of oc)o.visible=true;if(m)m.g.visible=vis;if(S.cut)S.cut.value=1.1;if(S.alta)S.alta.visible=false;scene.background=bg;gc.setHex(gv);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=su;
 }
 function renderScene(){
   /* luzes valem para todas as camadas (senão o boneco sai preto); as luzes são fixas, basta uma vez */
@@ -10295,7 +10325,7 @@ function legIK(l,x,y,z,pit,yaw){
 /* caminho dos pés: apoiado, o pé vai para trás no chão na velocidade do corpo; no ar, volta por cima. De lado o passo é curto e as pernas
    não se cruzam. Cada pé pisa na altura do piso embaixo dele (rampa, escada). Devolve [quanto o quadril baixa, inclinação para a frente] */
 function legWalk(m,p,yaw,dt,mk,ck,ak){
-  const dx=m.vx||0,dz=m.vz||0,ax=Math.abs(dx),run=m.runK,k=Math.min(1,dt*12),c=Math.cos(yaw),n=Math.sin(yaw),h=(a,b)=>hAtPlayer(p,p.x+a*c+b*n,p.z-a*n+b*c),h0=h(0,0),air=ak>.3;
+  const dx=m.vx||0,dz=m.vz||0,ax=Math.abs(dx),run=m.runK,k=Math.min(1,dt*12),c=Math.cos(yaw),n=Math.sin(yaw),h=(a,b)=>chaoVe(p,p.x+a*c+b*n,p.z-a*n+b*c),h0=h(0,0),air=ak>.3;
   const lim=v=>Math.abs(v)>.75?0:v,sl=air?0:clamp((lim(h(0,.6)-h0)-lim(h(0,-.6)-h0))/1.2,-.8,.8);m.slZ=(m.slZ||0)+(sl-(m.slZ||0))*k;
   const D=.56-.2*run,fz=Math.max(0,dz),fw=(.34+.16*run*fz)*mk,bk=(.34+(.06+.27*run)*fz)*mk,F=m.fF||(m.fF=[0,0]),u0=(m.t+Math.PI/2)/6.2832;let low=0;const T=[];
   for(let i=0;i<2;i++){const sd=i?1:-1;let u=(u0+i*.5)%1;if(u<0)u+=1;
@@ -10354,7 +10384,7 @@ function renderWorld(dt){
       if(m.far!==far){m.far=far;for(const o of m.det)o.visible=!far;}
     }
     /* degrau, caixa ou queda: o chão muda até 2 u de um passo para o outro; o desenho sobe e desce em ~0,1 s em vez de aparecer lá */
-    const g0=hAtPlayer(p,p.x,p.z),gd=g0-(m.g0===undefined?g0:m.g0),gm=m.gf||0;m.g0=g0;m.gf=!p.alive||Math.abs(gd)>3?0:gm-Math.sign(gm)*Math.min(Math.abs(gm),(dt||0)*(12+Math.abs(gm)*4))-(Math.abs(gd)>.35?gd:0);
+    const g0=chaoVe(p,p.x,p.z),gd=g0-(m.g0===undefined?g0:m.g0),gm=m.gf||0;m.g0=g0;m.gf=!p.alive||Math.abs(gd)>3?0:gm-Math.sign(gm)*Math.min(Math.abs(gm),(dt||0)*(12+Math.abs(gm)*4))-(Math.abs(gd)>.35?gd:0);
     const gy=g0+(p.jy||0)+m.gf;m.g.position.set(p.x,gy,p.z);m.g.rotation.set(0,p.face,0);
     {const Rr=G.R,ins=!!(Rr&&p.alive&&Rr.smokes&&Rr.smokes.some(s=>s.r>1.2&&Math.hypot(s.x-p.x,s.z-p.z)<s.r*.85&&(s.y==null||Math.abs(s.y-gy)<4)));
       const ly=!p.alive?0:ins?SMK_L:(p.team.side==='CT'?SIL_L.CT:SIL_L.T); // corpo no chão é cenário: sem silhueta através de parede
@@ -10503,7 +10533,7 @@ function renderWorld(dt){
       const w=d.type==='wpn'?WEAPONS[d.key]:null,kind=w?'wpn':d.type;
       {const u=m.userData;if(!w){const g=kind==='kit'?kitGeo():nadeGeo(d.key,d.side);if(!u.nd){u.nd=new THREE.Mesh(g,nadeMat());m.add(u.nd);}u.nd.geometry=g;u.nd.scale.setScalar(kind==='kit'?.62:.56);u.nd.rotation.z=kind==='kit'?0:1.25;}if(u.nd)u.nd.visible=!w;}
       dropArma(m,w?d.key:null);
-      m.position.set(d.x,hAt(d.x,d.z)+(d.hy||0)+(kind==='kit'?.02:.3+.06*Math.sin(G.now*3+d.id)),d.z);m.rotation.y=d.ang;});
+      m.position.set(d.x,chaoCoisa(d.x,d.z)+(d.hy||0)+(kind==='kit'?.02:.3+.06*Math.sin(G.now*3+d.id)),d.z);m.rotation.y=d.ang;});
     for(let i=R.drops.length;i<dropMeshes.length;i++){dropMeshes[i].visible=false;dropArma(dropMeshes[i],null);}
     R.projs.forEach((q,i)=>{const m=getProj(i);m.visible=true;m.scale.setScalar(.62);m.geometry=nadeGeo(q.kind,q.side);const pp=nadePos(q);m.position.set(pp.x,q.path?pp.y:hAt(pp.x,pp.z)+1.4+Math.sin(Math.min(1,q.t/q.T)*Math.PI)*Math.min(7,Math.hypot(q.x1-q.x0,q.z1-q.z0)*.22),pp.z);{const u=m.userData;if(u.q!==q){u.q=q;u.px=pp.x;u.py=pp.y;u.pz=pp.z;u.rx=Math.random()*6;u.rz=Math.random()*6;}const ds=Math.hypot(pp.x-u.px,pp.z-u.pz),dy=Math.abs(pp.y-u.py);u.rx+=ds*.42+dy*.25;u.rz+=ds*.18;u.px=pp.x;u.py=pp.y;u.pz=pp.z;m.rotation.x=u.rx;m.rotation.z=u.rz;}});
     for(let i=R.projs.length;i<projMeshes.length;i++)projMeshes[i].visible=false;
@@ -10541,7 +10571,7 @@ function renderWorld(dt){
   // bomba
   const b=R.bomb;
   if(b.state==='planted'||b.state==='dropped'){
-    bombMesh.visible=true;bombMesh.position.set(b.x,hAt(b.x,b.z),b.z);
+    bombMesh.visible=true;bombMesh.position.set(b.x,chaoCoisa(b.x,b.z),b.z);
     const ph=b.state==='planted'?(Math.sin(G.now*(4+(BOMB_T-b.t)*.35)*3)>0?1:0):(Math.sin(G.now*6)>0?1:0);
     envQ.push({c:0xff3a24,d:22,x:b.x,y:bombMesh.position.y+2,z:b.z,i:ph*(b.state==='planted'?1.6:.35)});bombMesh.userData.box.material.emissive.setHex(ph?0xff3a24:0x330a06);
     setC4Display(bombMesh,b.state==='planted');
