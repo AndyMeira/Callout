@@ -8768,7 +8768,7 @@ const soltaT=t=>{t.onUpdate=()=>{t.image={data:null,width:t.image.width,height:t
 let PL_V=0; // placa caiu no meio da montagem: as portas da montagem velha não entram
 const planta=async()=>{const vez=++PL_V;try{
   const tag=QUAL==='low'?'lite':'full';
-  const baixa=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return new Uint8Array(await r.arrayBuffer());},comp=await baixa((IS_MIR?'mir-':'d2-')+tag+'.bin?v=315');
+  const baixa=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return new Uint8Array(await r.arrayBuffer());},comp=await baixa((IS_MIR?'mir-':'d2-')+tag+(IS_MIR?'.bin?v=333':'.bin?v=315'));
   let mn=1e9,mx=-1e9;const img=new Image();img.onload=img.onerror=mapaOk;img.src=(IS_MIR?'mir':'d2')+'-tex.jpg?v=206';
   let rp=baixa((IS_MIR?'mir':'d2')+'-doors.bin?v=238').then(c=>oficina(c,2));rp.catch(()=>{});
   let GRD=null;const grades=()=>GRD=GRD||(async()=>{await GEO;
