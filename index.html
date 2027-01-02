@@ -2021,7 +2021,7 @@ function gridLOSsolid(ax,az,bx,bz){
   return true;
 }
 function gridLOS(ax,az,bx,bz){
-  if(REAL.vox){const d=dist2(bx-ax,bz-az);return d<.5||rayVox(ax,az,hAt(ax,az)+1.6,bx,bz,hAt(bx,bz)+1.6,d)>=1e8;}
+  if(REAL.vox){const d=dist2(bx-ax,bz-az);return d<.5||livre3(ax,az,hAt(ax,az)+1.6,bx,bz,hAt(bx,bz)+1.6,d);}
   if(doorBlocks(ax,az,bx,bz))return false;
   const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/.8);
   for(let i=1;i<n;i++){const t=i/n;if(solidTall(ax+(bx-ax)*t,az+(bz-az)*t))return false;}
@@ -2030,7 +2030,7 @@ function gridLOS(ax,az,bx,bz){
 /* v281: "dali eu vejo": a mesma malha 3D da visão e da bala, na altura do andar em que cada um está. A grade 2D (gridLOSsolid) ficou só para o que é
    caminho de andar. Antes metade das decisões perguntava à grade, que dizia "vejo" errado 1 vez em cada 3 */
 const olhoY=o=>(o.team?hAtPlayer(o,o.x,o.z)+(o.jy||0)+(o.eyU||0):hAt(o.x,o.z))+1.6;
-function vejo(a,b){const d=dist2(b.x-a.x,b.z-a.z);return d<.5||(REAL.vox?rayVox(a.x,a.z,olhoY(a),b.x,b.z,olhoY(b),d)>=1e8:gridLOS(a.x,a.z,b.x,b.z));}
+function vejo(a,b){const d=dist2(b.x-a.x,b.z-a.z);return d<.5||(REAL.vox?livre3(a.x,a.z,olhoY(a),b.x,b.z,olhoY(b),d):gridLOS(a.x,a.z,b.x,b.z));}
 function segCircle(ax,az,bx,bz,cx,cz,r){
   const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz;
   let t=l2?((cx-ax)*dx+(cz-az)*dz)/l2:0;t=clamp(t,0,1);
@@ -2059,6 +2059,21 @@ function rayVox(ax,az,ay,bx,bz,by,d){
     const l=Math.floor((y+3)/VXD);if(l<0)return t*d-.01;
     if(l<VXL&&(V[(r*VXN+c)*VXW+(l>>5)]>>>(l&31))&1)return t*d-.01;}
   return 1e9;
+}
+/* para quem só quer saber se a linha está livre: os mesmos pontos de rayVox, em outra ordem. Primeiro onde o último raio bateu (os raios de um bot para o mesmo inimigo batem na mesma parede), depois um a cada oito */
+let RAI_K=0;const RAI_O=[0,4,2,6,1,3,5,7];
+function livre3(ax,az,ay,bx,bz,by,d){
+  const V=REAL.vox,L=dist2(d,by-ay);if(L<.75)return true;
+  if(!(Math.abs(ax)<76&&Math.abs(az)<76&&Math.abs(bx)<76&&Math.abs(bz)<76&&ay>-2.9&&by>-2.9))return rayVox(ax,az,ay,bx,bz,by,d)>=1e8;
+  const t0=.35/L,st=Math.min(VXS,VXD*.7)/L,n=Math.floor((1-2*t0)/st+1e-9),dx=bx-ax,dz=bz-az,dy=by-ay,X=(ax+dx*t0+76.8)*VXJ,Z=(az+dz*t0+76.8)*VXJ,Y=(ay+dy*t0+3)*VXI,ux=dx*st*VXJ,uz=dz*st*VXJ,uy=dy*st*VXI;
+  for(let k=RAI_K>2?RAI_K-2:0,e=Math.min(n,RAI_K+2);k<=e;k++){const l=Y+uy*k|0;if(l<VXL&&(V[((Z+uz*k|0)*VXN+(X+ux*k|0))*VXW+(l>>5)]>>>(l&31))&1)return false;}
+  for(let o=0;o<8;o++)for(let k=RAI_O[o];k<=n;k+=8){const l=Y+uy*k|0;if(l<VXL&&(V[((Z+uz*k|0)*VXN+(X+ux*k|0))*VXW+(l>>5)]>>>(l&31))&1){RAI_K=k;return false;}}
+  return true;
+}
+/* rayBlock(...)>=d-.05, pelo caminho curto quando a folga de .05 não muda a resposta (só muda em linha quase vertical) */
+function alcanca(ax,az,ay,bx,bz,by,d){
+  if(!REAL.vox)return rayBlock(ax,az,ay,bx,bz,by)>=d-.05;
+  const q=dist2(bx-ax,bz-az);return .35*q>(q-d+.041)*dist2(q,by-ay)?livre3(ax,az,ay,bx,bz,by,q):rayVox(ax,az,ay,bx,bz,by,q)>=d-.05;
 }
 /* v243/v311: raio da BALA: igual ao da visão, mas a porta de madeira e a parede ou caixa fina (até 0,5 u somadas) não param o tiro, só tiram dano.
    Nas demos, quase todo abate varado passa por 0,5 a 1,5 u de parede no nosso mapa. PEN.via: distância da 1ª coisa atravessada (0 = nenhuma); PEN.k: 1 porta, 2 parede */
@@ -2690,7 +2705,7 @@ class Player{
        quem está em cima enxerga mais corpo de quem está embaixo. */
     const eye=hAtPlayer(this,this.x,this.z)+(this.jy||0)+(this.eyU||0)+1.62-.52*(this.cr||0);
     const hd=hAtPlayer(e,e.x,e.z)+(e.jy||0)+(e.eyU||0)+2.0*(1-.3*(e.cr||0))-.15;
-    if(rayBlock(this.x,this.z,eye,e.x,e.z,hd)<d){if(!this.bodyPt(e,eye,d,1))return false;this.ptE=e;}else if(this.ptE===e)this.ptE=null;
+    if(REAL.vox?!livre3(this.x,this.z,eye,e.x,e.z,hd,d):rayBlock(this.x,this.z,eye,e.x,e.z,hd)<d){if(!this.bodyPt(e,eye,d,1))return false;this.ptE=e;}else if(this.ptE===e)this.ptE=null;
     /* v202: a smoke é um volume (do chão onde caiu até ~4,5 acima): smoke na Varanda não cega quem está no spawn CT embaixo, e vice-versa */
     return !this.smoked(e,eye,hd);
   }
@@ -2704,7 +2719,7 @@ class Player{
      Devolve o ponto visível: peito, lados do peito e da cabeça, pernas. from=1 pula a cabeça, que quem chama já testou */
   bodyPt(e,eye,d,from){
     const g=hAtPlayer(e,e.x,e.z)+(e.jy||0)+(e.eyU||0),s=1-.3*(e.cr||0),ux=(e.z-this.z)/(d||1),uz=-(e.x-this.x)/(d||1);
-    for(let i=from||0;i<BODY.length;i++){const [y,o]=BODY[i],x=e.x+ux*o,z=e.z+uz*o;if(rayBlock(this.x,this.z,eye,x,z,g+y*s)>=d-.05)return {x,z,y:g+y*s};}
+    for(let i=from||0;i<BODY.length;i++){const [y,o]=BODY[i],x=e.x+ux*o,z=e.z+uz*o;if(alcanca(this.x,this.z,eye,x,z,g+y*s,d))return {x,z,y:g+y*s};}
     return null;}
   /* porta de madeira: dá para atirar através dela em quem está colado do outro lado e fez barulho */
   canHearThroughDoor(e){
@@ -2858,7 +2873,7 @@ class Player{
   /* v287: quem anda mira a próxima quina. Dos lugares onde os inimigos mais aparecem nas demos, escolhe um que ainda não vê mas vai ver nos próximos
      passos, e já aponta para onde ele vai surgir quando a linha abrir. Lugar que o time acabou de ver vazio não conta */
   quina(){
-    this.team.swInit();const H=[],C=[],hy=Math.hypot,ve=(p,q)=>{const d=hy(q[0]-p[0],q[1]-p[1]);return rayBlock(p[0],p[1],hAtGround(p[0],p[1])+1.62,q[0],q[1],hAtGround(q[0],q[1])+1.5)>=d-.05;};
+    this.team.swInit();const H=[],C=[],hy=Math.hypot,ve=(p,q)=>{const d=hy(q[0]-p[0],q[1]-p[1]);return alcanca(p[0],p[1],hAtGround(p[0],p[1])+1.62,q[0],q[1],hAtGround(q[0],q[1])+1.5,d);};
     let x=this.x,z=this.z,f=3.5;const L=this.path||[];
     for(let k=this.pi;k<L.length&&H.length<3;k++){const q=L[k],d=hy(q.x-x,q.z-z);let u=0;while(d-u>=f&&H.length<3){u+=f;H.push([x+(q.x-x)*u/d,z+(q.z-z)*u/d]);f=3.5;}f-=d-u;x=q.x;z=q.z;}
     for(const q of APARECE[this.team.enemy.side]){const dx=q[0]-this.x,dz=q[1]-this.z,d=hy(dx,dz);if(d<5||d>48||Math.abs(angDiff(this.moveAng,Math.atan2(dx,dz)))>1.4||this.team.swAge(q[0],q[1])<3)continue;C.push([q,q[2]/(1+d/25)*(q===this.scQ?1.4:1)]);}
@@ -2905,7 +2920,7 @@ class Player{
     const tm=this.team,P=pasFor(tm),L=this.path||[],H=[],hy=Math.hypot;tm.swInit();
     let x=this.x,z=this.z,f=3.5;for(let k=this.pi;k<L.length&&H.length<3;k++){const q=L[k],d=hy(q.x-x,q.z-z);let u=0;while(d-u>=f&&H.length<3){u+=f;H.push([x+(q.x-x)*u/d,z+(q.z-z)*u/d]);f=3.5;}f-=d-u;x=q.x;z=q.z;}
     if(!H.length)return null;
-    const ve=(p,X,Z)=>rayBlock(p[0],p[1],hAtGround(p[0],p[1])+1.62,X,Z,hAtGround(X,Z)+1.5)>=hy(X-p[0],Z-p[1])-.05,eu=[this.x,this.z],am=tm.players.filter(q=>q!==this&&q.alive&&hy(q.x-this.x,q.z-this.z)<14);
+    const ve=(p,X,Z)=>alcanca(p[0],p[1],hAtGround(p[0],p[1])+1.62,X,Z,hAtGround(X,Z)+1.5,hy(X-p[0],Z-p[1])),eu=[this.x,this.z],am=tm.players.filter(q=>q!==this&&q.alive&&hy(q.x-this.x,q.z-this.z)<14);
     let n=0;for(const i of P.L){if(n>=14)break;const X=pasX(i),Z=pasZ(i),d=hy(X-this.x,Z-this.z);if(d<6||d>50||(i%PAS_W+(i/PAS_W|0))&1||tm.swAge(X,Z)<3)continue;
       if(am.some(q=>Math.abs(angDiff(q.face,Math.atan2(X-q.x,Z-q.z)))<.2))continue;n++;if(ve(eu,X,Z))continue;
       for(const h of H)if(ve(h,X,Z))return Math.atan2(X-h[0],Z-h[1]);}
@@ -3632,7 +3647,8 @@ if(G.R){this.diedAt=G.R.clock;this.diedX=this.x;this.diedZ=this.z;}this.target=n
     if(stop)return false;
     if(this.team.side==='T'&&G.R.smokes.length){const P=this.path;if(this.smkWait(dt)){this.moving=false;this.say='Esperando a smoke sumir';if(this.st)this.vela(dt);return false;}if(this.path!==P)return false;} // rota trocada: o próximo passo já anda por ela
     // retake com o relógio apertado: sem checar, vasculhar nem esperar em porta (cada segundo conta)
-    const _R=G.R,hurry=_R.planted&&this.team.side==='CT'&&_R.bomb.state==='planted'&&_R.bomb.t<Math.hypot(_R.bomb.x-this.x,_R.bomb.z-this.z)/7+(this.kit?5:10)+16;
+    const _R=G.R,rt=this.rot,hurry=_R.planted&&this.team.side==='CT'&&_R.bomb.state==='planted'&&_R.bomb.t<Math.hypot(_R.bomb.x-this.x,_R.bomb.z-this.z)/7+(this.kit?5:10)+16
+      ||!!rt&&rt.R===_R&&!_R.planted&&!this.manual&&_R.clock-rt.t<14&&Math.hypot(SITE_CENTER[rt.s].x-this.x,SITE_CENTER[rt.s].z-this.z)>32; // chamado para o outro bomb: corre até perto dele, e só lá abre as quinas com calma
     const cedo=this.tooSoon(this.x,this.z);
     if(!hurry&&!cedo&&!pkC&&this.infoCheck(dt,mode))return false;
     if(!hurry&&!cedo&&this.maybeExplore(dt,mode))return false;
@@ -5342,8 +5358,8 @@ class Team{
     const stage=MC.stage[site];
     if(G.R&&!G.R.planted&&!G.R.ctRot&&cand.length)G.R.ctRot={site,t:G.R.clock};
     const tk_=[];cand.forEach((p,i)=>{let sp=spots[i%spots.length];if(!IS_MIR){const q=this.ctSpot(p,site,tk_);if(q){tk_.push(q);sp=[q,q.look];}}p.rot={R:G.R,s:site,t:G.R.clock};
-      const pre=((i===0)&&site==='B'&&p.nades.smoke>0&&PLACES[MC.rotMid]&&Math.hypot(p.x-PLACES[MC.rotMid].x,p.z-PLACES[MC.rotMid].z)<46)?[util('smoke',MC.rotMid)]:((i===0)&&p.nades.flash>0&&Math.random()<.5?[util('flash',stage)]:[]);
-      const g=go(stage,'run');this.give(p,[...pre,g,hold(sp[0],sp[1])],{});
+      const pre=o.jt?[]:((i===0)&&site==='B'&&p.nades.smoke>0&&PLACES[MC.rotMid]&&Math.hypot(p.x-PLACES[MC.rotMid].x,p.z-PLACES[MC.rotMid].z)<46)?[util('smoke',MC.rotMid)]:((i===0)&&p.nades.flash>0&&Math.random()<.5?[util('flash',stage)]:[]);
+      const g=go(stage,'run');this.give(p,[...pre,g,...(o.jt&&cand.length>1?[{t:'sync',tag:'ap'+G.R.clock,to:3}]:[]),hold(sp[0],sp[1])],{});
       if(p.pending&&p.pending.steps.includes(g))p.pending.via={g,m:stage,c:sp[0],L:[]};});
     return cand.length;
   }
@@ -7129,33 +7145,49 @@ Object.assign(Team.prototype,{
   /* abertura com jogada já escolhida: das rotas dos pros sorteadas, a que termina perto do começo da jogada; e cada trilha com quem segue dali */
   dvOpen(mk,lists){
     const S=lists.map(l=>dvStage(l)),pos=l=>{for(let i=(l||[]).length-1;i>=0;i--){const q=l[i].t==='hold'?l[i].at:l[i].t==='go'?l[i].to:null;if(q)return q;}return null;};
-    const cost=(E,f)=>S.map(q=>E.map(e=>q&&e?f(e,q):0)),fx=AW_B?2:null,mem={},pl=(e,q)=>{const k=b.E.indexOf(e)+'|'+q;return mem[k]===undefined?mem[k]=dvLen(e,q):mem[k];};let b=null;
+    const cost=(E,f)=>S.map(q=>E.map(e=>q&&e?f(e,q):0)),fx=AW_B?2:null,mem=new Map(),pl=(e,q)=>{let m=mem.get(e);if(!m)mem.set(e,m=new Map());let v=m.get(q);if(v===undefined)m.set(q,v=dvLen(e,q));return v;};let b=null;
     for(let i=0;i<3;i++){const op=mk(),U=LAST_PU,E=op.map(pos),M=dvMatch(cost(E,(e,q)=>{e=resolve(e);q=resolve(q);return Math.hypot(e.x-q.x,e.z-q.z);}),fx);if(M&&(!b||M.s<b.s))b={op,U,E,s:M.s};}
-    const M=dvMatch(cost(b.E,pl),fx).m;LAST_PU=b.U;for(const u of LAST_PU||[])u.s=M.indexOf(u.s);
-    const O=M.map(j=>b.op[j]);if(this.players[4].hasBomb&&!this.players[4].manual){const j=this.dvAtras(O.map(pos),S);if(j!==4){[O[4],O[j]]=[O[j],O[4]];for(const u of LAST_PU||[])u.s=u.s===4?j:u.s===j?4:u.s;}O[4]=this.c4Tarde(O[4]);}
+    /* a rota nunca é mais curta que a linha reta: começa com a reta e só mede de verdade os pares da melhor divisão, até ela estar toda medida. Dá a mesma divisão que medir tudo, com menos rotas. Entre nomes mede sempre: fica guardada para o round */
+    const C=cost(b.E,(e,q)=>{if(typeof e==='string'&&typeof q==='string')return pl(e,q);const x=resolve(e),y=resolve(q);return Math.max(0,Math.hypot(x.x-y.x,x.z-y.z)-.01);}),ja=new Set();let M;
+    for(let fim=false;!fim;){M=dvMatch(C,fx).m;fim=true;M.forEach((j,i)=>{const k=i*9+j,q=S[i],e=b.E[j];if(q&&e&&!ja.has(k)){ja.add(k);C[i][j]=pl(e,q);fim=false;}});}
+    LAST_PU=b.U;for(const u of LAST_PU||[])u.s=M.indexOf(u.s);
+    const O=M.map(j=>b.op[j]);if(this.players[4].hasBomb&&!this.players[4].manual){const j=this.dvAtras(O.map(pos),S,pl);if(j!==4){[O[4],O[j]]=[O[j],O[4]];for(const u of LAST_PU||[])u.s=u.s===4?j:u.s===j?4:u.s;}O[4]=this.c4Tarde(O[4]);}
     return O;},
   /* quem leva a C4 não abre o mapa: das trilhas da abertura, fica com a mais longe da base CT que tenha um colega perto e mais à frente (nas demos ele anda uns 7 m atrás dos outros).
      S: onde cada um começa a jogada; devolve com quem a trilha dele é trocada */
   c4Abre(l){if(!this.players[4].hasBomb)return l;
     const j=this.dvAtras(l.map(L=>{for(let i=(L||[]).length-1;i>=0;i--){const q=L[i].t==='hold'?L[i].at:L[i].t==='go'?L[i].to:null;if(q)return q;}return null;}));l=l.slice();l[4]=[l[j],l[j]=l[4]][0];for(const u of LAST_PU||[])u.s=u.s===4?j:u.s===j?4:u.s;l[4]=this.c4Tarde(l[4]);return l;},
   c4Tarde(L){return L&&[wait(2.5),...L.map(x=>x.t==='until'?{...x,T:x.T+2.5}:x)];}, // a mesma trilha, 2,5 s depois dos outros
-  dvAtras(E,S){
-    const H=Math.hypot,P=E.map(e=>e&&resolve(e)),L=E.map(e=>e?dvLen('Spawn CT',e):0),o=S&&((i,j)=>S[i]&&E[j]?dvLen(E[j],S[i]):0);let b=4,bs=-1e9;if(!P[4])return 4;
+  dvAtras(E,S,D=dvLen){
+    const H=Math.hypot,P=E.map(e=>e&&resolve(e)),L=E.map(e=>e?dvLen('Spawn CT',e):0),o=S&&((i,j)=>S[i]&&E[j]?D(E[j],S[i]):0);let b=4,bs=-1e9;if(!P[4])return 4;
     for(let j=4;j>=0;j--){if(!P[j]||j===2&&AW_B)continue;
-      const n=P.some((q,i)=>i!==j&&q&&H(q.x-P[j].x,q.z-P[j].z)<25&&L[i]<L[j]+1),c=L[j]+(n?35:0)-(j===4||!o?0:.5*Math.max(0,o(4,j)+o(j,4)-o(4,4)-o(j,j)));if(c>bs+(j===4?0:2)){bs=c;b=j;}}
+      const n=P.some((q,i)=>i!==j&&q&&H(q.x-P[j].x,q.z-P[j].z)<25&&L[i]<L[j]+1),t=L[j]+(n?35:0);if(!(t>bs+(j===4?0:2))&&!(o&&typeof E[j]==='string'))continue; // nem sem a volta ela ganharia (com nome, mede mesmo assim: fica guardada)
+      const c=t-(j===4||!o?0:.5*Math.max(0,o(4,j)+o(j,4)-o(4,4)-o(j,j)));if(c>bs+(j===4?0:2)){bs=c;b=j;}}
     return b;},
   /* C4 na mão, bomb sem ninguém (pelo que o time viu e ouviu) e apoio perto: planta já, sem terminar o roteiro */
   /* deixa pronta, uma por vez, a rota de onde cada um está até os pontos de execução */
   dvWarm(){const J=this.dvJ;if(J&&!J.ok&&!J.x)return;for(const p of this.alive()){const n=nearestPlace(p.x,p.z);if(PLACES[n])for(const q of DVS)if(n!==q&&!DVM.has(n+'>'+q)){this.dvJ=pede(()=>dvLen(n,q),null,null,1);return;}}},
+  /* bomb ganho: dois ou mais colegas já estão nele, ninguém sabe de inimigo ali e o miolo foi olhado. Quem leva a C4 larga as esperas e o passo leve e vem plantar correndo, pela mesma rota */
+  dvCorre(c,E,pi){
+    if(pi<0)return;const R=G.R,s=SITE_CENTER[E],H=Math.hypot,near=this.alive().filter(q=>q!==c&&H(q.x-s.x,q.z-s.z)<30);if(near.length<2)return;
+    for(const [id,v] of this.intel)if(R.clock-v.t<5&&H(v.x-s.x,v.z-s.z)<30&&!this.caiu(id))return;
+    if(!this.swept(s.x,s.z,14,5)&&!near.some(q=>H(q.x-s.x,q.z-s.z)<14))return;
+    const n=[];c.steps.forEach((x,i)=>{if(i<c.si)return;if(i>=pi)n.push(x);else if(x.t==='go')n.push(x.mode==='walk'?{...x,mode:'run'}:x);});
+    if(n.length===c.steps.length-c.si&&n.every((x,i)=>x===c.steps[c.si+i]))return;
+    c.steps=n;c.si=0;c.st=null;c.path=null;
+  },
+  caiu(id){const e=this.enemy.players.find(q=>q.id===id);return !!e&&!e.alive;}, // inimigo morto não segura mais o bomb
   dvPlant(){
     const R=G.R;if(this.side==='T'&&R&&R.live&&!R.over&&!R.planted&&!this.execd&&!R.fires.length&&R.clock-(this.dvW||0)>.2||R&&R.clock<(this.dvW||0)){this.dvW=R.clock;this.dvWarm();}
     if(this.side!=='T'||!R||!R.live||R.over||R.planted||R.clock-(this.dvR===R?this.dvT:-9)<.4)return;this.dvR=R;this.dvT=R.clock;
-    const c=this.alive().find(p=>p.hasBomb);if(!c||c.manual||c.pending||c.saving||c.planting||c.target||c.vis.length||c.alert||c.flashT>0||c.hurtT>0||this.pbVez(c)>c.si)return;
+    const E=this.execd,c=this.alive().find(p=>p.hasBomb),pi=c&&E?c.steps.findIndex((x,i)=>i>=c.si&&x.t==='plant'&&x.site===E):-1;
+    // ordem da pessoa: só quando a última foi executar este bomb e o roteiro dele já termina plantando aqui
+    if(!c||c.manual&&!(pi>=0&&!(this.ordS&&this.ordS.R===R))||c.pending||c.saving||c.planting||c.target||c.vis.length||c.alert||c.flashT>0||c.hurtT>0||this.pbVez(c)>c.si)return;
     const cs=c.steps[c.si];if(cs&&(cs.t==='plant'||cs.t==='cover'&&!(c.st&&c.st.done)))return;
-    const S=['A','B'].find(k=>siteAt(c.x,c.z)===k||Math.hypot(c.x-SITE_CENTER[k].x,c.z-SITE_CENTER[k].z)<18);if(!S)return;
-    const own=this.execd===S;if(!own&&!this.ai)return; // sem IGL do jogo, a escolha do bomb é do jogador
+    const S=['A','B'].find(k=>siteAt(c.x,c.z)===k||Math.hypot(c.x-SITE_CENTER[k].x,c.z-SITE_CENTER[k].z)<18);if(!S){this.dvCorre(c,E,pi);return;}
+    const own=this.execd===S;if(c.manual&&!own)return;if(!own&&!this.ai)return; // sem IGL do jogo, a escolha do bomb é do jogador
     const s=SITE_CENTER[S],b=PLANT_SPOT[S];if(R.fireAt(b.x,b.z))return;
-    for(const v of this.intel.values())if(R.clock-v.t<(own?5:10)&&Math.hypot(v.x-s.x,v.z-s.z)<28)return;
+    for(const [id,v] of this.intel)if(R.clock-v.t<(own?5:10)&&Math.hypot(v.x-s.x,v.z-s.z)<28&&!this.caiu(id))return;
     const m=this.alive().filter(q=>q!==c&&!q.saving),sup=m.some(q=>Math.hypot(q.x-c.x,q.z-c.z)<24||Math.hypot(q.x-s.x,q.z-s.z)<20);
     if(!sup&&m.length&&R.timeLeft>40)return;
     if(!this.swept(s.x,s.z,14,5)&&!this.alive().some(q=>Math.hypot(q.x-s.x,q.z-s.z)<10))return;
@@ -7426,10 +7458,10 @@ Object.assign(Player.prototype,{
     tm.swMark(this.x,this.z);
     const X=this.x,Z=this.z,sw=tm.sw,ck=G.R.clock,S=solid;
     let dx=Math.sin(this.face-FOV_HALF),dz=Math.cos(this.face-FOV_HALF);const sn=Math.sin(.23),cs=Math.cos(.23); // de um raio para o outro só gira .23
-    for(let a=-FOV_HALF;a<=FOV_HALF;a+=.23,[dx,dz]=[dx*cs+dz*sn,dz*cs-dx*sn]){
+    for(let a=-FOV_HALF;a<=FOV_HALF;a+=.23){
       for(let d=2;d<=22;d+=2.5){const x=X+dx*d+HALF,z=Z+dz*d+HALF,c=Math.floor(x/CELL),r=Math.floor(z/CELL);if(c<0||r<0||c>=N||r>=N||S[r*N+c]>0)break;
         const p=Math.floor(x/SWC),q=Math.floor(z/SWC);if(p<SWN&&q<SWN)sw[q*SWN+p]=ck;}
-    }
+      const g=dx*cs+dz*sn;dz=dz*cs-dx*sn;dx=g;}
   },
   /* liberdade de exploração: no caminho da call, o jogador desvia para olhar cantos ainda não varridos */
   maybeExplore(dt,mode){
@@ -7520,19 +7552,22 @@ Object.assign(Team.prototype,{
     const near=(s,p,r)=>Math.hypot(p.x-SITE_CENTER[s].x,p.z-SITE_CENTER[s].z)<r,coming=(p,s)=>p.rot&&p.rot.R===R&&p.rot.s===s&&R.clock-p.rot.t<12;
     const n={A:0,B:0},so={};for(const [id,v] of this.intel)if(R.clock-v.t<5){const e=this.enemy.players.find(q=>q.id===id);if(!e||!e.alive)continue;for(const s of ['A','B'])if(near(s,v,42)){n[s]++;if(!visto(v))so[s]=1;break;}}
     const n0={A:n.A,B:n.B};
+    /* colega morto perto de um bomb já chama: nas demos, 6 s depois metade dos que estavam longe está a caminho, sem esperar ver dois TRs. Com 2 ou mais de desvantagem, não */
+    let qd=null;if(al.length>=this.enemy.alive().length-1)for(const p of this.players)if(!p.alive&&p.diedAt!=null&&R.clock-p.diedAt<6&&(!qd||p.diedAt>qd.t))for(const s of ['A','B'])if(near(s,{x:p.diedX,z:p.diedZ},34)){qd={s,t:p.diedAt};break;}
     // smokes e fogo do TR caindo juntos num bomb, e nada no outro, valem como dois avistados (nas medidas acerta o lado em 85% das vezes)
     if(R.clock>18){const u={A:0,B:0};for(const q of R.smokes)if(q.side==='T'&&q.t<6)for(const s of ['A','B'])if(near(s,q,44)){u[s]++;break;}
       for(const q of R.fires)if(q.by&&q.by.team!==this&&q.t<6)for(const s of ['A','B'])if(near(s,q,44)){u[s]++;break;}
       if(u.A>1&&!u.B)n.A+=2;else if(u.B>1&&!u.A)n.B+=2;}
-    const s=n.A>=n.B?'A':'B',o=s==='A'?'B':'A';if(n[s]<2||n[s]-n[o]<2)return;
+    for(const s of ['A','B'])if(n[s]===1&&!n[s==='A'?'B':'A']&&[...this.intel.values()].some(v=>R.clock-v.t<5&&visto(v)&&near(s,v,30)))n[s]=2; // um visto dentro do bomb, e nada no outro lado: vai mais um
+    let s=n.A>=n.B?'A':'B',o=s==='A'?'B':'A';if(n[s]<2||n[s]-n[o]<2){if(!qd||n[qd.s==='A'?'B':'A']>Math.min(1,n[qd.s]))return;s=qd.s;o=s==='A'?'B':'A';}else if(qd&&qd.s!==s)qd=null;
     const def=al.filter(p=>near(s,p,30)||coming(p,s)).length,dead=this.players.some(p=>!p.alive&&p.diedAt!=null&&R.clock-p.diedAt<8&&Math.hypot(p.diedX-SITE_CENTER[s].x,p.diedZ-SITE_CENTER[s].z)<34);
-    if(n[s]<3&&!dead&&def)return;
+    if(n[s]<3&&!dead&&def>1)return;
     const out=al.filter(p=>!near(s,p,30)&&!coming(p,s)).sort((a,b)=>Math.hypot(a.x-SITE_CENTER[s].x,a.z-SITE_CENTER[s].z)-Math.hypot(b.x-SITE_CENTER[s].x,b.z-SITE_CENTER[s].z));
-    const stay=al.length>=3&&n[s]<this.enemy.alive().length?1:0,k=Math.min(Math.max(n[s],3)-def,out.length-stay);if(k<=0)return;
+    const stay=al.length>=3&&n[s]<this.enemy.alive().length?1:0,k=qd?out.length-(out.length>1||al.some(p=>coming(p,s))?1:0):Math.min(Math.max(n[s],3)-def,out.length-stay);if(k<=0||!out.length)return;
     const go_=out.slice(0,k).filter(p=>!p.manual&&!p.target&&!p.pending&&!p.saving&&!p.hunting&&!p.planting&&!p.defusing);if(!go_.length)return;
     this.rcR_=R;this.rcT_=R.clock;
-    this.rotateTo(s,go_.length,{who:go_});if(this.ai)this.ai.rotCool=Math.max(this.ai.rotCool,R.clock+5);
-    if(this.isHuman)comm(this,'IGL',(n0[s]?quantos(n0[s],!so[s])+(n0[s]>1?'':' e muita granada')+' no '+s+'! ':'Muita granada no '+s+', não vi ninguém entrar. ')+go_.map(p=>p.name).join(', ')+', roda pro '+s+'!','you','ordem');
+    this.rotateTo(s,go_.length,{who:go_,jt:1});if(this.ai)this.ai.rotCool=Math.max(this.ai.rotCool,R.clock+5);
+    if(this.isHuman)comm(this,'IGL',(n0[s]?quantos(n0[s],!so[s])+(n0[s]>1||n[s]-n0[s]<2?'':' e muita granada')+' no '+s+'! ':qd?'':'Muita granada no '+s+', não vi ninguém entrar. ')+go_.map(p=>p.name).join(', ')+', roda pro '+s+'!','you','ordem');
   },
   /* pontos onde os CTs dos pros param para defender cada bomb (trilhas das demos), mais os postos com nome; n = quantas vezes */
   ctPool(site){
@@ -7931,6 +7966,7 @@ Object.assign(Team.prototype,{
     const avg=this.players.reduce((a,p)=>a+(p.money||0),0)/Math.max(1,this.players.length);
     for(const p of alive){
       if(p.saving||p.manual||p.hasBomb||p.planting||p.defusing||p.target||(p.vis&&p.vis.length)||p.pending)continue;
+      if(p.rot&&p.rot.R===R&&R.clock-p.rot.t<14)continue; // foi chamado e está a caminho: não desiste no meio para guardar
       const val=loadoutValue(p);if(val<1500||!this.worthSave(p))continue;
       const w=val/(1000+avg*.3);
       const hpf=p.hp/100;
@@ -8641,8 +8677,8 @@ function arcOK(x0,z0,x1,z1,kind){
   const d=Math.hypot(x1-x0,z1-z0),jp=!fz&&d>18?40/HU:0,y0=hAt(x0,z0)+NADE_EYE+jp,y1=hAt(x1,z1)+(fz?1.2:.3);
   for(const T of fz?[clamp(d/22,.5,1.5),1.1,1.55]:[clamp(d/22,.5,2.3),1.6,2.4,3.2,4,4.8]){
     const vx=(x1-x0)/T,vz=(z1-z0)/T,vy=(y1-y0)/T+.5*NADE_G*T;if(Math.hypot(vx,vy,vz)>NADE_V)continue;
-    const n=Math.ceil(Math.hypot(d,vy*T*.5)/.45);let ok=true;
-    for(let i=1;i<n;i++){const t=T*i/n;if((1-i/n)*d<1.2)break;if(voxS(x0+vx*t,y0+vy*t-.5*NADE_G*t*t,z0+vz*t)){ok=false;break;}}
+    const n=Math.ceil(Math.hypot(d,vy*T*.5)/.45);let ok=true,m=n-1;while(m>0&&(1-m/n)*d<1.2)m--;
+    for(let o=0;o<8&&ok;o++)for(let i=1+RAI_O[o];i<=m;i+=8){const t=T*i/n;if(voxS(x0+vx*t,y0+vy*t-.5*NADE_G*t*t,z0+vz*t)){ok=false;break;}} // um a cada oito primeiro
     if(ok){v=true;break;}}
   if(ARC.size>6000)ARC.clear();ARC.set(k,v);return v;
 }
